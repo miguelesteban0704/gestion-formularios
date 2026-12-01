@@ -12,44 +12,44 @@
 // Las acciones de sistema (`auth.*`, `session.*`, `user.welcome.*`, `settings.portal.*`) se tratan por separado (ver isSystemAction).
 const USER_ACTIONS = {
   // Usuarios / cuentas
-  "user.create": { verb: "Creó", object: "usuario", article: "el", tone: "green", icon: "UserPlus" },
-  "user.update": { verb: "Editó", object: "usuario", article: "el", tone: "amber", icon: "User" },
-  "user.delete": { verb: "Eliminó", object: "usuario", article: "el", tone: "rose", icon: "UserX" },
+  "user.create": { verb: "auditVerbCreate", object: "auditObjectUser", article: "auditArticleUser", tone: "green", icon: "UserPlus" },
+  "user.update": { verb: "auditVerbEdit", object: "auditObjectUser", article: "auditArticleUser", tone: "amber", icon: "User" },
+  "user.delete": { verb: "auditVerbDelete", object: "auditObjectUser", article: "auditArticleUser", tone: "rose", icon: "UserX" },
 
   // Entidades
-  "entity.create": { verb: "Creó", object: "entidad", article: "la", tone: "green", icon: "Building2" },
-  "entity.update": { verb: "Editó", object: "entidad", article: "la", tone: "amber", icon: "Building" },
-  "entity.delete": { verb: "Eliminó", object: "entidad", article: "la", tone: "rose", icon: "Building2" },
+  "entity.create": { verb: "auditVerbCreate", object: "auditObjectEntity", article: "auditArticleEntity", tone: "green", icon: "Building2" },
+  "entity.update": { verb: "auditVerbEdit", object: "auditObjectEntity", article: "auditArticleEntity", tone: "amber", icon: "Building" },
+  "entity.delete": { verb: "auditVerbDelete", object: "auditObjectEntity", article: "auditArticleEntity", tone: "rose", icon: "Building2" },
 
   // Formularios
-  "form.create": { verb: "Creó", object: "formulario", article: "el", tone: "green", icon: "FileText" },
-  "form.update": { verb: "Editó", object: "formulario", article: "el", tone: "amber", icon: "FileText" },
-  "form.delete": { verb: "Eliminó", object: "formulario", article: "el", tone: "rose", icon: "FileText" },
-  "form.create_from_template": { verb: "Creó", object: "formulario desde plantilla", article: "el", tone: "green", icon: "FileText" },
-  "form.visibility.changed": { verb: "Cambió", object: "visibilidad del formulario", article: "la", tone: "brand", icon: "Eye" },
+  "form.create": { verb: "auditVerbCreate", object: "auditObjectForm", article: "auditArticleForm", tone: "green", icon: "FileText" },
+  "form.update": { verb: "auditVerbEdit", object: "auditObjectForm", article: "auditArticleForm", tone: "amber", icon: "FileText" },
+  "form.delete": { verb: "auditVerbDelete", object: "auditObjectForm", article: "auditArticleForm", tone: "rose", icon: "FileText" },
+  "form.create_from_template": { verb: "auditVerbCreate", object: "auditObjectFormFromTemplate", article: "auditArticleForm", tone: "green", icon: "FileText" },
+  "form.visibility.changed": { verb: "auditVerbChange", object: "auditObjectFormVisibility", article: "auditArticleFormVisibility", tone: "brand", icon: "Eye" },
 
   // Categorías
-  "category.create": { verb: "Creó", object: "categoría", article: "la", tone: "green", icon: "FolderPlus" },
-  "category.update": { verb: "Editó", object: "categoría", article: "la", tone: "amber", icon: "Folder" },
-  "category.delete": { verb: "Eliminó", object: "categoría", article: "la", tone: "rose", icon: "FolderMinus" },
+  "category.create": { verb: "auditVerbCreate", object: "auditObjectCategory", article: "auditArticleCategory", tone: "green", icon: "FolderPlus" },
+  "category.update": { verb: "auditVerbEdit", object: "auditObjectCategory", article: "auditArticleCategory", tone: "amber", icon: "Folder" },
+  "category.delete": { verb: "auditVerbDelete", object: "auditObjectCategory", article: "auditArticleCategory", tone: "rose", icon: "FolderMinus" },
 
   // URLs de acceso
-  "access_url.create": { verb: "Creó", object: "URL de acceso", article: "la", tone: "brand", icon: "Link" },
-  "access_url.regenerate": { verb: "Regeneró", object: "URL de acceso", article: "la", tone: "brand", icon: "RefreshCw" },
-  "access_url.toggle": { verb: "Cambió", object: "URL de acceso", article: "la", tone: "amber", icon: "RefreshCw" },
-  "access_url.delete": { verb: "Eliminó", object: "URL de acceso", article: "la", tone: "rose", icon: "Link" },
+  "access_url.create": { verb: "auditVerbCreate", object: "auditObjectAccessUrl", article: "auditArticleAccessUrl", tone: "brand", icon: "Link" },
+  "access_url.regenerate": { verb: "auditVerbRegenerate", object: "auditObjectAccessUrl", article: "auditArticleAccessUrl", tone: "brand", icon: "RefreshCw" },
+  "access_url.toggle": { verb: "auditVerbChange", object: "auditObjectAccessUrl", article: "auditArticleAccessUrl", tone: "amber", icon: "RefreshCw" },
+  "access_url.delete": { verb: "auditVerbDelete", object: "auditObjectAccessUrl", article: "auditArticleAccessUrl", tone: "rose", icon: "Link" },
 
   // Configuración
-  "settings.update": { verb: "Actualizó", object: "configuración", article: "la", tone: "brand", icon: "Settings" },
+  "settings.update": { verb: "auditVerbUpdate", object: "auditObjectSettings", article: "auditArticleSettings", tone: "brand", icon: "Settings" },
 };
 
 const FALLBACKS = {
-  user: { verb: "Gestionó", object: "usuario", article: "el", tone: "amber", icon: "Users" },
-  entity: { verb: "Gestionó", object: "entidad", article: "la", tone: "amber", icon: "Building2" },
-  form: { verb: "Gestionó", object: "formulario", article: "el", tone: "amber", icon: "FileText" },
-  access_url: { verb: "Gestionó", object: "URL de acceso", article: "la", tone: "brand", icon: "Link" },
-  settings: { verb: "Actualizó", object: "configuración", article: "la", tone: "brand", icon: "Settings" },
-  category: { verb: "Gestionó", object: "categoría", article: "la", tone: "amber", icon: "Folder" },
+  user: { verb: "auditVerbManage", object: "auditObjectUser", article: "auditArticleUser", tone: "amber", icon: "Users" },
+  entity: { verb: "auditVerbManage", object: "auditObjectEntity", article: "auditArticleEntity", tone: "amber", icon: "Building2" },
+  form: { verb: "auditVerbManage", object: "auditObjectForm", article: "auditArticleForm", tone: "amber", icon: "FileText" },
+  access_url: { verb: "auditVerbManage", object: "auditObjectAccessUrl", article: "auditArticleAccessUrl", tone: "brand", icon: "Link" },
+  settings: { verb: "auditVerbUpdate", object: "auditObjectSettings", article: "auditArticleSettings", tone: "brand", icon: "Settings" },
+  category: { verb: "auditVerbManage", object: "auditObjectCategory", article: "auditArticleCategory", tone: "amber", icon: "Folder" },
 };
 
 /**
@@ -72,36 +72,51 @@ export function isSystemAction(action) {
  * Transforma un código de acción en una etiqueta humana para acciones de usuario.
  * Devuelve { label, verb, object, article, tone, icon, code }.
  */
-export function formatAction(action) {
+export function formatAction(action, rt) {
   const a = String(action || "");
   const exact = USER_ACTIONS[a];
   if (exact) {
-    const label = `${exact.verb} ${exact.article} ${exact.object}`.trim();
-    return { ...exact, code: a, label };
+    const formatted = {
+      ...exact,
+      verb: rt(exact.verb),
+      object: rt(exact.object),
+      article: rt(exact.article),
+      code: a,
+    };
+    const label = `${formatted.verb} ${formatted.article} ${formatted.object}`.trim();
+    return { ...formatted, label };
   }
   const prefix = a.split(".")[0];
   const fallback = FALLBACKS[prefix];
   if (fallback) {
-    const label = `${fallback.verb} ${fallback.article} ${fallback.object}`.trim();
-    return { ...fallback, code: a, label };
+    const formatted = {
+      ...fallback,
+      verb: rt(fallback.verb),
+      object: rt(fallback.object),
+      article: rt(fallback.article),
+      code: a,
+    };
+    const label = `${formatted.verb} ${formatted.article} ${formatted.object}`.trim();
+    return { ...formatted, label };
   }
   // Acción desconocida: se muestra el código como último recurso.
-  return { verb: "Ejecutó", object: a, article: "", tone: "muted", icon: "ScrollText", code: a, label: a };
+  return { verb: rt("auditVerbExecute"), object: a, article: "", tone: "muted", icon: "ScrollText", code: a, label: a };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────
 // 2. Roles: código técnico → etiqueta humana
 // ─────────────────────────────────────────────────────────────────────────────────────
 const ROLE_MAP = {
-  super_admin: "Super Administrador",
-  entity_admin: "Gestor de Entidad",
-  form_creator: "Gestor de Formularios",
-  guest: "Invitado",
+  super_admin: "roleSuper",
+  entity_admin: "roleEntity",
+  form_creator: "roleCreator",
+  guest: "roleGuest",
 };
 
-export function formatRole(role) {
-  if (!role) return "Rol no identificado";
-  return ROLE_MAP[String(role).toLowerCase()] || String(role);
+export function formatRole(role, rt) {
+  if (!role) return rt("auditUnknownRole");
+  const key = ROLE_MAP[String(role).toLowerCase()];
+  return key ? rt(key) : String(role);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────
@@ -113,12 +128,11 @@ export function formatRole(role) {
  * secondary: rol formateado ("Rol: Super Administrador").
  * entity: entidad afectada cuando la acción la tiene (nombre o ID corto).
  */
-export function formatActor(log) {
+export function formatActor(log = {}, rt) {
   const name = log.actorName || log.actorEmail;
-  const roleLabel = log.actorRole ? formatRole(log.actorRole) : "";
-  const primary = name || "Usuario no identificado / Sistema";
+  const primary = name || rt("auditUnknownActor");
   const actor = { primary };
-  if (roleLabel) actor.secondary = `Rol: ${roleLabel}`;
+  if (log.actorRole) actor.secondary = rt("auditRolePrefix", formatRole(log.actorRole, rt));
   const entityName = log.details?.entityName || null;
   const shortId = truncateId(log.entityId || "");
   const entity = entityName || (shortId && shortId !== "—" ? shortId : null);
@@ -129,8 +143,8 @@ export function formatActor(log) {
 // ─────────────────────────────────────────────────────────────────────────────────────
 // 4. IP: solo la IP
 // ─────────────────────────────────────────────────────────────────────────────────────
-export function formatIP(ip) {
-  if (!ip) return "IP no registrada";
+export function formatIP(ip, rt) {
+  if (!ip) return rt("auditIpNotRegistered");
   const normalized = String(ip).trim();
   // Normalizar localhost a 127.0.0.1 para consistencia
   if (normalized === "localhost") return "127.0.0.1";
@@ -141,12 +155,12 @@ export function formatIP(ip) {
 // 5. Detalle: oración humana sobre qué se hizo y a qué cosa
 // ─────────────────────────────────────────────────────────────────────────────────────
 const ENTITY_TYPE_ARTICLES = {
-  user: "el usuario",
-  entity: "la entidad",
-  form: "el formulario",
-  access_url: "la URL de acceso",
-  settings: "la configuración",
-  category: "la categoría",
+  user: "auditDetailArticleUser",
+  entity: "auditDetailArticleEntity",
+  form: "auditDetailArticleForm",
+  access_url: "auditDetailArticleAccessUrl",
+  settings: "auditDetailArticleSettings",
+  category: "auditDetailArticleCategory",
 };
 
 function truncateId(id) {
@@ -163,13 +177,13 @@ function truncateId(id) {
  *
  * Devuelve { summary, raw } donde raw es el JSON completo para inspección bajo demanda.
  */
-export function formatDetail(log) {
+export function formatDetail(log, rt) {
   const details = log?.details || {};
   const action = String(log?.action || "");
-  const formatted = formatAction(action);
+  const formatted = formatAction(action, rt);
   const family = String(log?.entityType || action.split(".")[0] || "");
-  const article =
-    ENTITY_TYPE_ARTICLES[family] || formatted.article || `el ${formatted.object || "elemento"}`;
+  const articleKey = ENTITY_TYPE_ARTICLES[family];
+  const article = articleKey ? rt(articleKey) : formatted.article;
   const targetName =
     details?.formTitle ||
     details?.entityName ||
@@ -180,9 +194,13 @@ export function formatDetail(log) {
   const shortId = truncateId(log?.entityId || "");
 
   const targetPhrase = targetName ? ` «${targetName}»` : shortId && shortId !== "—" ? ` (ID: ${shortId})` : "";
+  const knownAction = Object.prototype.hasOwnProperty.call(USER_ACTIONS, action) ||
+    Object.prototype.hasOwnProperty.call(FALLBACKS, action.split(".")[0]);
 
   let summary = "";
-  if (ENTITY_TYPE_ARTICLES[family]) {
+  if (!knownAction) {
+    summary = formatted.label;
+  } else if (articleKey) {
     summary = `${formatted.verb} ${article}${targetPhrase}`;
   } else if (formatted.object) {
     summary = `${formatted.verb} ${formatted.object}`;

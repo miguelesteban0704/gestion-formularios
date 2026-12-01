@@ -89,8 +89,9 @@ const fmtDate = (v) => {
 /* Modal de inspección del detalle técnico (JSON completo) de una entrada de
    bitácora. Se abre al pulsar el botón «Detalle» de una fila. */
 function AuditDetailModal({ log, onClose }) {
-  const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" });
-  const formatted = formatAction(log?.action || "");
+  const rt = useRoleT();
+  const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" }, rt);
+  const formatted = formatAction(log?.action || "", rt);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -584,13 +585,13 @@ export default function Audit() {
   // que la lista. Al elegir uno se cierra y se hace scroll hasta su fila
   // (ancla `log-<id>` en AuditRow).
   const spotlightResults = sortedLogs.map((l, i) => {
-    const formatted = formatAction(l.action);
-    const actor = formatActor(l);
+    const formatted = formatAction(l.action, rt);
+    const actor = formatActor(l, rt);
     const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
     return {
       icon: <Icon />,
       label: `${formatted.verb} ${formatted.object}`,
-      description: [actor.primary, actor.secondary, fmtDate(l.createdAt), formatIP(l.ip)]
+      description: [actor.primary, actor.secondary, fmtDate(l.createdAt), formatIP(l.ip, rt)]
         .filter(Boolean)
         .join(" · ") || "-",
       link: `#log-${l._id ?? i}`,
@@ -601,8 +602,8 @@ export default function Audit() {
         actor.secondary,
         l.actorEmail,
         l.actorRole,
-        formatIP(l.ip),
-        formatDetail(l).summary,
+        formatIP(l.ip, rt),
+        formatDetail(l, rt).summary,
         l.createdAt,
       ]
         .filter((v) => v !== undefined && v !== null && v !== "")
@@ -808,11 +809,12 @@ export default function Audit() {
  * cosa). Todo lo que no exista cae a "-".
  */
 function AuditRow({ log, index, density, onOpenDetail }) {
+  const rt = useRoleT();
   const shortId = `#${String(log._id ?? index).slice(0, 6).toUpperCase()}`;
-  const formatted = formatAction(log.action);
-  const actor = formatActor(log);
-  const ipLabel = formatIP(log.ip);
-  const { summary, raw } = formatDetail(log);
+  const formatted = formatAction(log.action, rt);
+  const actor = formatActor(log, rt);
+  const ipLabel = formatIP(log.ip, rt);
+  const { summary, raw } = formatDetail(log, rt);
 
   const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
 

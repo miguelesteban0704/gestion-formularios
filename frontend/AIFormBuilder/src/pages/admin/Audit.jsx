@@ -65,9 +65,9 @@ import "../../components/ui/crystal.css";
    enlaces de acceso. Las acciones de sistema (auth.*) no se muestran en la
    vista principal para que la tabla sea legible de un vistazo. */
 const GROUPS = [
-  { key: "user", label: "Cuentas", hint: "user.create, user.update, user.delete" },
-  { key: "entity", label: "Entidades", hint: "entity.create, entity.update…" },
-  { key: "access_url", label: "URLs de acceso", hint: "access_url.create, access_url.regenerate…" },
+  { key: "user", labelKey: "auditGroupAccounts", hint: "user.create, user.update, user.delete" },
+  { key: "entity", labelKey: "auditGroupEntities", hint: "entity.create, entity.update…" },
+  { key: "access_url", labelKey: "auditGroupAccessUrls", hint: "access_url.create, access_url.regenerate…" },
 ];
 
 // Rejilla de las 4 columnas (Acción | Actor | IP | Detalle): la comparten
@@ -91,10 +91,11 @@ const fmtDate = (v) => {
    bitácora. Diseño premium centrado: superficie de cristal, borde de luz
    de marca, jerarquía clara y contenido fácil de interpretar. */
 function AuditDetailModal({ log, onClose }) {
-  const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" });
-  const formatted = formatAction(log?.action || "");
-  const actor = formatActor(log);
-  const ipLabel = formatIP(log.ip);
+  const rt = useRoleT();
+  const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" }, rt);
+  const formatted = formatAction(log?.action || "", rt);
+  const actor = formatActor(log, rt);
+  const ipLabel = formatIP(log.ip, rt);
   const shortId = `#${String(log._id ?? "").slice(0, 8).toUpperCase()}`;
 
   useEffect(() => {
@@ -110,11 +111,11 @@ function AuditDetailModal({ log, onClose }) {
   const copyJson = () => {
     if (!raw) return;
     navigator.clipboard.writeText(raw);
-    toast.success("JSON copiado al portapapeles");
+    toast.success(rt("auditJsonCopied"));
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label="Detalle de la entrada de bitácora" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={rt("auditDialogLabel")} onClick={(e) => e.target === e.currentTarget && onClose()}>
         {/* Fondo con resplandor suave de marca */}
         <div
           className="fixed inset-0 bg-black/45 backdrop-blur-md transition-opacity"
@@ -131,18 +132,18 @@ function AuditDetailModal({ log, onClose }) {
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-surface-2/60 border border-[var(--border)]/50">
               <div className={cn("h-5 w-5 shrink-0", formatted.tone === "danger" ? "text-danger" : formatted.tone === "warning" ? "text-warning" : formatted.tone === "success" ? "text-success" : "text-brand-600 dark:text-brand-400")}>
-                {formatted.icon ?? <ScrollText className="h-5 w-5" aria-hidden="true" />}
+                {ACTION_ICONS[formatted.icon] || <ScrollText className="h-5 w-5" aria-hidden="true" />}
               </div>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-ink leading-none">Detalle de la entrada</h3>
+              <h3 className="text-sm font-semibold text-ink leading-none">{rt("auditDetailTitle")}</h3>
               <p className="text-[10px] text-ink-muted leading-none">{formatted.label}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar detalle"
+            aria-label={rt("auditCloseDetail")}
             className="w-10 h-10 rounded-2xl bg-surface-2/60 border border-[var(--border)] flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink transition-all duration-200"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -166,7 +167,7 @@ function AuditDetailModal({ log, onClose }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {actor.primary && (
                 <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Actor</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditActor")}</p>
                   <p className="text-sm font-medium text-ink">{actor.primary}</p>
                   {actor.secondary && (
                     <p className="mt-0.5 text-xs text-muted">{actor.secondary}</p>
@@ -174,18 +175,18 @@ function AuditDetailModal({ log, onClose }) {
                 </div>
               )}
               <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Dirección IP</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditIpLabel")}</p>
                 <p className="adm-mono text-sm text-muted">{ipLabel || "-"}</p>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Tipo</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditType")}</p>
                 <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-[3px] text-xs font-semibold ${
                   formatted.tone === "danger" ? "border-danger/20 bg-danger/5 text-danger dark:text-danger-400" :
                   formatted.tone === "warning" ? "border-warning/20 bg-warning/5 text-warning dark:text-warning-400" :
                   formatted.tone === "success" ? "border-success/20 bg-success/5 text-success dark:text-success-400" :
                   "border-brand-500/20 bg-brand-500/5 text-brand-600 dark:text-brand-400"
                 }`}>
-                  {formatted.tone}
+                  {rt(`auditTone${formatted.tone[0].toUpperCase()}${formatted.tone.slice(1)}`)}
                 </span>
               </div>
             </div>
@@ -193,7 +194,7 @@ function AuditDetailModal({ log, onClose }) {
 
           {/* Resumen */}
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-2">Resumen de la acción</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-2">{rt("auditSummary")}</p>
             <div className="rounded-2xl border border-[var(--border)] bg-surface-2/60 backdrop-blur-sm p-4">
               <p className="text-sm text-ink break-words leading-relaxed">{summary}</p>
             </div>
@@ -203,7 +204,7 @@ function AuditDetailModal({ log, onClose }) {
           {raw && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Datos técnicos (JSON)</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{rt("auditTechnicalData")}</p>
                 <button
                   type="button"
                   onClick={copyJson}
@@ -213,7 +214,7 @@ function AuditDetailModal({ log, onClose }) {
                     <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
                     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
                   </svg>
-                  Copiar JSON
+                  {rt("auditCopyJson")}
                 </button>
               </div>
               <div className="rounded-2xl border border-[var(--border)] bg-surface-2/40 backdrop-blur-sm overflow-hidden">
@@ -232,7 +233,7 @@ function AuditDetailModal({ log, onClose }) {
             onClick={onClose}
             className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-surface-2 px-4 py-2.5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-surface hover:text-ink"
           >
-            Cerrar
+            {rt("auditClose")}
           </button>
         </div>
       </div>
@@ -257,6 +258,7 @@ const AUD_BTN_BASE =
   "aud-btn inline-flex h-10 items-center gap-2.5 rounded-[14px] border border-transparent bg-surface-2/70 backdrop-blur-md pl-1 pr-1 text-left sm:pr-4";
 
 function ReconnectButton({ onReconnect }) {
+  const rt = useRoleT();
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
 
@@ -264,7 +266,7 @@ function ReconnectButton({ onReconnect }) {
 
   const handleClick = () => {
     if (busy) return;
-    toast.info("Restableciendo la conexión en tiempo real. La bitácora se actualizará al instante.");
+    toast.info(rt("auditReconnectToast"));
     onReconnect();
     // reconnect() no devuelve promesa: el estado «conectando» es solo feedback visual.
     setBusy(true);
@@ -278,8 +280,8 @@ function ReconnectButton({ onReconnect }) {
         onClick={handleClick}
         disabled={busy}
         aria-busy={busy}
-        aria-label="Reconectar tiempo real"
-        title="Reconectar tiempo real"
+        aria-label={rt("auditReconnect")}
+        title={rt("auditReconnect")}
         className={AUD_BTN_BASE}
       >
         <span className="aud-clip" aria-hidden="true">
@@ -290,9 +292,9 @@ function ReconnectButton({ onReconnect }) {
           <span className="aud-live" aria-hidden="true" />
         </span>
         <span className="aud-text hidden flex-col items-start leading-none sm:flex">
-          <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">Reconectar</span>
+          <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">{rt("auditReconnect")}</span>
           <span className="mt-1 whitespace-nowrap text-[10px] font-medium text-ink-muted">
-            {busy ? "Conectando…" : "Tiempo real"}
+            {busy ? rt("auditConnecting") : rt("auditRealtime")}
           </span>
         </span>
       </button>
@@ -326,6 +328,7 @@ function TrashLidIcon({ className }) {
 }
 
 function PurgeButton({ purging, onPurge, label }) {
+  const rt = useRoleT();
   return (
     <AudGlow danger>
       <button
@@ -334,7 +337,7 @@ function PurgeButton({ purging, onPurge, label }) {
         disabled={purging}
         aria-busy={purging}
         aria-label={label}
-        title="Ejecutar purga manual de bitácora (últimos 30 días)"
+        title={rt("auditPurgeTitle")}
         className={cn(AUD_BTN_BASE, "aud-danger")}
       >
         <span className="aud-clip" aria-hidden="true">
@@ -354,7 +357,7 @@ function PurgeButton({ purging, onPurge, label }) {
         <span className="aud-text hidden flex-col items-start leading-none sm:flex">
           <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">{label}</span>
           <span className="mt-1 whitespace-nowrap text-[10px] font-medium text-ink-muted">
-            {purging ? "Purgando…" : "Últimos 30 días"}
+            {purging ? rt("auditPurging") : rt("auditLast30Days")}
           </span>
         </span>
       </button>
@@ -410,7 +413,7 @@ export default function Audit() {
       const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
       setLogs(userLogs);
     } catch (err) {
-      notifyError(err);
+      notifyError(err, { title: rt("auditOperationFailed"), badge: rt("errorBadge") });
     } finally {
       setPurging(false);
     }
@@ -453,7 +456,7 @@ export default function Audit() {
         const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
         setLogs(userLogs);
       })
-      .catch((e) => notifyError(e))
+      .catch((e) => notifyError(e, { title: rt("auditOperationFailed"), badge: rt("errorBadge") }))
       .finally(() => setLoading(false));
   };
 
@@ -481,7 +484,9 @@ export default function Audit() {
     return list;
   }, [logs, sortBy]);
 
-  const groupLabel = GROUPS.find((g) => g.key === group)?.label || null;
+  const groupLabel = GROUPS.find((g) => g.key === group)
+    ? rt(GROUPS.find((g) => g.key === group).labelKey)
+    : null;
 
   const closeSpotlight = () => {
     setSpotlightOpen(false);
@@ -492,13 +497,13 @@ export default function Audit() {
   // que la lista. Al elegir uno se cierra y se hace scroll hasta su fila
   // (ancla `log-<id>` en AuditRow).
   const spotlightResults = sortedLogs.map((l, i) => {
-    const formatted = formatAction(l.action);
-    const actor = formatActor(l);
+    const formatted = formatAction(l.action, rt);
+    const actor = formatActor(l, rt);
     const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
     return {
       icon: <Icon />,
-      label: `${formatted.verb} ${formatted.object}`,
-      description: [actor.primary, actor.secondary, fmtDate(l.createdAt), formatIP(l.ip)]
+      label: formatted.label,
+      description: [actor.primary, actor.secondary, fmtDate(l.createdAt), formatIP(l.ip, rt)]
         .filter(Boolean)
         .join(" · ") || "-",
       link: `#log-${l._id ?? i}`,
@@ -509,8 +514,8 @@ export default function Audit() {
         actor.secondary,
         l.actorEmail,
         l.actorRole,
-        formatIP(l.ip),
-        formatDetail(l).summary,
+        formatIP(l.ip, rt),
+        formatDetail(l, rt).summary,
         l.createdAt,
       ]
         .filter((v) => v !== undefined && v !== null && v !== "")
@@ -526,16 +531,16 @@ export default function Audit() {
 
   // Acciones rápidas del overlay: fijan el filtro de grupo y cierran.
   const spotlightShortcuts = [
-    { label: "Todo", icon: <LayoutGrid />, onClick: () => { setGroup(""); closeSpotlight(); } },
-    { label: "Cuentas", icon: <UsersIcon />, onClick: () => { setGroup("user"); closeSpotlight(); } },
-    { label: "Entidades", icon: <Building2 />, onClick: () => { setGroup("entity"); closeSpotlight(); } },
-    { label: "URLs de acceso", icon: <Link2 />, onClick: () => { setGroup("access_url"); closeSpotlight(); } },
+    { label: rt("auditGroupAll"), icon: <LayoutGrid />, onClick: () => { setGroup(""); closeSpotlight(); } },
+    { label: rt("auditGroupAccounts"), icon: <UsersIcon />, onClick: () => { setGroup("user"); closeSpotlight(); } },
+    { label: rt("auditGroupEntities"), icon: <Building2 />, onClick: () => { setGroup("entity"); closeSpotlight(); } },
+    { label: rt("auditGroupAccessUrls"), icon: <Link2 />, onClick: () => { setGroup("access_url"); closeSpotlight(); } },
   ];
 
   const SORTS = [
-    { id: "recent", label: "Más recientes" },
-    { id: "actor", label: "Actor (A–Z)" },
-    { id: "action", label: "Acción (A–Z)" },
+    { id: "recent", label: rt("auditSortRecent") },
+    { id: "actor", label: rt("auditSortActor") },
+    { id: "action", label: rt("auditSortAction") },
   ];
 
   const { reconnect } = useRealtimeAudit({
@@ -548,16 +553,16 @@ export default function Audit() {
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
         <AdminHeader
           eyebrow={rt("audit")}
-          title="Bitácora del sistema"
-          description="Accesos y decisiones administrativas. El registro es de sólo lectura: nada de lo que hay aquí se puede editar ni borrar desde el panel."
+          title={rt("auditPageTitle")}
+          description={rt("auditPageDescription")}
         />
 
-        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label="Resumen de la bitácora">
-          <StatTile icon={ScrollText} label="Registros" value={logs.length} tone="accent" />
-          <StatTile icon={LogIn} label="Accesos locales" value={stats.logins} tone="success" />
+        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label={rt("auditSummaryLabel")}>
+          <StatTile icon={ScrollText} label={rt("auditRecords")} value={logs.length} tone="accent" />
+          <StatTile icon={LogIn} label={rt("auditLocalAccess")} value={stats.logins} tone="success" />
           <StatTile
             icon={ShieldAlert}
-            label="Fallos y denegaciones"
+            label={rt("auditFailures")}
             value={stats.failures}
             tone={stats.failures ? "warning" : "success"}
           />
@@ -569,24 +574,24 @@ export default function Audit() {
               <div className="flex items-center gap-2">
               <SpotlightTrigger
                 id={TRIGGER_ID}
-                label="Buscar"
-                placeholder={activeQuery || "Buscar por acción, actor o IP…"}
-                ariaLabel="Buscar en la bitácora"
+                label={rt("auditSearch")}
+                placeholder={activeQuery || rt("auditSearchPlaceholder")}
+                ariaLabel={rt("auditSearchAria")}
                 onClick={() => setSpotlightOpen(true)}
               />
               </div>
               <div className="flex items-end gap-3">
                 <div>
-                  <p className="adm-label">Grupo</p>
+                  <p className="adm-label">{rt("auditGroup")}</p>
                   <Segmented
-                    ariaLabel="Filtrar por grupo"
+                    ariaLabel={rt("auditGroupAria")}
                     value={group}
                     onChange={(v) => setGroup(group === v ? "" : v)}
                     options={[
-                      { id: "", label: "Todo" },
+                      { id: "", label: rt("auditGroupAll") },
                       ...GROUPS.map((g) => ({
                         id: g.key,
-                        label: g.label,
+                        label: rt(g.labelKey),
                         hint: g.hint,
                         icon: g.key === "user"
                             ? <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -612,26 +617,26 @@ export default function Audit() {
 
         <SummaryBar icon={ScrollText} tickKey={`${filteredLogs.length}-${group}-${activeQuery}`}>
           {activeQuery
-            ? `${filteredLogs.length} coinciden con «${activeQuery}»`
+            ? rt("auditQueryMatches", filteredLogs.length, activeQuery)
             : groupLabel
-              ? `${logs.length} registros · ${groupLabel}`
-              : `${logs.length} registros en la bitácora`}
+              ? rt("auditGroupCount", logs.length, groupLabel)
+              : rt("auditLogCount", logs.length)}
         </SummaryBar>
 
         <ListSection
-          title="Bitácora"
+          title={rt("auditListTitle")}
           countText={String(filteredLogs.length)}
           sorts={SORTS}
           sortBy={sortBy}
           onSort={setSortBy}
           density={density}
           onDensity={setDensity}
-          chips={[...(activeQuery ? [{ key: "search", label: `Búsqueda: «${activeQuery}»`, onClear: () => setQuery("") }] : []), ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : [])]}
+          chips={[...(activeQuery ? [{ key: "search", label: rt("auditSearchChip", activeQuery), onClear: () => setQuery("") }] : []), ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : [])]}
           columns={[
-            { icon: Terminal, label: "Acción" },
-            { icon: UserRound, label: "Actor" },
-            { icon: Globe, label: "IP" },
-            { icon: Files, label: "Detalle" },
+            { icon: Terminal, label: rt("auditColumnAction") },
+            { icon: UserRound, label: rt("auditColumnActor") },
+            { icon: Globe, label: rt("auditColumnIp") },
+            { icon: Files, label: rt("auditColumnDetail") },
           ]}
           colsClass={AUDIT_COLS}
           rows={filteredLogs}
@@ -640,8 +645,8 @@ export default function Audit() {
           )}
           empty={{
             icon: ScrollText,
-            title: loading ? "Cargando registros…" : rt("noResults"),
-            hint: activeQuery ? "Prueba con otro término o quita la búsqueda" : "Prueba con otro grupo de la lista",
+            title: loading ? rt("auditLoading") : rt("noResults"),
+            hint: activeQuery ? rt("auditSearchEmptyHint") : rt("auditGroupEmptyHint"),
           }}
         />
 
@@ -656,10 +661,10 @@ export default function Audit() {
           results={spotlightResults}
           value={query}
           onQueryChange={setQuery}
-          placeholder="Buscar en la bitácora…"
-          ariaLabel="Buscar en la bitácora"
-          emptyText="Sin coincidencias"
-          emptySubText="Prueba con otro término de búsqueda"
+          placeholder={rt("auditSpotlightPlaceholder")}
+          ariaLabel={rt("auditSearchAria")}
+          emptyText={rt("auditSpotlightEmpty")}
+          emptySubText={rt("auditSpotlightEmptyHint")}
           onSelect={(item) => {
             closeSpotlight();
             document
@@ -692,7 +697,7 @@ export default function Audit() {
             }
             size="md"
             headerPt="pt-10"
-            actionText={rt("confirm")}
+            actionText={rt("auditConfirm")}
             onAction={() => setSummaryModalOpen(false)}
             orb={
               <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
@@ -712,11 +717,12 @@ export default function Audit() {
  * cosa). Todo lo que no exista cae a "-".
  */
 function AuditRow({ log, index, density, onOpenDetail }) {
+  const rt = useRoleT();
   const shortId = `#${String(log._id ?? index).slice(0, 6).toUpperCase()}`;
-  const formatted = formatAction(log.action);
-  const actor = formatActor(log);
-  const ipLabel = formatIP(log.ip);
-  const { summary, raw } = formatDetail(log);
+  const formatted = formatAction(log.action, rt);
+  const actor = formatActor(log, rt);
+  const ipLabel = formatIP(log.ip, rt);
+  const { summary, raw } = formatDetail(log, rt);
 
   const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
 
@@ -727,11 +733,11 @@ function AuditRow({ log, index, density, onOpenDetail }) {
           <div className="min-w-0">
             <Pill
               tone={formatted.tone}
-              title={formatted.code || `${formatted.verb} ${formatted.object}`}
+              title={formatted.code || formatted.label}
             >
               {Icon}
               <span className="adm-mono truncate">
-                {formatted.verb} {formatted.object}
+                {formatted.label}
               </span>
             </Pill>
           </div>
@@ -761,11 +767,11 @@ function AuditRow({ log, index, density, onOpenDetail }) {
             <button
               type="button"
               onClick={() => onOpenDetail(log)}
-              aria-label="Ver detalle completo"
+              aria-label={rt("auditOpenDetail")}
               className="shrink-0 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-1.5 text-[10px] font-semibold text-ink-muted transition hover:bg-brand-500/10 hover:text-brand-600 dark:hover:bg-brand-400/10 dark:hover:text-brand-400"
             >
               <File className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Detalle</span>
+              <span className="hidden sm:inline">{rt("auditDetail")}</span>
             </button>
           )}
         </div>

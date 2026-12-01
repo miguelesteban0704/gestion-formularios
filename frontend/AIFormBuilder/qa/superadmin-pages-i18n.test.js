@@ -57,6 +57,14 @@ const accessUrlField = readFileSync(
   new URL("../src/components/admin/AccessUrlField.jsx", import.meta.url),
   "utf8",
 );
+const auditPage = readFileSync(
+  new URL("../src/pages/admin/Audit.jsx", import.meta.url),
+  "utf8",
+);
+const auditFormatter = readFileSync(
+  new URL("../src/lib/auditFormat.js", import.meta.url),
+  "utf8",
+);
 const entitiesPage = readFileSync(
   new URL("../src/pages/admin/Entities.jsx", import.meta.url),
   "utf8",
@@ -339,4 +347,29 @@ test("entity management localizes fixed labels and catalog categories", () => {
       `LanguageContext must define ${key} in both supported languages`,
     );
   }
+});
+
+test("audit page localizes labels and accessible detail-modal text", () => {
+  const keys = [...auditPage.matchAll(/\brt\("(audit[^"]+)"/g)].map(([, key]) => key);
+  keys.push(...[...auditPage.matchAll(/`(auditTone[A-Za-z]+)`/g)].map(([, key]) => key));
+  keys.push(...[...auditFormatter.matchAll(/"(audit[A-Za-z]+)"/g)].map(([, key]) => key));
+  for (const key of keys) {
+    assert.ok(
+      translationKeyCount(roleI18n, key) >= 2,
+      `roleI18n must define audit key ${key} in both supported languages`,
+    );
+  }
+
+  assert.doesNotMatch(auditPage, /aria-label="Detalle de la entrada de bitácora"/);
+  assert.doesNotMatch(auditPage, /title="Reconectar tiempo real"/);
+  assert.doesNotMatch(auditPage, /"Bitácora del sistema"|"Resumen de la bitácora"|"Registros"|"Accesos locales"/);
+  assert.doesNotMatch(auditPage, /"Buscar por acción, actor o IP|"Buscar en la bitácora"|"Sin coincidencias"/);
+  assert.doesNotMatch(auditPage, /"Dirección IP"|"Resumen de la acción"|"Datos técnicos \(JSON\)"|"Copiar JSON"/);
+  assert.doesNotMatch(auditPage, /label: `Búsqueda:/);
+  assert.doesNotMatch(auditPage, /formatAction\(l\.action\)/);
+  assert.doesNotMatch(auditPage, /formatActor\(l\)/);
+  assert.doesNotMatch(auditPage, /formatIP\(l\.ip\)/);
+  assert.match(auditPage, /log\.action/);
+  assert.match(auditPage, /actor\.primary/);
+  assert.match(auditPage, /formatDetail\(log/);
 });
