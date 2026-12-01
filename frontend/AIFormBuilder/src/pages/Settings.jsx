@@ -42,7 +42,7 @@ export default function Settings() {
       <PageHeader icon={SettingsIcon} title={t("settings")} subtitle={t("settingsSubtitle")} />
 
       {/* Nav móvil: pills con scroll horizontal */}
-      <nav className="mt-8 flex gap-2 overflow-x-auto pb-1.5 lg:hidden" aria-label="Secciones de ajustes">
+      <nav className="mt-8 flex gap-2 overflow-x-auto pb-1.5 lg:hidden" aria-label={t("settingsSections")}>
         {TABS.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
@@ -62,7 +62,7 @@ export default function Settings() {
 
       <div className="mt-6 flex flex-col gap-6 lg:mt-8 lg:flex-row lg:items-start lg:gap-10">
         {/* Sidebar desktop */}
-        <aside className="hidden w-60 shrink-0 flex-col gap-1 lg:flex" aria-label="Secciones de ajustes">
+        <aside className="hidden w-60 shrink-0 flex-col gap-1 lg:flex" aria-label={t("settingsSections")}>
           {TABS.map(({ id, icon: Icon, label }) => (
             <button
               key={id}

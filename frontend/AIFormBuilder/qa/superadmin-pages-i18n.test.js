@@ -65,6 +65,22 @@ const auditFormatter = readFileSync(
   new URL("../src/lib/auditFormat.js", import.meta.url),
   "utf8",
 );
+const settingsPage = readFileSync(
+  new URL("../src/pages/Settings.jsx", import.meta.url),
+  "utf8",
+);
+const userProfileSettings = readFileSync(
+  new URL("../src/components/settings/UserProfileSettings.jsx", import.meta.url),
+  "utf8",
+);
+const sessionsPanel = readFileSync(
+  new URL("../src/components/settings/SessionsPanel.jsx", import.meta.url),
+  "utf8",
+);
+const accentPicker = readFileSync(
+  new URL("../src/components/settings/AccentPicker.jsx", import.meta.url),
+  "utf8",
+);
 const entitiesPage = readFileSync(
   new URL("../src/pages/admin/Entities.jsx", import.meta.url),
   "utf8",
@@ -372,4 +388,52 @@ test("audit page localizes labels and accessible detail-modal text", () => {
   assert.match(auditPage, /log\.action/);
   assert.match(auditPage, /actor\.primary/);
   assert.match(auditPage, /formatDetail\(log/);
+});
+
+test("settings localizes section names, control labels, and accessible text", () => {
+  for (const [componentName, source] of [
+    ["Settings", settingsPage],
+    ["UserProfileSettings", userProfileSettings],
+    ["SessionsPanel", sessionsPanel],
+    ["AccentPicker", accentPicker],
+  ]) {
+    const keys = [...source.matchAll(/\bt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of keys) {
+      assert.ok(
+        translationKeyCount(languageContext, key) >= 2,
+        `LanguageContext must define ${componentName} key ${key} in both languages`,
+      );
+    }
+  }
+
+  assert.equal(settingsPage.includes('aria-label="Secciones de ajustes"'), false);
+  assert.equal((settingsPage.match(/aria-label=\{t\("settingsSections"\)\}/g) || []).length, 2);
+  assert.match(settingsPage, /label: t\("tabProfile"\)/);
+  assert.match(settingsPage, /label: t\("tabAppearance"\)/);
+  assert.match(settingsPage, /label: t\("tabDevices"\)/);
+
+  assert.equal(/(?:title|aria-label)=\{a\.name\}/.test(accentPicker), false);
+  assert.match(accentPicker, /useLanguage/);
+  for (const key of [
+    "accentPresetElectricCyan",
+    "accentPresetNeonViolet",
+    "accentPresetFuchsia",
+    "accentPresetLime",
+    "accentPresetEmerald",
+    "accentPresetCoral",
+    "accentPresetSlate",
+    "accentPresetElectricBlue",
+    "accentPresetMagenta",
+  ]) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define ${key} in both languages`,
+    );
+  }
+
+  assert.match(userProfileSettings, /data\?\.name/);
+  assert.match(sessionsPanel, /s\.browser/);
+  assert.match(sessionsPanel, /s\.os/);
+  assert.match(sessionsPanel, /s\.device/);
+  assert.match(sessionsPanel, /s\.ip/);
 });

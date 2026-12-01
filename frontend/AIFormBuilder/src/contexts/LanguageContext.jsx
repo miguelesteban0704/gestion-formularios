@@ -878,6 +878,15 @@ const translations = {
     accentPreviewButton: "Primary button",
     accentPreviewChip: "Chip",
     accentPreviewTooltip: "Tooltip",
+    accentPresetElectricCyan: "Electric cyan",
+    accentPresetNeonViolet: "Neon violet",
+    accentPresetFuchsia: "Fuchsia",
+    accentPresetLime: "Lime",
+    accentPresetEmerald: "Emerald",
+    accentPresetCoral: "Coral",
+    accentPresetSlate: "Slate",
+    accentPresetElectricBlue: "Electric blue",
+    accentPresetMagenta: "Magenta",
     appearanceSaved: "Appearance updated",
     // Estados de carga del patrón "un solo toast" (tracked en useSettings)
     savingAppearance: "Saving appearance…",
@@ -898,6 +907,7 @@ const translations = {
     discardChanges: "Discard",
     // Settings — summary
     settingsSubtitle: "Review your identity, appearance and connected devices.",
+    settingsSections: "Settings sections",
     // Identity (datos públicos del proveedor)
     tabIdentity: "Your info",
     identitySectionTitle: "Identity provider data",
@@ -2030,6 +2040,15 @@ const translations = {
     accentPreviewButton: "Botón primario",
     accentPreviewChip: "Chip",
     accentPreviewTooltip: "Tooltip",
+    accentPresetElectricCyan: "Cian eléctrico",
+    accentPresetNeonViolet: "Violeta neón",
+    accentPresetFuchsia: "Fucsia",
+    accentPresetLime: "Lima",
+    accentPresetEmerald: "Esmeralda",
+    accentPresetCoral: "Coral",
+    accentPresetSlate: "Pizarra",
+    accentPresetElectricBlue: "Azul eléctrico",
+    accentPresetMagenta: "Magenta",
     appearanceSaved: "Apariencia actualizada",
     // Estados de carga del patrón "un solo toast" (tracked en useSettings)
     savingAppearance: "Guardando apariencia…",
@@ -2050,6 +2069,7 @@ const translations = {
     discardChanges: "Descartar",
     // Settings — resumen
     settingsSubtitle: "Revisa tu información, la apariencia y los dispositivos conectados.",
+    settingsSections: "Secciones de configuración",
     // Identidad (datos públicos del proveedor)
     tabIdentity: "Tu información",
     identitySectionTitle: "Datos del proveedor de identidad",

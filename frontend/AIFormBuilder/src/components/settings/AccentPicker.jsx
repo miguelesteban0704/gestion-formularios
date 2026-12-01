@@ -6,8 +6,21 @@ import {
   checkOnAccent,
   normalizeAccentHex,
 } from "../../lib/accent.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "../../lib/utils.js";
 import "../ui/crystal.css";
+
+const ACCENT_PRESET_KEYS = {
+  "Electric Cyan": "accentPresetElectricCyan",
+  "Neon Violet": "accentPresetNeonViolet",
+  Fuchsia: "accentPresetFuchsia",
+  Lime: "accentPresetLime",
+  Emerald: "accentPresetEmerald",
+  Coral: "accentPresetCoral",
+  Slate: "accentPresetSlate",
+  "Electric Blue": "accentPresetElectricBlue",
+  Magenta: "accentPresetMagenta",
+};
 
 /**
  * Selector de color de acento — presets + color libre.
@@ -37,6 +50,7 @@ export function AccentPicker({
   previewChip,
   previewTooltip,
 }) {
+  const { t } = useLanguage();
   const current = normalizeAccentHex(value) || DEFAULT_ACCENT;
   const isPreset = ACCENTS.some((a) => a.value.toLowerCase() === current.toLowerCase());
 
@@ -74,8 +88,8 @@ export function AccentPicker({
           <button
             key={a.value}
             type="button"
-            title={a.name}
-            aria-label={a.name}
+            title={t(ACCENT_PRESET_KEYS[a.name])}
+            aria-label={t(ACCENT_PRESET_KEYS[a.name])}
             aria-pressed={current === a.value.toLowerCase()}
             onClick={() => onChange(a.value.toLowerCase())}
             className={cn(
