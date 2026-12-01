@@ -382,12 +382,15 @@ export function notifySuperAdminAuth({ name, entityName, method = "local" } = {}
 }
 
 /* ── Aviso de resultado ───────────────────────────────────────────────── */
-export function notifySaved(message) {
-  toast.success({ title: message, badge: "GUARDADO" });
+export function notifySaved(message, options = {}) {
+  toast.success({ title: message, badge: options.badge || "GUARDADO" });
 }
 
-export function notifyDeleted(what) {
-  toast.success({ title: `${what} eliminado`, badge: "ELIMINADO" });
+export function notifyDeleted(what, options = {}) {
+  toast.success({
+    title: options.title || `${what} eliminado`,
+    badge: options.badge || "ELIMINADO",
+  });
 }
 
 export function notifyError(error, options = {}) {

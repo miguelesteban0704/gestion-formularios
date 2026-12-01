@@ -47,7 +47,7 @@ export function AccessUrlField({
 
   const disabled = !hasTarget || (required && noActive);
   const placeholder = !hasTarget
-    ? "Elige la entidad y el rol"
+    ? rt("chooseEntityAndRole")
     : noActive
       ? rt("noAccessUrl")
       : rt("selectAccessUrl");
@@ -69,13 +69,13 @@ export function AccessUrlField({
       {required && noActive && (
         <p className="adm-field-msg text-warning" role="status">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>{rt("noAccessUrl")} Créala en «URLs de acceso» y vuelve aquí.</span>
+          <span>{rt("noAccessUrl")} {rt("createAccessUrlHint")}</span>
         </p>
       )}
       <FieldMessage
         id={`${name}-error`}
         error={msg}
-        hint={!hasTarget ? "Elige primero la entidad y el rol" : undefined}
+        hint={!hasTarget ? rt("chooseEntityAndRoleHint") : undefined}
       />
     </div>
   );

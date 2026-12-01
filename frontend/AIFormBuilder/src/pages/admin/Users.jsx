@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { adminApi, localAuthApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
-import { ROLE_LABEL, ROLE_I18N_KEY } from "../../lib/roles.js";
+import { ROLE_I18N_KEY } from "../../lib/roles.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
@@ -70,34 +70,36 @@ import { useOfflineGuard } from "../../lib/connectivity.js";
 
 // ─── Zod schemas: una fuente de verdad para validación y tipos ──────────────
 // Los campos del backend y del cliente coinciden aquí.
-const baseFields = {
-  name: z.string().min(2, "Mínimo 2 caracteres").max(120),
-  email: z.string().email("Correo inválido").max(254),
-  username: z.string()
-    .regex(/^[a-z0-9_.-]{3,32}$/, "Solo minúsculas, números, puntos y guiones (3-32)")
-    .optional()
-    .or(z.literal("")),
-  password: z.string().min(8, "Mínimo 8 caracteres").max(128).optional().or(z.literal("")),
-};
+function buildUserSchemas(t) {
+  const baseFields = {
+    name: z.string().min(2, t("usersValidationNameMin")).max(120, t("usersValidationNameMax")),
+    email: z.string().email(t("usersValidationEmailInvalid")).max(254, t("usersValidationEmailMax")),
+    username: z.string()
+      .regex(/^[a-z0-9_.-]{3,32}$/, t("usersValidationUsernamePattern"))
+      .optional()
+      .or(z.literal("")),
+    password: z.string()
+      .min(8, t("usersValidationPasswordMin"))
+      .max(128, t("usersValidationPasswordMax"))
+      .optional()
+      .or(z.literal("")),
+  };
 
-// Cuenta gestionada (gestor de entidad / de formularios): rol, entidad y URL de
-// acceso forman parte de su identidad, así que se exigen.
-const managedSchema = z.object({
-  ...baseFields,
-  role: z.enum(["form_creator", "entity_admin"]),
-  entityId: z.string().min(1, "La entidad es obligatoria"),
-  accessUrlId: z.string().optional().or(z.literal("")),
-});
-
-// Super administrador: su rol es único (no se elige), no pertenece a ninguna
-// entidad ni lleva URL de acceso. Esos campos NO se validan ni se envían; solo
-// se edita el nombre (el correo se muestra deshabilitado).
-const superSchema = z.object({
-  ...baseFields,
-  role: z.string().optional().or(z.literal("")),
-  entityId: z.string().optional().or(z.literal("")),
-  accessUrlId: z.string().optional().or(z.literal("")),
-});
+  return {
+    managedSchema: z.object({
+      ...baseFields,
+      role: z.enum(["form_creator", "entity_admin"]),
+      entityId: z.string().min(1, t("usersValidationEntityRequired")),
+      accessUrlId: z.string().optional().or(z.literal("")),
+    }),
+    superSchema: z.object({
+      ...baseFields,
+      role: z.string().optional().or(z.literal("")),
+      entityId: z.string().optional().or(z.literal("")),
+      accessUrlId: z.string().optional().or(z.literal("")),
+    }),
+  };
+}
 
 // Rejilla de las 6 columnas (Nombre | Correo | Rol | Entidad | Estado |
 // Acciones). Igual que en Formularios publicados, vive en una sola
@@ -138,7 +140,13 @@ export default function Users() {
   // react-hook-form: un solo estado para todos los campos del modal.
   // Al editar el super_admin se cambia al `superSchema` (sin rol/entidad/URL).
   const editingSuper = modal?.mode === "edit" && modal.user?.role === "super_admin";
-  const schema = useMemo(() => (editingSuper ? superSchema : managedSchema), [editingSuper]);
+  const schemas = useMemo(() => buildUserSchemas(t), [t]);
+  const schema = useMemo(
+    () => (editingSuper ? schemas.superSchema : schemas.managedSchema),
+    [editingSuper, schemas],
+  );
+  const notifyUsersError = (error) =>
+    notifyError(error, { title: rt("userOperationFailed"), badge: rt("errorBadge") });
   const { control, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { name: "", email: "", username: "", password: "", role: "form_creator", entityId: "", accessUrlId: "" },
@@ -151,7 +159,7 @@ export default function Users() {
   const accessUrlValue = watch("accessUrlId");
 
   const load = () =>
-    adminApi.users({ role }).then((d) => setUsers(d.users)).catch((e) => notifyError(e));
+    adminApi.users({ role }).then((d) => setUsers(d.users)).catch(notifyUsersError);
 
   useEffect(() => {
     adminApi.entities({}).then((d) => setEntities(d.entities)).catch(() => {});
@@ -224,7 +232,7 @@ export default function Users() {
     // Sin URL de acceso para la entidad y el rol elegidos no hay alta: la
     // selección es obligatoria al crear (el backend también la exige).
     if (modal.mode === "create" && !values.accessUrlId) {
-      notifyError(new Error("Selecciona la URL de acceso de la entidad y el rol"));
+      notifyUsersError(new Error(rt("chooseEntityAndRole")));
       return;
     }
     setBusy(true);
@@ -248,7 +256,7 @@ export default function Users() {
           entityId: values.entityId,
           accessUrlId: values.accessUrlId,
         });
-        notifySaved(rt("newUser"));
+        notifySaved(rt("userCreatedTitle"), { badge: rt("savedBadge") });
         setModal(null);
         load();
         // Diálogo con el resultado del envío de credenciales por correo.
@@ -258,7 +266,7 @@ export default function Users() {
         // El super_admin no lleva rol, entidad ni URL: solo se envía el nombre
         // (enviar `role` haría que el backend lo leyera como una degradación).
         await adminApi.updateUser(modal.user._id, { name: values.name });
-        notifySaved("Usuario actualizado");
+        notifySaved(rt("userUpdatedTitle"), { badge: rt("savedBadge") });
       } else {
         await adminApi.updateUser(modal.user._id, {
           name: values.name,
@@ -266,12 +274,12 @@ export default function Users() {
           entityId: values.entityId || null,
           accessUrlId: values.accessUrlId || null,
         });
-        notifySaved("Usuario actualizado");
+        notifySaved(rt("userUpdatedTitle"), { badge: rt("savedBadge") });
       }
       setModal(null);
       load();
     } catch (err) {
-      notifyError(err);
+      notifyUsersError(err);
     } finally {
       setBusy(false);
     }
@@ -279,12 +287,15 @@ export default function Users() {
 
   const remove = async (user) => {
     const ok = await confirm({
-      title: `Eliminar a ${user.name}`,
-      description: "La cuenta y sus sesiones quedan invalidadas. Esta acción no se puede deshacer.",
-      confirmText: "Eliminar usuario",
+      title: rt("usersDeleteTitle", user.name),
+      description: rt("usersDeleteDescription"),
+      confirmText: rt("usersDeleteConfirm"),
       onConfirm: async () => {
         await adminApi.deleteUser(user._id);
-        notifyDeleted("Usuario");
+        notifyDeleted(rt("roleAccount"), {
+          title: rt("userDeletedTitle"),
+          badge: rt("deletedBadge"),
+        });
         load();
       },
     });
@@ -298,10 +309,12 @@ export default function Users() {
     const nextActive = user.isActive === false;
     try {
       await adminApi.updateUser(user._id, { isActive: nextActive });
-      notifySaved(nextActive ? "Usuario activado" : "Usuario desactivado");
+      notifySaved(nextActive ? rt("userActivated") : rt("userDeactivated"), {
+        badge: rt("savedBadge"),
+      });
       load();
     } catch (err) {
-      notifyError(err);
+      notifyUsersError(err);
     }
   };
 
@@ -322,10 +335,10 @@ export default function Users() {
         throw err;
       }
       const { mail } = await adminApi.resendWelcome(user._id, { language });
-      if (mail?.sent) notifySaved(rt("resendSent", user.email));
-      else notifyError(new Error(rt("resendFailed", user.email)));
+      if (mail?.sent) notifySaved(rt("resendSent", user.email), { badge: rt("savedBadge") });
+      else notifyUsersError(new Error(rt("resendFailed", user.email)));
     } catch (err) {
-      notifyError(err);
+      notifyUsersError(err);
     }
   };
 
@@ -353,7 +366,7 @@ export default function Users() {
     icon: u.role === "super_admin" ? <ShieldCheck /> : u.role === "entity_admin" ? <UserShield /> : <ClipboardList />,
     label: u.name || "-",
     description:
-      [u.email, (ROLE_I18N_KEY[u.role] ? t(ROLE_I18N_KEY[u.role]) : "Legacy"), u.entityName || entityName(u.entityId)]
+      [u.email, localizedRole(u.role, t, rt), u.entityName || entityName(u.entityId)]
         .filter((v) => v && v !== "-")
         .join(" · ") || "-",
     link: `#usr-${u._id}`,
@@ -362,11 +375,11 @@ export default function Users() {
       u.email,
       u.username,
       u.role,
-      ROLE_I18N_KEY[u.role] ? t(ROLE_I18N_KEY[u.role]) : u.role,
+      localizedRole(u.role, t, rt),
       u.entityName,
       entityName(u.entityId),
       u.accessUrlSlug,
-      u.isActive === false ? "inactivo" : "activo",
+      u.isActive === false ? t("usersStatusDeactivated") : t("usersStatusActivated"),
     ].filter(Boolean),
   }));
 
@@ -416,7 +429,7 @@ export default function Users() {
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
         <AdminHeader
-          eyebrow={isSpanishSafe(rt, "users")}
+          eyebrow={rt("users")}
           title={t("usersTitle")}
           description={t("usersDesc")}
         >
@@ -425,7 +438,7 @@ export default function Users() {
           </Button>
         </AdminHeader>
 
-        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen de cuentas">
+        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("usersSummaryLabel")}>
           <StatTile icon={UsersIcon} label={t("usersCard")} value={users.length} tone="accent" />
           <StatTile icon={ShieldCheck} label={t("roleSuper")} value={counts.super_admin} tone="info" />
           <StatTile icon={UserShield} label={t("roleEntity")} value={counts.entity_admin} tone="warning" />
@@ -441,9 +454,9 @@ export default function Users() {
               <div className="min-w-0">
                 <SpotlightTrigger
                   id={TRIGGER_ID}
-                  label="Buscar"
+                  label={t("usersSearchLabel")}
                   placeholder={activeQuery || t("usersSearchPlaceholder")}
-                  ariaLabel="Buscar cuentas"
+                  ariaLabel={t("usersSearchAccounts")}
                   onClick={() => setSpotlightOpen(true)}
                 />
               </div>
@@ -462,7 +475,7 @@ export default function Users() {
               <div className="min-w-0">
                 <p className="adm-label">{rt("status")}</p>
                 <Segmented
-                  ariaLabel="Filtrar por estado de la cuenta"
+                  ariaLabel={t("usersFilterStatus")}
                   value={status}
                   onChange={setStatus}
                   options={STATUS_OPTIONS}
@@ -474,10 +487,10 @@ export default function Users() {
 
         <SummaryBar icon={UsersIcon} tickKey={`${filteredUsers.length}-${role}-${status}-${activeQuery}`}>
           {activeQuery
-            ? `${filteredUsers.length} coinciden con «${activeQuery}»`
+            ? t("usersSearchResults", { count: filteredUsers.length, query: activeQuery })
             : filterLabels.length
-              ? `${filteredUsers.length} cuentas · ${filterLabels.join(" · ")}`
-              : `${users.length} cuentas en el panel`}
+              ? t("usersFilteredCount", { count: filteredUsers.length, filters: filterLabels.join(" · ") })
+              : t("usersCountSummary", { count: users.length })}
         </SummaryBar>
 
         <ListSection
@@ -489,13 +502,13 @@ export default function Users() {
           density={density}
           onDensity={setDensity}
           chips={[
-            ...(activeQuery ? [{ key: "search", label: `Búsqueda: «${activeQuery}»`, onClear: () => setQuery("") }] : []),
+            ...(activeQuery ? [{ key: "search", label: t("usersSearchChip", { query: activeQuery }), onClear: () => setQuery("") }] : []),
             ...(role ? [{ key: "role", label: ROLE_I18N_KEY[role] ? t(ROLE_I18N_KEY[role]) : role, onClear: () => setRole("") }] : []),
             ...(status ? [{ key: "status", label: statusLabelOf(status), onClear: () => setStatus("") }] : []),
           ]}
           columns={[
-            { icon: UserRound, label: "Nombre" },
-            { icon: Mail, label: "Correo" },
+            { icon: UserRound, label: t("usersName") },
+            { icon: Mail, label: t("usersEmail") },
             { icon: KeyRound, label: rt("role") },
             { icon: Building2, label: rt("entity") },
             { icon: Activity, label: rt("status") },
@@ -519,7 +532,7 @@ export default function Users() {
           empty={{
             icon: UsersIcon,
             title: rt("noResults"),
-            hint: activeQuery ? "Prueba con otro término o quita la búsqueda" : "Prueba con otro rol de la lista",
+            hint: activeQuery ? t("usersTryAnotherTerm") : t("usersTryAnotherRole"),
           }}
         />
 
@@ -534,10 +547,10 @@ export default function Users() {
         results={spotlightResults}
         value={query}
         onQueryChange={setQuery}
-        placeholder="Buscar cuentas…"
-        ariaLabel="Buscar cuentas"
-        emptyText="Sin coincidencias"
-        emptySubText="Prueba con otro término de búsqueda"
+        placeholder={t("usersSpotlightPlaceholder")}
+        ariaLabel={t("usersSearchAccounts")}
+        emptyText={t("usersSpotlightEmpty")}
+        emptySubText={t("usersSpotlightEmptySub")}
         onSelect={(item) => {
           closeSpotlight();
           document
@@ -574,7 +587,7 @@ export default function Users() {
         <form id="admin-user-form" onSubmit={handleSubmit(submit)} className="space-y-4 pt-1" noValidate>
           <AdminInput
             id="adm-user-name"
-            label={t("usersName") || "Nombre"}
+            label={t("usersName")}
             icon={UserRound}
             placeholder={t("usersNamePlaceholder")}
             autoComplete="name"
@@ -585,7 +598,7 @@ export default function Users() {
 
           <AdminInput
             id="adm-user-email"
-            label={t("usersEmail") || "Correo"}
+            label={t("usersEmail")}
             icon={Mail}
             type="email"
             placeholder={t("usersEmailPlaceholder")}
@@ -600,8 +613,8 @@ export default function Users() {
             <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
               <AdminInput
                 id="adm-user-username"
-                label={t("usersUsername") || "Usuario"}
-                hint={t("usersUsernameHint") || "Opcional"}
+                label={t("usersUsername")}
+                hint={t("usersUsernameHint")}
                 icon={AtSign}
                 placeholder={t("usersUsernamePlaceholder")}
                 autoComplete="username"
@@ -611,7 +624,7 @@ export default function Users() {
               />
               <AdminInput
                 id="adm-user-password"
-                label={t("usersPassword") || "Contraseña"}
+                label={t("usersPassword")}
                 icon={Lock}
                 type={showPassword ? "text" : "password"}
                 placeholder={t("usersPasswordPlaceholder")}
@@ -637,8 +650,8 @@ export default function Users() {
                 required
                 error={errors.role?.message}
                 options={[
-                  { value: "form_creator", label: t("roleCreator"), icon: ClipboardList, description: "Crea y publica formularios" },
-                  { value: "entity_admin", label: t("roleEntity"), icon: UserShield, description: "Gestiona el alcance de su entidad" },
+                  { value: "form_creator", label: t("roleCreator"), icon: ClipboardList, description: rt("roleCreatorDescription") },
+                  { value: "entity_admin", label: t("roleEntity"), icon: UserShield, description: rt("roleEntityDescription") },
                 ]}
               />
               <EntitySelectField
@@ -680,8 +693,8 @@ export default function Users() {
       <ErrorModal
         open={!!offlineError}
         onClose={() => setOfflineError(null)}
-        title={offlineError?.title || (language === "es" ? "Sin conexión" : "Offline")}
-        description={offlineError?.message || (language === "es" ? "No hay conexión a internet. Inténtalo más tarde." : "No internet connection. Please try again later.")}
+        title={offlineError?.title || t("usersOfflineTitle")}
+        description={offlineError?.message || t("usersOfflineDescription")}
         size="sm"
         headerPt="pt-10"
       />
@@ -739,12 +752,12 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
 
         <div className="min-w-0">
           <Pill tone={user.role === "super_admin" ? "gold" : "brand"} dot>
-            {ROLE_I18N_KEY[user.role] ? t(ROLE_I18N_KEY[user.role]) : (ROLE_LABEL[user.role] || "Legacy")}
+            {localizedRole(user.role, t, rt)}
           </Pill>
         </div>
 
         <div className="min-w-0">
-          <IconPill icon={Building2} title="Entidad">{entity}</IconPill>
+          <IconPill icon={Building2} title={rt("entity")}>{entity}</IconPill>
         </div>
 
         <div className="min-w-0">
@@ -755,11 +768,11 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
 
         <div className="flex basis-full items-center justify-end gap-1 lg:basis-auto lg:justify-start">
           <FabSpeedDial
-            label={t("usersActionsOf", { name: user.name || "la cuenta" })}
+            label={t("usersActionsOf", { name: user.name || rt("roleAccount") })}
             actions={[
               {
                 id: "edit",
-                label: t("usersEditLabel", { name: user.name }),
+                label: t("usersEditLabel", { name: user.name || rt("roleAccount") }),
                 icon: <Pencil className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 onClick: () => onEdit(user),
               },
@@ -775,7 +788,7 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
                 : []),
               {
                 id: "toggle-active",
-                label: active ? "Desactivar" : "Activar",
+                label: active ? t("usersDeactivate") : t("usersActivate"),
                 icon: active ? (
                   <PowerOff className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                 ) : (
@@ -785,7 +798,7 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
               },
               {
                 id: "delete",
-                label: `Eliminar ${user.name}`,
+                label: t("usersDeleteLabel", { name: user.name || rt("roleAccount") }),
                 icon: <Trash2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 danger: true,
                 onClick: () => onDelete(user),
@@ -798,9 +811,7 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
   );
 }
 
-/* El rótulo del encabezado sale de roleI18n, que ya trae su propio idioma;
-   este fallback sólo cubre el caso de que la clave no exista. */
-function isSpanishSafe(rt, key) {
-  const v = rt(key);
-  return v === key ? "Gestión de cuentas" : v;
+function localizedRole(value, t, rt) {
+  const key = ROLE_I18N_KEY[value];
+  return key ? t(key) : value || rt("legacyRole");
 }

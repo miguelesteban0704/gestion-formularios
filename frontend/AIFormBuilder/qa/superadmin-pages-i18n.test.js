@@ -49,6 +49,14 @@ const timeBadge = readFileSync(
   new URL("../src/components/ui/TimeBadge.jsx", import.meta.url),
   "utf8",
 );
+const usersPage = readFileSync(
+  new URL("../src/pages/admin/Users.jsx", import.meta.url),
+  "utf8",
+);
+const accessUrlField = readFileSync(
+  new URL("../src/components/admin/AccessUrlField.jsx", import.meta.url),
+  "utf8",
+);
 const entitiesPage = readFileSync(
   new URL("../src/pages/admin/Entities.jsx", import.meta.url),
   "utf8",
@@ -228,6 +236,54 @@ test("inbox and response details localize fixed text while retaining submitted d
     "fieldTypeNumber",
     "unknownBrowser",
   ]) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define ${key} in both supported languages`,
+    );
+  }
+});
+
+test("user management localizes fixed labels, roles, and status badges", () => {
+  for (const [source, label] of [
+    [usersPage, "Users"],
+    [accessUrlField, "AccessUrlField"],
+  ]) {
+    const languageKeys = [...source.matchAll(/\bt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of languageKeys) {
+      assert.ok(
+        translationKeyCount(languageContext, key) >= 2,
+        `LanguageContext must define ${label} key ${key} in both supported languages`,
+      );
+    }
+
+    const roleKeys = [...source.matchAll(/\brt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of roleKeys) {
+      assert.ok(
+        translationKeyCount(roleI18n, key) >= 2,
+        `roleI18n must define ${label} key ${key} in both supported languages`,
+      );
+    }
+  }
+
+  assert.doesNotMatch(usersPage, /aria-label="Resumen de cuentas"/);
+  assert.doesNotMatch(usersPage, /label="Buscar"/);
+  assert.doesNotMatch(usersPage, /ariaLabel="Buscar cuentas"/);
+  assert.doesNotMatch(usersPage, /placeholder="Buscar cuentas…"/);
+  assert.doesNotMatch(usersPage, /"Usuario actualizado"|"Usuario activado"|"Usuario desactivado"/);
+  assert.doesNotMatch(usersPage, /"Eliminar a \$\{user\.name\}"/);
+  assert.doesNotMatch(usersPage, /"Legacy"/);
+  assert.match(usersPage, /user\.name/);
+  assert.match(usersPage, /user\.email/);
+  assert.match(usersPage, /user\.username/);
+  assert.match(usersPage, /ROLE_I18N_KEY/);
+  assert.match(usersPage, /usersStatusActivated/);
+  assert.match(usersPage, /usersStatusDeactivated/);
+  assert.match(accessUrlField, /rt\("chooseEntityAndRole"\)/);
+  assert.doesNotMatch(accessUrlField, /Elige la entidad y el rol|Créala en/);
+  assert.match(adminKit, /notifySaved\(message,\s*options\s*=\s*\{\}\)/);
+  assert.match(adminKit, /notifyDeleted\(what,\s*options\s*=\s*\{\}\)/);
+
+  for (const key of ["roleSuper", "roleEntity", "roleCreator", "usersStatusActivated", "usersStatusDeactivated"]) {
     assert.ok(
       translationKeyCount(languageContext, key) >= 2,
       `LanguageContext must define ${key} in both supported languages`,
