@@ -78,8 +78,8 @@ export default function Insights() {
   });
 
   const series = useMemo(
-    () => bucketTimeline(data?.timeline || [], range),
-    [data, range],
+    () => bucketTimeline(data?.timeline || [], range, t),
+    [data, range, t],
   );
 
   const responsesDelta = useMemo(() => {
@@ -258,8 +258,8 @@ export function PageHeader({ icon: Icon, title, subtitle, right }) {
   );
 }
 
-/** Bucket a daily timeline into Day / Week / Month granularity. */
-function bucketTimeline(timeline, gran) {
+/** Bucket a daily timeline into localized Day / Week / Month granularity. */
+function bucketTimeline(timeline, gran, t) {
   if (!timeline.length) return [];
   if (gran === "Day") {
     return timeline.map((t) => ({
@@ -279,7 +279,7 @@ function bucketTimeline(timeline, gran) {
     if (gran === "Week") {
       const wk = Math.floor((d - start) / (7 * 86_400_000));
       key = `w${wk}`;
-      label = `Wk ${wk + 1}`;
+      label = `${t("week")} ${wk + 1}`;
     } else {
       key = `${d.getFullYear()}-${d.getMonth()}`;
       label = d.toLocaleDateString(undefined, {

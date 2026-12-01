@@ -18,6 +18,21 @@ const categoryBadge = readFileSync(
   new URL("../src/components/ui/CategoryBadge.jsx", import.meta.url),
   "utf8",
 );
+const insightsPage = readFileSync(
+  new URL("../src/pages/Insights.jsx", import.meta.url),
+  "utf8",
+);
+const insightsComponents = [
+  "InsightKpis.jsx",
+  "PrismHeatmap.jsx",
+  "PrismAreaChart.jsx",
+  "PrismDonut.jsx",
+  "PrismTopForms.jsx",
+  "ExportMenu.jsx",
+].map((file) => readFileSync(
+  new URL(`../src/components/analytics/${file}`, import.meta.url),
+  "utf8",
+));
 const entitiesPage = readFileSync(
   new URL("../src/pages/admin/Entities.jsx", import.meta.url),
   "utf8",
@@ -101,4 +116,45 @@ test("published forms landing page localizes fixed labels and preserves record v
   }
   assert.doesNotMatch(entitySelect, /meta\[[^\]]*language/);
   assert.doesNotMatch(entitiesPage, /CATEGORY_META\[entity\.category\]\?\.\[language\]/);
+});
+
+test("global insights localizes chart controls and fixed chart labels", () => {
+  const pageSources = [insightsPage, ...insightsComponents];
+
+  for (const source of pageSources) {
+    const keys = [...source.matchAll(/\bt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of keys) {
+      assert.ok(
+        translationKeyCount(languageContext, key) >= 2,
+        `LanguageContext must define ${key} in both supported languages`,
+      );
+    }
+  }
+
+  assert.match(insightsPage, /data=\{topForms\}/);
+  assert.match(insightsPage, /label = `\$\{t\("week"\)\} \$\{wk \+ 1\}`/);
+  assert.doesNotMatch(insightsPage, /label = `Wk \$\{wk \+ 1\}`/);
+  assert.match(insightsComponents[4], /title=\{f\.title\}/);
+  assert.match(insightsComponents[4], /\{f\.title\}/);
+
+  for (const key of [
+    "day",
+    "week",
+    "month",
+    "sun",
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "export_xlsx",
+    "export_docx",
+    "export_pdf",
+  ]) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define ${key} in both supported languages`,
+    );
+  }
 });
