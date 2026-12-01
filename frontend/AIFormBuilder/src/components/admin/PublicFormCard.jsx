@@ -7,6 +7,7 @@ import { cn } from "@/shared/skills";
 import { TimeBadge } from "../ui/TimeBadge.jsx";
 import { accents } from "@/shared/styles/tokens";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
 import "./admin.css";
 
@@ -61,11 +62,11 @@ export function MetricTile({ icon: Icon, label, value, tint }) {
 
 const DOT = <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-[var(--border)]" />;
 
-function OwnerPill({ name, isSpanish }) {
+function OwnerPill({ name, label }) {
   return (
     <span
       className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted"
-      title={isSpanish ? "Publicado por" : "Published by"}
+      title={label}
     >
       <UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
       <span className="truncate">{name}</span>
@@ -96,6 +97,7 @@ export function PublicFormCard({
   index = 0,
 }) {
   const { t, language } = useLanguage();
+  const rt = useRoleT();
   const navigate = useNavigate();
   const isSpanish = language === "es";
   const accent = STRIP[index % STRIP.length].color;
@@ -131,7 +133,7 @@ export function PublicFormCard({
           <span className="adm-mono" aria-hidden="true">{shortId}</span>
           {DOT}
           <span>
-            {isSpanish ? "Creado" : "Created"} {createdDate}
+            {rt("created")} {createdDate}
           </span>
           {form.ownerName && (
             <>
@@ -142,7 +144,7 @@ export function PublicFormCard({
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-ink-muted">
           <span>
-            {isSpanish ? "Modificado" : "Updated"} <TimeBadge date={form.updatedAt} />
+            {rt("updated")} <TimeBadge date={form.updatedAt} />
           </span>
           {form.updatedByName && (
             <>
@@ -155,14 +157,14 @@ export function PublicFormCard({
 
       {/* Columna 2: usuario que publicó */}
       <div className="min-w-0">
-        <OwnerPill name={ownerName} isSpanish={isSpanish} />
+        <OwnerPill name={ownerName} label={rt("publishedBy")} />
       </div>
 
       {/* Columna 3: entidad relacionada */}
       <div className="min-w-0">
         <span
           className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted"
-          title={isSpanish ? "Entidad" : "Entity"}
+          title={rt("entity")}
         >
           <Building2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
           <span className="truncate">{entityName}</span>

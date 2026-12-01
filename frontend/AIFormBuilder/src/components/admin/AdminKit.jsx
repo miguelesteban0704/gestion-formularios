@@ -390,8 +390,12 @@ export function notifyDeleted(what) {
   toast.success({ title: `${what} eliminado`, badge: "ELIMINADO" });
 }
 
-export function notifyError(error) {
-  toast.error({ title: "No se pudo completar", badge: "ERROR", description: error?.message });
+export function notifyError(error, options = {}) {
+  toast.error({
+    title: options.title || "No se pudo completar",
+    badge: options.badge || "ERROR",
+    description: error?.message,
+  });
 }
 
 export { Loader2, Trash2, Check };

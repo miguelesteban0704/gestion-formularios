@@ -67,7 +67,7 @@ const TRIGGER_ID = "adm-entities-spotlight-trigger";
 /** CRUD de entidades: el catálogo sembrado más las altas manuales. */
 export default function Entities() {
   const rt = useRoleT();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { confirm } = useConfirm();
   const [entities, setEntities] = useState([]);
   const [category, setCategory] = useState("");
@@ -172,10 +172,12 @@ export default function Entities() {
   const isCreate = modal?.mode === "create";
   const categoryOptions = Object.entries(CATEGORY_META).map(([code, meta]) => ({
     value: code,
-    label: meta[language] || code,
+    label: rt(meta.labelKey),
   }));
-  const categoryLabel = (code) =>
-    categoryOptions.find((o) => o.value === code)?.label || code;
+  const categoryLabel = (code) => {
+    const labelKey = CATEGORY_META[code]?.labelKey;
+    return labelKey ? rt(labelKey) : code;
+  };
 
   const STATUS_OPTIONS = [
     { id: "", label: t("entitiesStatusAll"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
@@ -324,7 +326,7 @@ export default function Entities() {
               entity={x}
               index={i}
               density={d}
-              language={language}
+              rt={rt}
               onEdit={(e) => {
                 reset({ code: e.code, name: e.name, shortName: e.shortName || "", category: e.category });
                 setModal({ mode: "edit", entity: e });
@@ -437,7 +439,7 @@ export default function Entities() {
  * acciones alineados con la cabecera de la lista. Todo lo que no exista
  * cae a "-".
  */
-function EntityRow({ entity, index, density, language, onEdit, onToggleStatus, onDelete }) {
+function EntityRow({ entity, index, density, rt, onEdit, onToggleStatus, onDelete }) {
   const { t } = useLanguage();
   const created = (() => {
     const raw = entity.createdAt;
@@ -468,7 +470,9 @@ function EntityRow({ entity, index, density, language, onEdit, onToggleStatus, o
 
         <div className="min-w-0">
           <Pill tone="gold">
-            {CATEGORY_META[entity.category]?.[language] || entity.category || "-"}
+            {CATEGORY_META[entity.category]?.labelKey
+              ? rt(CATEGORY_META[entity.category].labelKey)
+              : entity.category || "-"}
           </Pill>
         </div>
 

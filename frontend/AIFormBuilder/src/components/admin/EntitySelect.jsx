@@ -2,16 +2,15 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Landmark, Building2, Banknote, Network, MapPin, Search, Check, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { useRoleT } from "../../lib/roleI18n.js";
-import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { CardSurface } from "../ui/CardSurface.jsx";
 import "./admin.css";
 
 const CATEGORY_META = {
-  organos_estatales: { icon: Landmark, es: "Órganos Estatales", en: "State Bodies" },
-  oace: { icon: Building2, es: "OACE · Ministerios", en: "OACE · Ministries" },
-  financieras: { icon: Banknote, es: "Financieras", en: "Financial" },
-  rectoras: { icon: Network, es: "Rectoras", en: "Governing" },
-  locales: { icon: MapPin, es: "Poder Popular", en: "People's Power" },
+  organos_estatales: { icon: Landmark, labelKey: "entityCategoryStateBodies" },
+  oace: { icon: Building2, labelKey: "entityCategoryOaceMinistries" },
+  financieras: { icon: Banknote, labelKey: "entityCategoryFinancial" },
+  rectoras: { icon: Network, labelKey: "entityCategoryGoverning" },
+  locales: { icon: MapPin, labelKey: "entityCategoryPeoplesPower" },
 };
 
 /**
@@ -21,7 +20,6 @@ const CATEGORY_META = {
  */
 export function EntitySelect({ entities = [], value = "", onChange, placeholder, ariaLabel }) {
   const rt = useRoleT();
-  const { language } = useLanguage();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -148,7 +146,9 @@ export function EntitySelect({ entities = [], value = "", onChange, placeholder,
             <>
               <span className="block truncate font-semibold">{selected.name}</span>
               <span className="mt-0.5 block truncate text-xs text-muted">
-                {CATEGORY_META[selected.category]?.[language] || selected.category}
+                {CATEGORY_META[selected.category]?.labelKey
+                  ? rt(CATEGORY_META[selected.category].labelKey)
+                  : selected.category}
               </span>
             </>
           ) : (
@@ -189,12 +189,13 @@ export function EntitySelect({ entities = [], value = "", onChange, placeholder,
             {groupedOptions.map(([category, items]) => {
               const meta = CATEGORY_META[category] || { icon: Landmark };
               const Icon = meta.icon;
+              const label = meta.labelKey ? rt(meta.labelKey) : category;
               const groupLabelId = `${listboxId}-group-${category}`;
               return (
                 <div key={category} role="group" aria-labelledby={groupLabelId} className="mb-2 last:mb-0">
                   <p id={groupLabelId} className="flex items-center gap-2 px-2.5 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
                     <Icon className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                    {meta[language] || category} · {items.length}
+                    {label} · {items.length}
                   </p>
                   {items.map(({ entity, index }) => (
                     <button

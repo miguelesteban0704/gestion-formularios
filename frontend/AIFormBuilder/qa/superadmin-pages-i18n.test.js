@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const publicStats = readFileSync(
+  new URL("../src/pages/admin/PublicStats.jsx", import.meta.url),
+  "utf8",
+);
+const publicFormCard = readFileSync(
+  new URL("../src/components/admin/PublicFormCard.jsx", import.meta.url),
+  "utf8",
+);
+const entitySelect = readFileSync(
+  new URL("../src/components/admin/EntitySelect.jsx", import.meta.url),
+  "utf8",
+);
+const categoryBadge = readFileSync(
+  new URL("../src/components/ui/CategoryBadge.jsx", import.meta.url),
+  "utf8",
+);
+const entitiesPage = readFileSync(
+  new URL("../src/pages/admin/Entities.jsx", import.meta.url),
+  "utf8",
+);
+const adminKit = readFileSync(
+  new URL("../src/components/admin/AdminKit.jsx", import.meta.url),
+  "utf8",
+);
+const languageContext = readFileSync(
+  new URL("../src/contexts/LanguageContext.jsx", import.meta.url),
+  "utf8",
+);
+const roleI18n = readFileSync(
+  new URL("../src/lib/roleI18n.js", import.meta.url),
+  "utf8",
+);
+
+function translationKeyCount(source, key) {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return source.match(new RegExp(`\\b${escapedKey}\\s*:`, "g"))?.length ?? 0;
+}
+
+function literalLanguagePairs(source) {
+  return [...source.matchAll(/isSpanish\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"/g)]
+    .map(([, spanish, english]) => [spanish, english])
+    .filter(([spanish, english]) => !(spanish === "es" && english === "en"));
+}
+
+test("published forms landing page localizes fixed labels and preserves record values", () => {
+  const pageSources = [publicStats, publicFormCard];
+
+  assert.deepEqual(
+    pageSources.flatMap(literalLanguagePairs),
+    [],
+    "fixed Spanish/English copy must come from the language dictionaries",
+  );
+
+  for (const [source, hook, dictionary, label] of [
+    [publicStats, "t", languageContext, "LanguageContext"],
+    [publicStats, "rt", roleI18n, "roleI18n"],
+    [publicFormCard, "t", languageContext, "LanguageContext"],
+    [publicFormCard, "rt", roleI18n, "roleI18n"],
+  ]) {
+    const keys = [...source.matchAll(new RegExp(`\\b${hook}\\("([^"]+)"`, "g"))]
+      .map(([, key]) => key);
+
+    for (const key of keys) {
+      assert.ok(
+        translationKeyCount(dictionary, key) >= 2,
+        `${label} must define ${key} in both supported languages`,
+      );
+    }
+  }
+
+  assert.match(publicFormCard, /\{form\.title\}/);
+  assert.match(publicFormCard, /\{entityName\}/);
+  assert.match(publicFormCard, /\{ownerName\}/);
+
+  assert.match(
+    publicStats,
+    /notifyError\(e,\s*\{\s*title:\s*rt\("publicFormsLoadErrorTitle"\),\s*badge:\s*rt\("publicFormsErrorBadge"\)/,
+  );
+  assert.match(adminKit, /export function notifyError\(error,\s*options\s*=\s*\{\}\)/);
+  assert.match(adminKit, /title:\s*options\.title/);
+  assert.match(adminKit, /badge:\s*options\.badge/);
+
+  assert.match(categoryBadge, /aria-label=\{\`\$\{rt\("category"\)\}: \$\{label\}\`\}/);
+  assert.ok(
+    translationKeyCount(roleI18n, "category") >= 2,
+    "roleI18n must define category in both supported languages",
+  );
+
+  const categoryKeys = [...entitySelect.matchAll(/labelKey:\s*"([^"]+)"/g)]
+    .map(([, key]) => key);
+  assert.ok(categoryKeys.length > 0, "fixed entity categories must use translation keys");
+  for (const key of categoryKeys) {
+    assert.ok(
+      translationKeyCount(roleI18n, key) >= 2,
+      `roleI18n must define ${key} in both supported languages`,
+    );
+  }
+  assert.doesNotMatch(entitySelect, /meta\[[^\]]*language/);
+  assert.doesNotMatch(entitiesPage, /CATEGORY_META\[entity\.category\]\?\.\[language\]/);
+});

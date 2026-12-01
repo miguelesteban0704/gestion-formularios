@@ -62,7 +62,7 @@ export function CategoryBadge({ type = "public", className }) {
     <span
       className={cn("cat-badge", variant.className, className)}
       tabIndex={0}
-      aria-label={`Categoría: ${label}`}
+      aria-label={`${rt("category")}: ${label}`}
       data-tip={tip}
     >
       <Icon />

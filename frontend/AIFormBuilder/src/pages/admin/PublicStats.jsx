@@ -90,7 +90,10 @@ export default function PublicStats() {
         setStats(agg);
       })
       .catch((e) => {
-        notifyError(e);
+        notifyError(e, {
+          title: rt("publicFormsLoadErrorTitle"),
+          badge: rt("publicFormsErrorBadge"),
+        });
         setHasError(true);
       })
       .finally(() => {
@@ -218,10 +221,10 @@ export default function PublicStats() {
   ];
 
   const SORTS = [
-    { id: "recent", label: isSpanish ? "Más recientes" : "Most recent" },
-    { id: "title", label: isSpanish ? "Título (A–Z)" : "Title (A–Z)" },
-    { id: "responses", label: isSpanish ? "Más respuestas" : "Most responses" },
-    { id: "views", label: isSpanish ? "Más vistas" : "Most views" },
+    { id: "recent", label: rt("publicFormsSortRecent") },
+    { id: "title", label: rt("publicFormsSortTitle") },
+    { id: "responses", label: rt("publicFormsSortResponses") },
+    { id: "views", label: rt("publicFormsSortViews") },
   ];
 
   // Early return for error state
@@ -231,11 +234,11 @@ export default function PublicStats() {
         <div className="mb-6 p-4 rounded-xl bg-danger/10 border border-danger/20 flex items-center gap-3 text-danger" role="alert">
           <AlertCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-medium">{isSpanish ? "Error al cargar los datos" : "Failed to load data"}</p>
-            <p className="text-sm opacity-80">{isSpanish ? "Intenta recargar la página o contacta al administrador" : "Try reloading the page or contact the administrator"}</p>
+            <p className="font-medium">{rt("publicFormsLoadErrorTitle")}</p>
+            <p className="text-sm opacity-80">{rt("publicFormsLoadErrorDescription")}</p>
           </div>
           <button onClick={() => runSearch(entityId, visibility)} className="ml-auto px-3 py-1.5 text-sm font-medium rounded-lg bg-danger/20 hover:bg-danger/30 transition">
-            {isSpanish ? "Reintentar" : "Retry"}
+            {rt("publicFormsRetry")}
           </button>
         </div>
       </div>
@@ -246,7 +249,7 @@ export default function PublicStats() {
   if (isLoading) {
     return (
       <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-live="polite" aria-label={isSpanish ? "Cargando estadísticas" : "Loading statistics"}>
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-live="polite" aria-label={rt("publicFormsLoading")}>
           {[1,2,3,4,5,6].map((i) => (
             <div key={i} className="skeleton-shimmer animate-shimmer rounded-xl h-24" />
           ))}
@@ -259,12 +262,12 @@ export default function PublicStats() {
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <AdminHeader
-        eyebrow={isSpanish ? "Centro de control" : "Control center"}
+        eyebrow={rt("publicFormsControlCenter")}
         title={rt("publicForms")}
-        description={isSpanish ? "Supervisa formularios publicados, respuestas y alcance por entidad." : "Monitor published forms, responses, and reach by entity."}
+        description={rt("publicFormsDescription")}
       />
 
-      <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label={isSpanish ? "Resumen de actividad de formularios" : "Forms activity overview"}>
+      <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label={rt("publicFormsActivityOverview")}>
         <StatTile
           icon={FolderOpen}
           label={rt("publicForms")}
@@ -318,8 +321,8 @@ export default function PublicStats() {
             <SpotlightTrigger
               id="adm-pub-spotlight-trigger"
               label={t("searchForms")}
-              placeholder={activeQuery || (isSpanish ? "Buscar por título, entidad, usuario o ID…" : "Search by title, entity, user or ID…")}
-              ariaLabel={isSpanish ? "Buscar formularios" : "Search forms"}
+              placeholder={activeQuery || rt("publicFormsSearchBy")}
+              ariaLabel={t("searchForms")}
               onClick={() => setSpotlightOpen(true)}
             />
             <div>
@@ -336,11 +339,11 @@ export default function PublicStats() {
                 activa). El backend devuelve públicos, privados (unlisted) y
                 restringidos; "Todos" es el valor por defecto (sin parámetro). */}
             <div>
-              <p className="adm-label">{isSpanish ? "Visibilidad" : "Visibility"}</p>
+              <p className="adm-label">{t("formVisibility")}</p>
               <Segmented
                 value={visibility}
                 onChange={setVisibility}
-                ariaLabel={isSpanish ? "Filtrar por visibilidad" : "Filter by visibility"}
+                ariaLabel={rt("publicFormsFilterVisibility")}
                 options={VIS_OPTIONS.map((opt) => ({
                   ...opt,
                   icon:
@@ -362,14 +365,12 @@ export default function PublicStats() {
 
       <SummaryBar icon={BarChart3} tickKey={`${filteredForms.length}-${result.entity || ""}-${activeQuery}`}>
         {activeQuery
-          ? (isSpanish
-            ? `${formatNumber(filteredForms.length)} coinciden con «${activeQuery}»`
-            : `${formatNumber(filteredForms.length)} match "${activeQuery}"`)
+          ? rt("publicFormsSearchResults", formatNumber(filteredForms.length), activeQuery)
           : (result.summary || rt("foundForms", result.count, result.entity))}
       </SummaryBar>
 
       <ListSection
-        title={isSpanish ? "Formularios publicados" : "Published forms"}
+        title={rt("publicForms")}
         titleId="public-forms-list-title"
         countText={formatNumber(filteredForms.length)}
         sorts={SORTS}
@@ -377,15 +378,15 @@ export default function PublicStats() {
         onSort={setSortBy}
         density={density}
         onDensity={setDensity}
-        sortAriaLabel={isSpanish ? "Ordenar resultados" : "Sort results"}
-        densityAriaLabel={isSpanish ? "Densidad de la lista" : "List density"}
-        densityATitle={isSpanish ? "Vista espaciada" : "Spaced view"}
-        densityBTitle={isSpanish ? "Vista densa" : "Compact view"}
-        clearAllLabel={isSpanish ? "Limpiar todo" : "Clear all"}
+        sortAriaLabel={rt("publicFormsSortResults")}
+        densityAriaLabel={rt("publicFormsListDensity")}
+        densityATitle={rt("publicFormsSpacedView")}
+        densityBTitle={rt("publicFormsCompactView")}
+        clearAllLabel={rt("publicFormsClearAll")}
         chips={[
           activeQuery && {
             key: "search",
-            label: isSpanish ? `Búsqueda: «${activeQuery}»` : `Search: "${activeQuery}"`,
+            label: rt("publicFormsSearchChip", activeQuery),
             onClear: () => setQuery(""),
           },
           visibility && {
@@ -425,8 +426,8 @@ export default function PublicStats() {
           icon: FolderOpen,
           title: rt("noResults"),
           hint: activeQuery
-            ? (isSpanish ? "Prueba con otro término o quita la búsqueda" : "Try another term or clear the search")
-            : (isSpanish ? "Prueba con otro filtro de la lista" : "Try another list filter"),
+            ? rt("publicFormsTryAnotherTerm")
+            : rt("publicFormsTryAnotherFilter"),
         }}
       />
 
@@ -441,10 +442,10 @@ export default function PublicStats() {
         results={spotlightResults}
         value={query}
         onQueryChange={setQuery}
-        placeholder={isSpanish ? "Buscar formularios…" : "Search forms…"}
+        placeholder={t("searchForms")}
         ariaLabel={t("searchForms")}
-        emptyText={isSpanish ? "Sin coincidencias" : "No matches"}
-        emptySubText={isSpanish ? "Prueba con otro término de búsqueda" : "Try another search term"}
+        emptyText={t("noMatches")}
+        emptySubText={t("searchFormsHint")}
         onSelect={(item) => {
           closeSpotlight();
           document
