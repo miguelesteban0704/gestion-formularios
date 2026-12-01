@@ -21,7 +21,7 @@ import { Button } from "../components/ui/Button.jsx";
 import { StatCard } from "../components/ui/Card.jsx";
 import { FormsBrowser } from "../components/forms/FormsBrowser.jsx";
 import { NavCard } from "../components/dashboard/NavCard.jsx";
-import { AuthRequiredModal } from "../components/auth/AuthRequiredModal.jsx";
+
 import { builderPath, templatesPath } from "../lib/routes.js";
 import { countFormVisibility } from "../lib/formVisibilityCounts.js";
 import { useRoleT } from "../lib/roleI18n.js";
@@ -37,7 +37,6 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
   const [allForms, setAllForms] = useState([]);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const listRef = useRef(null);
   const userId = user?._id || "";
 
@@ -106,7 +105,7 @@ export default function Dashboard() {
         <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
           {isAuthenticated ? `${greeting}, ${user?.name?.split(" ")[0]}!` : t("publicDashboard")}
         </h1>
-        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : setAuthModalOpen(true)} className="shadow-glow self-start sm:self-auto">
+        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} className="shadow-glow self-start sm:self-auto">
           <Plus className="h-4 w-4" /> {t("newForm")}
         </Button>
       </div>
@@ -120,7 +119,7 @@ export default function Dashboard() {
         {/* AI feature hidden - retained in code: the "AI Generator" NavCard used to
             live here (Sparkles → builderPath(..., { ai: true })). The AIGenerateModal
             is still mounted in Builder, but nothing in the UI can open it anymore. */}
-        <NavCard icon={LayoutTemplate} accent={ACCENT.gold} decor="c" title={t("templates")} description={t("templatesDescription")} onClick={() => isAuthenticated ? navigate(templatesPath(language, user?.entity?.code)) : setAuthModalOpen(true)} />
+        <NavCard icon={LayoutTemplate} accent={ACCENT.gold} decor="c" title={t("templates")} description={t("templatesDescription")} onClick={() => isAuthenticated ? navigate(templatesPath(language, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} />
         <NavCard icon={FolderOpen} accent={ACCENT.coral} decor="a" title={t("allForms")} description={t("allFormsDescription")} badge={`${counts.total} ${t("totalForms")}`} onClick={() => jumpTo("all")} />
         <NavCard icon={Globe} accent={ACCENT.blue} decor="e" title={t("published")} description={t("publishedDescription")} badge={`${counts.published} ${t("live")}`} onClick={() => jumpTo("published")} />
         <NavCard icon={FileEdit} accent={ACCENT.teal} decor="d" title={t("drafts")} description={t("draftsDescription")} badge={`${counts.draft} ${t("draftsCount")}`} onClick={() => jumpTo("draft")} />
@@ -212,7 +211,6 @@ export default function Dashboard() {
       <div className="mt-10">
         <FormsBrowser ref={listRef} filter={filter} onFilterChange={setFilter} onMutate={loadAll} publicOnly={false} />
       </div>
-      <AuthRequiredModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

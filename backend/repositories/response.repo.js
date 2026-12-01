@@ -172,15 +172,17 @@ export async function devicesByForms(formIds) {
   if (!formIds.length) return [];
   const { rows } = await query(
     `SELECT CASE
-      WHEN meta->>'userAgent' ~ 'iPad|Tablet' THEN 'Tablet'
-      WHEN meta->>'userAgent' ~ 'Android|iPhone|Mobile' THEN 'Mobile'
-      ELSE 'Desktop'
+      WHEN meta->>'userAgent' ~* 'Edg' THEN 'Edge'
+      WHEN meta->>'userAgent' ~* 'Chrome' THEN 'Chrome'
+      WHEN meta->>'userAgent' ~* 'Firefox' THEN 'Firefox'
+      WHEN meta->>'userAgent' ~* 'Safari' THEN 'Safari'
+      ELSE 'Other'
     END AS label,
     COUNT(*)::int AS value
     FROM responses WHERE form = ANY($1::uuid[])
     GROUP BY label`,
     [formIds],
   );
-  const order = { Desktop: 0, Mobile: 1, Tablet: 2 };
+  const order = { Chrome: 0, Safari: 1, Edge: 2, Firefox: 3, Other: 4 };
   return rows.sort((a, b) => (order[a.label] ?? 9) - (order[b.label] ?? 9));
 }

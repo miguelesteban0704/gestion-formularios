@@ -165,6 +165,8 @@ export const adminApi = {
   regenerateAccessUrl: (id) => api.post(`/admin/access-urls/${id}/regenerate`).then((r) => r.data.data.url),
   deleteAccessUrl: (id) => api.delete(`/admin/access-urls/${id}`).then((r) => r.data),
   audit: (params) => api.get("/admin/audit", { params }).then((r) => r.data.data),
+  auditRetention: () => api.get("/admin/audit/retention").then((r) => r.data.data),
+  auditRetentionPurge: () => api.post("/admin/audit/retention/purge").then((r) => r.data.data),
   publicForms: (params) => api.get("/admin/public-forms", { params }).then((r) => r.data.data),
   publicStats: (params) => api.get("/admin/public-stats", { params }).then((r) => r.data.data),
   publicFormStats: (id) => api.get(`/admin/public-forms/${id}/stats`).then((r) => r.data.data.analytics),

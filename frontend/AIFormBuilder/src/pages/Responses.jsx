@@ -29,6 +29,7 @@ import { formatDate, formatDuration, downloadBlob } from "../lib/utils.js";
 import { isStatic } from "../lib/fieldTypes.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { answerDisplay } from "../lib/responseDisplay.js";
+import { AnswerItem } from "../components/responses/AnswerItem.jsx";
 
 export default function Responses() {
   const { id } = useParams();
@@ -357,11 +358,10 @@ function ResponseDetail({ response, questions }) {
       <div className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("answers")}</p>
         {questions.map((q) => {
-          const val = formatValue(byId.get(q.id));
+          const answer = byId.get(q.id);
           return (
-            <div key={q.id} className="rounded-xl border border-default bg-surface-2/50 p-3.5">
-              <p className="text-xs font-medium text-muted">{q.label}</p>
-              <p className="mt-1 text-sm text-fg">{val || <span className="text-muted/70">{t("noAnswer")}</span>}</p>
+            <div key={q.id}>
+              <AnswerItem index={questions.indexOf(q)} question={q} answer={answer} />
             </div>
           );
         })}

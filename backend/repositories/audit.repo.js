@@ -1,9 +1,11 @@
 import { query } from "../config/db.js";
+import { broadcastAudit } from "../services/realtimeStats.js";
 
-export async function writeAudit({ actorId, actorRole, action, entityType, entityId, ip, userAgent, details }) {
+export async function writeAudit({ actorId, actorRole, action, entityType, entityId, ip, userAgent, details, clientTimestamp }) {
+  const createdAt = clientTimestamp ? new Date(clientTimestamp) : new Date();
   await query(
-    `INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, ip, user_agent, details)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+    `INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, ip, user_agent, details, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
     [
       actorId || null,
       actorRole || null,
@@ -13,8 +15,23 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
       ip || null,
       userAgent || null,
       JSON.stringify(details || {}),
+      createdAt,
     ],
   );
+
+  // Emitir evento SSE para auditoría en tiempo real (best-effort)
+  const log = {
+    actorId,
+    actorRole,
+    action,
+    entityType,
+    entityId,
+    ip,
+    userAgent,
+    details: details || {},
+    createdAt: createdAt.toISOString(),
+  };
+  broadcastAudit(log).catch(() => {});
 }
 
 export async function listAuditLogs({ actorId = "", action = "", limit = 50, offset = 0 } = {}) {

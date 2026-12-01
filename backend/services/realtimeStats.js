@@ -1,4 +1,5 @@
 const clientsByChannel = new Map(); // channel -> Set<res>
+const auditClients = new Set(); // SSE clients for audit logs
 
 /**
  * Añade un cliente SSE a un canal.
@@ -38,6 +39,38 @@ export function broadcastStats(channel, event, data) {
     } catch {
       // cliente desconectado, limpiar
       set.delete(res);
+    }
+  }
+}
+
+/**
+ * Añade un cliente SSE de auditoría.
+ * @param {import('express').Response} res
+ */
+export function addAuditClient(res) {
+  auditClients.add(res);
+}
+
+/**
+ * Elimina un cliente SSE de auditoría.
+ * @param {import('express').Response} res
+ */
+export function removeAuditClient(res) {
+  auditClients.delete(res);
+}
+
+/**
+ * Emite un evento de auditoría a todos los clientes conectados.
+ * @param {object} log - Log de auditoría recién creado
+ */
+export function broadcastAudit(log) {
+  if (auditClients.size === 0) return;
+  const payload = `event: audit_created\ndata: ${JSON.stringify(log)}\n\n`;
+  for (const res of auditClients) {
+    try {
+      res.write(payload);
+    } catch {
+      auditClients.delete(res);
     }
   }
 }
@@ -100,4 +133,12 @@ export function sumPublicResponseCounts(forms, responseCounts) {
  */
 export function countStatsClients(channel) {
   return clientsByChannel.get(channel)?.size || 0;
+}
+
+/**
+ * Cuenta clientes de auditoría.
+ * @returns {number}
+ */
+export function countAuditClients() {
+  return auditClients.size;
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Activity, Building2, Hash, Layers, Pencil, Plus, Settings, Tag, Trash2 } from "lucide-react";
+import { Activity, Building2, Hash, Layers, LayoutGrid, Pencil, Plus, PowerOff, Settings, Tag, Trash2 } from "lucide-react";
 import { adminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
@@ -29,6 +29,7 @@ import {
   notifyError,
 } from "../../components/admin/AdminKit.jsx";
 import {
+  Segmented,
   applySpotlightQuery,
   ListSection,
   MetaDot,
@@ -66,16 +67,32 @@ const TRIGGER_ID = "adm-entities-spotlight-trigger";
 /** CRUD de entidades: el catálogo sembrado más las altas manuales. */
 export default function Entities() {
   const rt = useRoleT();
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const { confirm } = useConfirm();
   const [entities, setEntities] = useState([]);
   const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState(false);
   const [density, setDensity] = useState("a");
   const [sortBy, setSortBy] = useState("server");
   const [query, setQuery] = useState("");
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+
+  // Activar/desactivar una entidad
+  const toggleStatus = async (entity) => {
+    setBusy(true);
+    try {
+      const nextActive = entity.isActive === false;
+      await adminApi.updateEntity(entity._id, { isActive: nextActive });
+      notifySaved(nextActive ? t("entitiesActivate") : t("entitiesDeactivate"));
+      load();
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // react-hook-form: un único estado para el modal de alta/edición.
   const { control, handleSubmit, reset, formState: { errors } } = useForm({
@@ -103,6 +120,7 @@ export default function Entities() {
   }, [entities]);
 
   const inactive = useMemo(() => entities.filter((e) => e.isActive === false).length, [entities]);
+  const active = useMemo(() => entities.filter((e) => e.isActive !== false).length, [entities]);
 
   // El orden por defecto es el del servidor (categoría y nombre); el
   // resto son órdenes locales sobre el conjunto ya filtrado.
@@ -159,6 +177,13 @@ export default function Entities() {
   const categoryLabel = (code) =>
     categoryOptions.find((o) => o.value === code)?.label || code;
 
+  const STATUS_OPTIONS = [
+    { id: "", label: t("entitiesStatusAll"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { id: "active", label: t("entitiesStatusActive"), icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { id: "inactive", label: t("entitiesStatusInactive"), icon: <PowerOff className="h-3.5 w-3.5" aria-hidden="true" /> },
+  ];
+  const statusLabelOf = (s) => STATUS_OPTIONS.find((o) => o.id === s)?.label || "";
+
   const openCreate = () => {
     reset({ code: "", name: "", shortName: "", category: "organos_estatales" });
     setModal({ mode: "create" });
@@ -189,11 +214,12 @@ export default function Entities() {
   // al escribir solo quedan las coincidencias, y al elegir una se cierra
   // el overlay con el filtro fijado (el chip lo muestra y lo quita).
   const activeQuery = query.trim();
-  const filteredEntities = applySpotlightQuery(sortedEntities, spotlightResults, query, (x) => `#ent-${x._id}`);
+  const statusFiltered = status ? sortedEntities.filter((e) => (e.isActive === false ? "inactive" : "active") === status) : sortedEntities;
+  const filteredEntities = applySpotlightQuery(statusFiltered, spotlightResults, query, (x) => `#ent-${x._id}`);
 
   // Acciones rápidas del overlay: fijan el filtro de categoría y cierran.
   const spotlightShortcuts = [
-    { label: "Todas las categorías", icon: <Layers />, onClick: () => { setCategory(""); closeSpotlight(); } },
+    { label: t("entitiesCategoryAll"), icon: <Layers />, onClick: () => { setCategory(""); closeSpotlight(); } },
     ...Object.entries(CATEGORY_META).map(([code, meta]) => ({
       label: meta[language] || code,
       icon: <meta.icon />,
@@ -202,18 +228,18 @@ export default function Entities() {
   ];
 
   const SORTS = [
-    { id: "server", label: "Por categoría" },
-    { id: "name", label: "Nombre (A–Z)" },
-    { id: "code", label: "Código (A–Z)" },
-    { id: "recent", label: "Más recientes" },
+    { id: "server", label: t("entitiesSortServer") },
+    { id: "name", label: t("entitiesSortName") },
+    { id: "code", label: t("entitiesSortCode") },
+    { id: "recent", label: t("entitiesSortRecent") },
   ];
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
         <AdminHeader
           eyebrow={rt("entities")}
-          title="Catálogo de entidades"
-          description="Organos estatales, OACE, entidades rectoras y el poder popular. El catálogo se siembra al arrancar; aquí se amplía y se depura."
+          title={t("entitiesTitle")}
+          description={t("entitiesDesc")}
         >
           <Button size="md" onClick={openCreate}>
             <Building2 className="h-4 w-4" strokeWidth={1.7} />
@@ -221,44 +247,58 @@ export default function Entities() {
           </Button>
         </AdminHeader>
 
-        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label="Resumen del catálogo">
-          <StatTile icon={Building2} label="Entidades" value={entities.length} tone="accent" />
-          <StatTile icon={Layers} label="Categorías en uso" value={byCategory.size} tone="info" />
-          <StatTile icon={Building2} label="Inactivas" value={inactive} tone={inactive ? "warning" : "success"} />
+        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen del catálogo">
+          <StatTile icon={Building2} label={t("entitiesCard")} value={entities.length} tone="accent" />
+          <StatTile icon={Building2} label={t("entitiesActive")} value={active} tone="success" />
+          <StatTile icon={Layers} label={t("entitiesCategories")} value={byCategory.size} tone="info" />
+          <StatTile icon={Building2} label={t("entitiesInactive")} value={inactive} tone={inactive ? "warning" : "success"} />
         </section>
 
         <div className="relative z-30 mt-6">
           <AdminPanel className="p-5 sm:p-6">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,0.5fr)] sm:items-end">
-              <SpotlightTrigger
-                id={TRIGGER_ID}
-                label="Buscar"
-                placeholder={activeQuery || "Buscar por nombre, código o categoría…"}
-                ariaLabel="Buscar entidades"
-                onClick={() => setSpotlightOpen(true)}
-              />
-              <SelectField
-                label="Categoría"
-                value={category}
-                onChange={setCategory}
-                placeholder="Todas"
-                listboxLabel="Filtrar por categoría"
-                options={[{ value: "", label: "Todas las categorías" }, ...categoryOptions]}
-              />
+            <div className="flex flex-wrap items-end gap-4 w-full">
+              <div className="flex-1 min-w-[200px]">
+                <SpotlightTrigger
+                  id={TRIGGER_ID}
+                  label="Buscar"
+                  placeholder={activeQuery || t("entitiesSearchPlaceholder")}
+                  ariaLabel="Buscar entidades"
+                  onClick={() => setSpotlightOpen(true)}
+                />
+              </div>
+              <div className="w-[16rem] shrink-0">
+                <SelectField
+                  label={t("entitiesCategoryLabel")}
+                  value={category}
+                  onChange={setCategory}
+                  placeholder={t("entitiesCategoryPlaceholder")}
+                  listboxLabel="Filtrar por categoría"
+                  options={[{ value: "", label: t("entitiesCategoryAll") }, ...categoryOptions]}
+                />
+              </div>
+              <div className="w-[18rem] shrink-0">
+                <p className="adm-label">{t("entitiesStatusLabel")}</p>
+                <Segmented
+                  ariaLabel="Filtrar por estado de la entidad"
+                  value={status}
+                  onChange={setStatus}
+                  options={STATUS_OPTIONS}
+                />
+              </div>
             </div>
           </AdminPanel>
         </div>
 
-        <SummaryBar icon={Building2} tickKey={`${filteredEntities.length}-${category}-${activeQuery}`}>
+        <SummaryBar icon={Building2} tickKey={`${filteredEntities.length}-${category}-${status}-${activeQuery}`}>
           {activeQuery
             ? `${filteredEntities.length} coinciden con «${activeQuery}»`
-            : category
-              ? `${entities.length} entidades · ${categoryLabel(category)}`
-              : `${entities.length} entidades en el catálogo`}
+            : category || status
+              ? `${entities.length} entidades${category ? ` · ${categoryLabel(category)}` : ""}${status ? ` · ${statusLabelOf(status)}` : ""}`
+              : `${entities.length} ${t("entitiesInCatalog")}`}
         </SummaryBar>
 
         <ListSection
-          title="Entidades"
+          title={t("entitiesListTitle")}
           countText={String(filteredEntities.length)}
           sorts={SORTS}
           sortBy={sortBy}
@@ -268,12 +308,13 @@ export default function Entities() {
           chips={[
             ...(activeQuery ? [{ key: "search", label: `Búsqueda: «${activeQuery}»`, onClear: () => setQuery("") }] : []),
             ...(category ? [{ key: "category", label: categoryLabel(category), onClear: () => setCategory("") }] : []),
+            ...(status ? [{ key: "status", label: statusLabelOf(status), onClear: () => setStatus("") }] : []),
           ]}
           columns={[
             { icon: Building2, label: "Nombre" },
-            { icon: Layers, label: "Categoría" },
-            { icon: Activity, label: "Estado" },
-            { icon: Settings, label: "Acciones" },
+            { icon: Layers, label: t("entitiesCategoryLabel") },
+            { icon: Activity, label: t("entitiesStatusLabel") },
+            { icon: Settings, label: t("entitiesActionsLabel") },
           ]}
           colsClass={ENTITIES_COLS}
           rows={filteredEntities}
@@ -288,6 +329,7 @@ export default function Entities() {
                 reset({ code: e.code, name: e.name, shortName: e.shortName || "", category: e.category });
                 setModal({ mode: "edit", entity: e });
               }}
+              onToggleStatus={toggleStatus}
               onDelete={remove}
             />
           )}
@@ -309,10 +351,10 @@ export default function Entities() {
         results={spotlightResults}
         value={query}
         onQueryChange={setQuery}
-        placeholder="Buscar entidades…"
+        placeholder={t("entitiesSpotlightPlaceholder")}
         ariaLabel="Buscar entidades"
-        emptyText="Sin coincidencias"
-        emptySubText="Prueba con otro término de búsqueda"
+        emptyText={t("entitiesSpotlightEmptyText")}
+        emptySubText={t("entitiesSpotlightEmptySub")}
         onSelect={(item) => {
           closeSpotlight();
           document
@@ -324,15 +366,15 @@ export default function Entities() {
 <FormModal
         open={!!modal}
         onClose={() => (busy ? undefined : setModal(null))}
-        title={isCreate ? rt("newEntity") : "Editar entidad"}
-        description={isCreate ? "El código no se puede cambiar después: es la clave con la que se siembran y se cruzan los datos." : undefined}
+        title={isCreate ? rt("newEntity") : t("entitiesEditEntity")}
+        description={isCreate ? t("entitiesEditCodeDesc") : undefined}
         size="md"
         closeOnOverlay={!busy}
         closeOnEsc={!busy}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setModal(null)} disabled={busy}>Cancelar</Button>
-            <Button type="submit" form="admin-entity-form" loading={busy}>Guardar</Button>
+            <Button type="button" variant="ghost" onClick={() => setModal(null)} disabled={busy}>{t("entitiesCancel")}</Button>
+            <Button type="submit" form="admin-entity-form" loading={busy}>{t("entitiesSave")}</Button>
           </>
         }
       >
@@ -340,7 +382,7 @@ export default function Entities() {
           {isCreate && (
             <AdminInput
               id="adm-entity-code"
-              label="Código"
+              label={t("entitiesCode")}
               icon={Hash}
               placeholder="minorias-comunes"
               autoComplete="off"
@@ -353,28 +395,28 @@ export default function Entities() {
           )}
           <AdminInput
             id="adm-entity-name"
-            label="Nombre oficial"
+            label={t("entitiesOfficialName")}
             icon={Building2}
-            placeholder="Nombre de la entidad"
+            placeholder={t("entitiesOfficialNamePlaceholder")}
             control={control}
             name="name"
             error={errors.name?.message}
           />
           <AdminInput
             id="adm-entity-shortname"
-            label="Nombre corto"
+            label={t("entitiesShortName")}
             icon={Tag}
-            placeholder="MINJUS"
+            placeholder={t("entitiesShortNamePlaceholder")}
             autoComplete="off"
             spellCheck={false}
-            hint="Opcional · siglas o apócope de la entidad"
+            hint={t("entitiesShortNameHint")}
             control={control}
             name="shortName"
             error={errors.shortName?.message}
           />
           <AdminSelect
             id="adm-entity-category"
-            label="Categoría"
+            label={t("entitiesCategoryLabel")}
             icon={Layers}
             control={control}
             name="category"
@@ -395,7 +437,8 @@ export default function Entities() {
  * acciones alineados con la cabecera de la lista. Todo lo que no exista
  * cae a "-".
  */
-function EntityRow({ entity, index, density, language, onEdit, onDelete }) {
+function EntityRow({ entity, index, density, language, onEdit, onToggleStatus, onDelete }) {
+  const { t } = useLanguage();
   const created = (() => {
     const raw = entity.createdAt;
     if (!raw) return null;
@@ -417,7 +460,7 @@ function EntityRow({ entity, index, density, language, onEdit, onDelete }) {
             {created && (
               <>
                 <MetaDot />
-                <span>Alta {created}</span>
+                <span>{t("entitiesEntityHigh")} {created}</span>
               </>
             )}
           </MetaLine>
@@ -431,23 +474,29 @@ function EntityRow({ entity, index, density, language, onEdit, onDelete }) {
 
         <div className="min-w-0">
           <Pill tone={entity.isActive === false ? "amber" : "green"} dot>
-            {entity.isActive === false ? "Inactiva" : "Activa"}
+            {entity.isActive === false ? t("entityStatusInactive") : t("entityStatusActive")}
           </Pill>
         </div>
 
         <div className="flex basis-full items-center justify-end gap-1 lg:basis-auto lg:justify-start">
           <FabSpeedDial
-            label={`Acciones de ${entity.name || "la entidad"}`}
+            label={t("entitiesActionsOf", { name: entity.name || "la entidad" })}
             actions={[
               {
                 id: "edit",
-                label: `Editar ${entity.name}`,
+                label: t("entitiesEditLabel", { name: entity.name }),
                 icon: <Pencil className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 onClick: () => onEdit(entity),
               },
               {
+                id: "toggle-active",
+                label: entity.isActive === false ? t("entitiesActivate") : t("entitiesDeactivate"),
+                icon: <PowerOff className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
+                onClick: () => onToggleStatus(entity),
+              },
+              {
                 id: "delete",
-                label: `Eliminar ${entity.name}`,
+                label: t("entitiesDeleteLabel", { name: entity.name }),
                 icon: <Trash2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 danger: true,
                 onClick: () => onDelete(entity),

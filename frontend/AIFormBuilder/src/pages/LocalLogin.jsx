@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Mail, KeyRound, ArrowLeft, Send, Check } from "lucide-react";
+import { Mail, KeyRound, ArrowLeft, Send, Check, ScrollText, ShieldAlert } from "lucide-react";
 import { z } from "zod";
-import { accessApi, localAuthApi } from "../services/index.js";
+import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useRoleT } from "../lib/roleI18n.js";
@@ -12,7 +12,7 @@ import { LOGIN_PORTAL_SLUG } from "../lib/routes.js";
 import { SuperAdminStage, SaField } from "../components/auth/SuperAdminStage.jsx";
 import SetPasswordForm from "../components/auth/SetPasswordForm.jsx";
 import { Button } from "../components/ui/Button.jsx";
-import { Modal, ErrorModal } from "../components/ui/Modal.tsx";
+import { Modal, ErrorModal, StatusModal } from "../components/ui/Modal.tsx";
 import { notifyAuthAlert } from "../components/admin/AdminKit.jsx";
 import NotFound from "./NotFound.jsx";
 import { useOfflineGuard } from "../lib/connectivity.js";
@@ -58,6 +58,13 @@ export default function LocalLogin() {
   const [doorError, setDoorError] = useState(false);
   const [superAdminEmail, setSuperAdminEmail] = useState("");
   const [offlineError, setOfflineError] = useState(null);
+
+  // Estados para alertas de retención de bitácora (solo super_admin)
+  const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
+  const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
+  const [auditRetentionStatus, setAuditRetentionStatus] = useState(null);
+  const [_auditLoading, setAuditLoading] = useState(false);
+
   const isSpanish = language === "es";
 
   const { guard } = useOfflineGuard();
@@ -177,6 +184,11 @@ export default function LocalLogin() {
           entityName: user?.entity?.name,
           method: "local",
         });
+
+        // Si es super_admin, cargar estado de retención y mostrar alertas
+        if (user?.role === "super_admin") {
+          await loadAuditRetentionStatus();
+        }
       } else {
         toast.success(rt("signIn"));
       }
@@ -189,6 +201,24 @@ export default function LocalLogin() {
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadAuditRetentionStatus = async () => {
+    setAuditLoading(true);
+    try {
+      const data = await adminApi.auditRetention();
+      setAuditRetentionStatus(data);
+      // Alerta 1: SIEMPRE mostrar modal con conteo actual de registros al entrar super_admin
+      setAuditCountModalOpen(true);
+      // Alerta 2: Modal de auto-purga si YA se ejecutó alguna vez (mostrar última ejecución)
+      if (data?.lastRun && data.lastRunCount > 0) {
+        setAuditAutoPurgeModalOpen(true);
+      }
+    } catch (err) {
+      console.error("[LocalLogin] Error cargando retención de bitácora:", err);
+    } finally {
+      setAuditLoading(false);
     }
   };
 
@@ -474,6 +504,65 @@ export default function LocalLogin() {
             description={offlineError.description}
             size="sm"
             headerPt="pt-10"
+          />
+        )}
+
+        {/* Alerta 1: Modal de conteo de registros en la bitácora */}
+        {auditCountModalOpen && (
+          <StatusModal
+            open={auditCountModalOpen}
+            onClose={() => setAuditCountModalOpen(false)}
+            tone="info"
+            title={rt("auditRetentionAlertTitle")}
+            description={
+              <>
+                {auditRetentionStatus && rt("auditRetentionAlertBody", {
+                  count: auditRetentionStatus.totalCount,
+                  frequencyDays: auditRetentionStatus.frequencyDays,
+                  windowDays: auditRetentionStatus.windowDays,
+                })}
+                {!auditRetentionStatus && (isSpanish ? "Cargando..." : "Loading...")}
+              </>
+            }
+            size="md"
+            headerPt="pt-10"
+            actionText={isSpanish ? "Entendido" : "Understood"}
+            onAction={() => setAuditCountModalOpen(false)}
+            orb={
+              <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
+                <ScrollText className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
+              </span>
+            }
+          />
+        )}
+
+        {/* Alerta 2: Modal de auto-purga ejecutada */}
+        {auditAutoPurgeModalOpen && auditRetentionStatus && (
+          <StatusModal
+            open={auditAutoPurgeModalOpen}
+            onClose={() => setAuditAutoPurgeModalOpen(false)}
+            tone="warning"
+            title={rt("auditRetentionAutoPurgeAlertTitle")}
+            description={
+              <>
+                {rt("auditRetentionAutoPurgeAlertBody", {
+                  windowDays: auditRetentionStatus.windowDays,
+                  frequencyDays: auditRetentionStatus.frequencyDays,
+                  deletedCount: auditRetentionStatus.lastRunCount,
+                  lastRunDate: auditRetentionStatus.lastRun ? new Date(auditRetentionStatus.lastRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
+                  nextRunDate: auditRetentionStatus.nextRun ? new Date(auditRetentionStatus.nextRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
+                })}
+              </>
+            }
+            size="md"
+            headerPt="pt-10"
+            actionText={isSpanish ? "Entendido" : "Understood"}
+            onAction={() => setAuditAutoPurgeModalOpen(false)}
+            orb={
+              <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-warning)" }} aria-hidden="true">
+                <ShieldAlert className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
+              </span>
+            }
           />
         )}
       </>

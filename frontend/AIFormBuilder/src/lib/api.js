@@ -235,6 +235,13 @@ api.interceptors.request.use((config) => {
   const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   config.headers["Accept-Language"] = localStorage.getItem("formly_language") || "en";
+
+  // Añadir timestamp del cliente en peticiones mutantes para auditoría con hora del cliente
+  const method = (config.method || "").toUpperCase();
+  if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
+    config.headers["X-Client-Timestamp"] = new Date().toISOString();
+  }
+
   return config;
 });
 
@@ -258,6 +265,17 @@ api.interceptors.request.use((config) => {
  * elegido y un temporizador contando.
  */
 let traspasoEnCurso = false;
+
+/**
+ * Callback global para notificar que la sesión expiró por inactividad o 401.
+ * Lo establece AuthContext para mostrar el modal premium en lugar de recargar
+ * la página bruscamente.
+ */
+let _onSessionExpired = null;
+
+export function setOnSessionExpired(cb) {
+  _onSessionExpired = cb;
+}
 
 export function marcarTraspaso(activo) {
   traspasoEnCurso = activo;
@@ -290,24 +308,19 @@ api.interceptors.response.use(
           ? "No hay conexión con la API. Comprueba que el backend esté encendido (npm run start en backend) y, si lo está, que este equipo pueda llegar al puerto 8000 por HTTPS."
           : "No connection to the API. Check the backend is running (npm run start in backend) and, if it is, that this device can reach port 8000 over HTTPS.");
 
-    // Un 401 con token presente es una sesión muerta: se cae la ranura activa
-    // y se navega a la puerta. Algunas llamadas (la propia puerta de entrada,
-    // el sondeo de un token sin probar) se marcan con `__noLogout` para no
-    // disparar este cierre con un simple fallo de credenciales.
+    // Un 401 con token presente es una sesión muerta: notifica al contexto de
+    // autenticación para mostrar el modal premium de expiración, en lugar de
+    // recargar bruscamente la página.
     if (status === 401 && getToken() && !traspasoEnCurso && !error.config?.__noLogout) {
-      /* Solo se cae la sessión ACTIVA (su realm). Si quedan otras —el caso del
-         super_admin que sigue dentro mientras la entidad caduca— no se manda al
-         IDP: se recarga a la raíz, que reactiva el realm que siga vivo. */
       const nextRealm = clearToken();
       if (!["/login", "/register"].includes(window.location.pathname)) {
-        /* Se apunta el destino ANTES de la recarga. Este es el 401 que pilla a
-           alguien rellenando un formulario cuando se le caduca la sessión (o
-           cuando se cierran otras sesiones): sin esto, al volver del IDP caería
-           en el panel y perdería el formulario que tenía abierto. Es el mismo
-           motivo por el que `ProtectedRoute` lo guarda, pero este camino NO
-           pasa por `ProtectedRoute`: es una recarga directa. */
         recordarDestino(window.location.pathname + window.location.search + window.location.hash);
-        window.location.href = nextRealm ? "/" : "/login";
+        // Notificar a AuthContext para mostrar el modal de sesión expirada
+        if (typeof _onSessionExpired === "function") {
+          _onSessionExpired();
+        } else {
+          window.location.href = nextRealm ? "/" : "/login";
+        }
       }
     }
 

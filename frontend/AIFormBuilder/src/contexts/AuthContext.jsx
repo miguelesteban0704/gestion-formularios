@@ -11,11 +11,13 @@ import {
   clearToken,
   getResolvedApiBase,
   marcarTraspaso,
+  setOnSessionExpired,
 } from "../lib/api.js";
 import { isSuper, isEntityAdmin, isCreator, isGuest, homePathForRole } from "../lib/roles.js";
 import { SUPER_ADMIN_LOGIN_PATH } from "../lib/routes.js";
 import { accessDoorFor } from "../lib/accessDoor.js";
 import { AuthTransition } from "../components/auth/AuthTransition.jsx";
+import { SessionExpiredModal } from "../components/auth/SessionExpiredModal.jsx";
 
 export const AuthContext = createContext(null);
 
@@ -37,6 +39,16 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [transition, setTransition] = useState({ active: false, type: null });
+  const [sessionExpired, setSessionExpired] = useState({ active: false, reason: "idle" });
+
+  const handleSessionExpiredClose = useCallback(() => {
+    setSessionExpired({ active: false, reason: "idle" });
+  }, []);
+
+  const handleSessionExpiredSignIn = useCallback(() => {
+    setSessionExpired({ active: false, reason: "idle" });
+    window.location.href = isSuper(user) ? SUPER_ADMIN_LOGIN_PATH : "/login";
+  }, [user]);
 
   /* Un token recién llegado (login local o retorno del IDP) no dice su rol
      todavía: se guarda en una ranura temporal, se pregunta a /me y el token
@@ -170,14 +182,6 @@ export function AuthProvider({ children }) {
     }, 380);
   }, [startTransition, user]);
 
-  const initiateLogin = useCallback(() => {
-    startTransition("login");
-    setTimeout(() => {
-      const apiUrl = getResolvedApiBase();
-      window.location.assign(`${apiUrl}/auth/login`);
-    }, 320);
-  }, [startTransition]);
-
   const updateUser = useCallback((patch) => setUser((u) => ({ ...u, ...patch })), []);
 
   /* Auth local paralela (panel por rol): credenciales propias, misma sesión
@@ -264,6 +268,16 @@ export function AuthProvider({ children }) {
   }, [sessionInfo]);
   useEffect(() => { logoutRef.current = logout; });
 
+  // Conectar el callback global de api.js (401) con el estado de sesión expirada
+  useEffect(() => {
+    setOnSessionExpired(() => {
+      setSessionExpired({ active: true, reason: "idle" });
+    });
+    return () => {
+      setOnSessionExpired(null);
+    };
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     const onActivity = () => {
@@ -289,7 +303,8 @@ export function AuthProvider({ children }) {
       const idleRemaining = policy.idleMs - (now - lastActivityRef.current);
       const absoluteRemaining = absolute ? absolute - now : policy.absoluteMs;
       if (idleRemaining <= 0 || absoluteRemaining <= 0) {
-        if (logoutFn) logoutFn();
+        const reason = idleRemaining <= 0 ? "idle" : "absolute";
+        setSessionExpired({ active: true, reason });
       }
     }, 5000);
     return () => clearInterval(id);
@@ -301,7 +316,6 @@ export function AuthProvider({ children }) {
       loading,
       isAuthenticated: !!user,
       logout,
-      initiateLogin,
       updateUser,
       restoreWithToken,
       loginLocal,
@@ -309,14 +323,23 @@ export function AuthProvider({ children }) {
       loginAsGuest,
       transition,
       startTransition,
+      sessionExpired,
+      handleSessionExpiredClose,
+      handleSessionExpiredSignIn,
     }),
-    [user, loading, logout, initiateLogin, updateUser, restoreWithToken, loginLocal, logoutLocal, loginAsGuest, transition, startTransition]
+    [user, loading, logout, updateUser, restoreWithToken, loginLocal, logoutLocal, loginAsGuest, transition, startTransition, sessionExpired, handleSessionExpiredClose, handleSessionExpiredSignIn]
   );
 
   return (
     <AuthContext.Provider value={value}>
       {children}
       <AuthTransition active={transition.active} type={transition.type} />
+      <SessionExpiredModal
+        open={sessionExpired.active}
+        onClose={handleSessionExpiredClose}
+        onSignIn={handleSessionExpiredSignIn}
+        reason={sessionExpired.reason}
+      />
     </AuthContext.Provider>
   );
 }

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { protect } from "../middleware/auth.js";
 import { requireRole, requireEntityMember, audit } from "../middleware/rbac.js";
 import * as admin from "../controllers/admin.controller.js";
+import { getRetentionStatusHandler, runManualPurgeHandler } from "../services/auditRetention.service.js";
 
 const router = Router();
 
@@ -36,6 +37,10 @@ router.post("/settings/login-portal/regenerate", requireRole("super_admin"), adm
 router.get("/settings/login-portal/slug", requireRole("super_admin"), admin.getLoginPortalSlugRoute);
 
 router.get("/audit", requireRole("super_admin"), admin.listAudit);
+
+// Retención de bitácora (solo super_admin)
+router.get("/audit/retention", requireRole("super_admin"), getRetentionStatusHandler);
+router.post("/audit/retention/purge", requireRole("super_admin"), runManualPurgeHandler);
 
 // Públicos en solo lectura: super_admin (nunca privados).
 router.get("/public-forms", requireRole("super_admin"), admin.listPublicAdmin);

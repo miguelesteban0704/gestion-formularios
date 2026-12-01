@@ -8,6 +8,7 @@ import {
   streamResponses,
   streamStats,
   streamPublicStats,
+  streamAudit,
 } from "../controllers/response.controller.js";
 import { getPublicForm, getPublicForms, guestListForms, guestGetForm } from "../controllers/form.controller.js";
 import { protect } from "../middleware/auth.js";
@@ -49,6 +50,7 @@ router.post("/public/forms/:slug/respond", protect, attachRespondent, submitResp
 router.get("/forms/:id/responses/stream", streamResponses);
 router.get("/events/stats", streamStats);
 router.get("/events/public-stats", streamPublicStats);
+router.get("/events/audit", streamAudit);
 router.get("/forms/:id/responses", protect, getResponses);
 router.get("/forms/:id/responses/export", protect, exportResponses);
 router.get("/forms/:id/analytics", protect, getAnalytics);

@@ -2,6 +2,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { runBootstrap } from "./utils/bootstrap.js";
+import { startAuditRetentionScheduler, stopAuditRetentionScheduler } from "./services/auditRetention.service.js";
 import https from "https";
 import http from "http";
 import fs from "fs";
@@ -48,6 +49,8 @@ function loadCerts() {
 async function start() {
   await connectDB();
   await runBootstrap();
+  // Iniciar scheduler de retención de bitácora (auto-purga cada 60 días)
+  await startAuditRetentionScheduler();
 
   const certs = loadCerts();
   let server;
@@ -70,6 +73,14 @@ async function start() {
     }
     throw error;
   });
+
+  // Apagado graceful: detener scheduler de retención
+  const shutdown = () => {
+    stopAuditRetentionScheduler();
+    server.close(() => process.exit(0));
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
 
 start();

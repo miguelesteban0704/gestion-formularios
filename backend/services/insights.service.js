@@ -182,11 +182,36 @@ export async function getInbox(actorOrId, { search = "" } = {}) {
         .join(" ")
         .toLowerCase();
       if (identity.includes(needle)) return true;
+
+      // Buscar en todas las respuestas de cada pregunta, incluyendo:
+      // - el valor crudo (texto, email, teléfono, etc.)
+      // - el texto de «Otros» (otherText)
+      // - los textos «Otros» anidados en la clasificación por escala
       return r.answers.some((a) => {
-        const val = Array.isArray(a.value)
-          ? a.value.join(" ")
-          : String(a.value ?? "");
-        return val.toLowerCase().includes(needle);
+        const texts = [];
+
+        // Valor crudo
+        if (Array.isArray(a.value)) {
+          texts.push(...a.value.map(String));
+        } else if (a.value !== null && a.value !== undefined) {
+          if (a.type === "importancia" && typeof a.value === "object" && !Array.isArray(a.value)) {
+            // Clasificación por escala: buscar en scores y en los textos «Otros» anidados
+            for (const row of Object.values(a.value)) {
+              if (row !== null && typeof row === "object") {
+                if (row.otherText) texts.push(String(row.otherText));
+                const score = row.value ?? row.priority;
+                if (score !== null && score !== undefined) texts.push(String(score));
+              }
+            }
+          } else {
+            texts.push(String(a.value));
+          }
+        }
+
+        // Texto de «Otros» (propiedad hermana)
+        if (a.otherText) texts.push(String(a.otherText));
+
+        return texts.some((t) => t.toLowerCase().includes(needle));
       });
     });
   }

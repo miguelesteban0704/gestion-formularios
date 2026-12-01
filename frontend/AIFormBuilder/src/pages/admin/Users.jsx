@@ -29,6 +29,7 @@ import { useRoleT } from "../../lib/roleI18n.js";
 import { ROLE_LABEL, ROLE_I18N_KEY } from "../../lib/roles.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { Button } from "../../components/ui/Button.jsx";
+import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
 import { FormModal, SuccessModal, InfoModal, ErrorModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
@@ -383,6 +384,15 @@ export default function Users() {
     { label: rt("roleCreator"), icon: <ClipboardList />, onClick: () => { setRole("form_creator"); closeSpotlight(); } },
   ];
 
+  const ROLE_OPTIONS = [
+    { value: "", label: rt("allRoles"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { value: "super_admin", label: t("roleSuper"), icon: <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { value: "entity_admin", label: t("roleEntity"), icon: <UserShield className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { value: "form_creator", label: t("roleCreator"), icon: <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" /> },
+  ];
+  const selectedRoleLabel = ROLE_OPTIONS.find((option) => option.value === role)?.label || rt("allRoles");
+  const roleFilterAccessibleName = `${rt("role")}: ${selectedRoleLabel}`;
+
   const STATUS_OPTIONS = [
     { id: "", label: rt("allStatuses"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
     { id: "active", label: rt("active"), icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" /> },
@@ -398,17 +408,17 @@ export default function Users() {
   ];
 
   const SORTS = [
-    { id: "recent", label: "Más recientes" },
-    { id: "name", label: "Nombre (A–Z)" },
-    { id: "email", label: "Correo (A–Z)" },
+    { id: "recent", label: t("usersSortRecent") },
+    { id: "name", label: t("usersSortName") },
+    { id: "email", label: t("usersSortEmail") },
   ];
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
         <AdminHeader
           eyebrow={isSpanishSafe(rt, "users")}
-          title="Cuentas del panel"
-          description="Alta de gestores de entidad y gestores de formularios, con su alcance por entidad."
+          title={t("usersTitle")}
+          description={t("usersDesc")}
         >
           <Button size="md" onClick={openCreate}>
             <UserPlus className="h-4 w-4" strokeWidth={1.7} /> {rt("newUser")}
@@ -416,10 +426,10 @@ export default function Users() {
         </AdminHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen de cuentas">
-          <StatTile icon={UsersIcon} label="Cuentas" value={users.length} tone="accent" />
-          <StatTile icon={ShieldCheck} label="Super admin" value={counts.super_admin} tone="info" />
-          <StatTile icon={UserShield} label="Gestor de entidad" value={counts.entity_admin} tone="warning" />
-          <StatTile icon={ClipboardList} label="Gestores de Formularios" value={counts.form_creator} tone="success" />
+          <StatTile icon={UsersIcon} label={t("usersCard")} value={users.length} tone="accent" />
+          <StatTile icon={ShieldCheck} label={t("roleSuper")} value={counts.super_admin} tone="info" />
+          <StatTile icon={UserShield} label={t("roleEntity")} value={counts.entity_admin} tone="warning" />
+          <StatTile icon={ClipboardList} label={t("roleCreator")} value={counts.form_creator} tone="success" />
         </section>
 
         {/* z-30: eleva el stacking context del panel para que sus
@@ -427,29 +437,29 @@ export default function Users() {
             después en el DOM). */}
         <div className="relative z-30 mt-6">
           <AdminPanel className="p-5 sm:p-6">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)] lg:items-end">
-              <SpotlightTrigger
-                id={TRIGGER_ID}
-                label="Buscar"
-                placeholder={activeQuery || "Buscar por nombre, correo, rol o entidad…"}
-                ariaLabel="Buscar cuentas"
-                onClick={() => setSpotlightOpen(true)}
-              />
-              <div>
-                <p className="adm-label">{rt("role")}</p>
-                <Segmented
-                  ariaLabel="Filtrar por rol"
-                  value={role}
-                  onChange={setRole}
-                  options={[
-                    { id: "", label: rt("all") },
-                    { id: "super_admin", label: t("roleSuper"), icon: <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> },
-                    { id: "entity_admin", label: t("roleEntity"), icon: <UserShield className="h-3.5 w-3.5" aria-hidden="true" /> },
-                    { id: "form_creator", label: t("roleCreator"), icon: <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" /> },
-                  ]}
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(12rem,0.8fr)_minmax(0,1.1fr)] lg:items-end">
+              <div className="min-w-0">
+                <SpotlightTrigger
+                  id={TRIGGER_ID}
+                  label="Buscar"
+                  placeholder={activeQuery || t("usersSearchPlaceholder")}
+                  ariaLabel="Buscar cuentas"
+                  onClick={() => setSpotlightOpen(true)}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
+                <p className="adm-label">{rt("role")}</p>
+                <ChronoSelect
+                  label=""
+                  icon={null}
+                  options={ROLE_OPTIONS}
+                  value={role}
+                  onChange={setRole}
+                  ariaLabel={roleFilterAccessibleName}
+                  dropdownMinWidth={240}
+                />
+              </div>
+              <div className="min-w-0">
                 <p className="adm-label">{rt("status")}</p>
                 <Segmented
                   ariaLabel="Filtrar por estado de la cuenta"
@@ -471,7 +481,7 @@ export default function Users() {
         </SummaryBar>
 
         <ListSection
-          title="Cuentas"
+          title={t("usersListTitle")}
           countText={String(filteredUsers.length)}
           sorts={SORTS}
           sortBy={sortBy}
@@ -489,7 +499,7 @@ export default function Users() {
             { icon: KeyRound, label: rt("role") },
             { icon: Building2, label: rt("entity") },
             { icon: Activity, label: rt("status") },
-            { icon: Settings, label: "Acciones" },
+            { icon: Settings, label: t("usersActions") },
           ]}
           colsClass={USERS_COLS}
           rows={filteredUsers}
@@ -539,13 +549,13 @@ export default function Users() {
 <FormModal
         open={!!modal}
         onClose={() => (busy ? undefined : setModal(null))}
-        title={isCreate ? rt("newUser") : "Editar usuario"}
+        title={isCreate ? rt("newUser") : t("usersEditUser")}
         description={
           isCreate
-            ? "El alta nunca puede crear un super_admin: ese rol sólo existe por variable de entorno."
+            ? t("usersCreateDesc")
             : editingSuper
-              ? "Cuenta de super administrador: solo se edita el nombre. Su rol, entidad y URL de acceso no aplican."
-              : "El correo no se cambia aquí. Para la contraseña, recuperación de contraseña."
+              ? t("usersEditSuperDesc")
+              : t("usersEditDesc")
         }
         size="md"
         closeOnOverlay={!busy}
@@ -553,10 +563,10 @@ export default function Users() {
         footer={
           <>
             <Button type="button" variant="ghost" onClick={() => setModal(null)} disabled={busy}>
-              Cancelar
+              {t("usersCancel")}
             </Button>
             <Button type="submit" form="admin-user-form" loading={busy} disabled={busy || (isCreate && !accessUrlValue)}>
-              {isCreate ? " Crear cuenta" : "Guardar cambios"}
+              {isCreate ? t("usersCreateAccount") : t("usersSaveChanges")}
             </Button>
           </>
         }
@@ -564,9 +574,9 @@ export default function Users() {
         <form id="admin-user-form" onSubmit={handleSubmit(submit)} className="space-y-4 pt-1" noValidate>
           <AdminInput
             id="adm-user-name"
-            label="Nombre"
+            label={t("usersName") || "Nombre"}
             icon={UserRound}
-            placeholder="Nombre completo"
+            placeholder={t("usersNamePlaceholder")}
             autoComplete="name"
             control={control}
             name="name"
@@ -575,10 +585,10 @@ export default function Users() {
 
           <AdminInput
             id="adm-user-email"
-            label="Correo"
+            label={t("usersEmail") || "Correo"}
             icon={Mail}
             type="email"
-            placeholder="persona@entidad.cu"
+            placeholder={t("usersEmailPlaceholder")}
             autoComplete="email"
             disabled={!isCreate}
             control={control}
@@ -590,10 +600,10 @@ export default function Users() {
             <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
               <AdminInput
                 id="adm-user-username"
-                label="Usuario"
-                hint="Opcional"
+                label={t("usersUsername") || "Usuario"}
+                hint={t("usersUsernameHint") || "Opcional"}
                 icon={AtSign}
-                placeholder="@usuario"
+                placeholder={t("usersUsernamePlaceholder")}
                 autoComplete="username"
                 control={control}
                 name="username"
@@ -601,11 +611,11 @@ export default function Users() {
               />
               <AdminInput
                 id="adm-user-password"
-                label="Contraseña"
+                label={t("usersPassword") || "Contraseña"}
                 icon={Lock}
                 type={showPassword ? "text" : "password"}
-                placeholder="Déjala en blanco para no cambiarla"
-                hint="Solo si quieres cambiarla"
+                placeholder={t("usersPasswordPlaceholder")}
+                hint={t("usersPasswordHint")}
                 autoComplete="off"
                 control={control}
                 name="password"
@@ -615,7 +625,7 @@ export default function Users() {
             </AdminFieldGroup>
           )}
           {!isCreate && (
-            <p className="-mt-2 text-xs text-muted">Se guarda con bcrypt (12 rondas). Nunca se envía en claro.</p>
+            <p className="-mt-2 text-xs text-muted">{t("usersBcryptHint")}</p>
           )}
 
           {!editingSuper && (
@@ -687,6 +697,7 @@ export default function Users() {
  */
 function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleActive, onResend }) {
   const rt = useRoleT();
+  const { t } = useLanguage();
   const shortId = `#${String(user._id || "").slice(0, 6).toUpperCase()}`;
   const active = user.isActive !== false;
   const entity = user.entityName || entityName(user.entityId);
@@ -738,17 +749,17 @@ function UserRow({ user, index, density, entityName, onEdit, onDelete, onToggleA
 
         <div className="min-w-0">
           <Pill tone={active ? "green" : "amber"} dot>
-            {active ? "Activo" : "Inactivo"}
+            {active ? t("usersStatusActivated") : t("usersStatusDeactivated")}
           </Pill>
         </div>
 
         <div className="flex basis-full items-center justify-end gap-1 lg:basis-auto lg:justify-start">
           <FabSpeedDial
-            label={`Acciones de ${user.name || "la cuenta"}`}
+            label={t("usersActionsOf", { name: user.name || "la cuenta" })}
             actions={[
               {
                 id: "edit",
-                label: `Editar ${user.name}`,
+                label: t("usersEditLabel", { name: user.name }),
                 icon: <Pencil className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 onClick: () => onEdit(user),
               },

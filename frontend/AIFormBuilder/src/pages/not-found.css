@@ -1,0 +1,718 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Página no encontrada · «Campo vacío» v2  (pages/NotFound.jsx)
+   El 404 es un formulario al que le falta un campo: el «0» es una zona de
+   suelta y el bloque que flota sobre ella se puede arrastrar hasta dentro.
+   Es lo único memorable; todo lo demás (retícula, suelo, campos fantasma,
+   tarjeta de cristal) es silencio con intención.
+   Reglas: solo tokens (`--color-brand-*`, `--surface`, `--fg`…), cero hex ni
+   rgba de marca a fuego, claro/oscuro, `prefers-reduced-motion` (estado final
+   visible, sin animación). CSS plano, sin `@utility`.
+   Lo decorativo es aria-hidden en el JSX.
+   ══════════════════════════════════════════════════════════════════════ */
+
+@property --nf-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.nf-root {
+  --rx: 0;
+  --ry: 0;
+  --mx: 50%;
+  --my: 35%;
+  --spot: 0;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 70vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 3rem 1.25rem 4rem;
+  text-align: center;
+}
+
+/* ── Fondo: lienzo de constructor ────────────────────────────────────── */
+.nf-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.nf-grid,
+.nf-grid-hot {
+  position: absolute;
+  inset: 0;
+  background-size: 26px 26px;
+}
+/* Retícula base, desvanecida hacia los bordes. */
+.nf-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--fg) 20%, transparent) 1px,
+    transparent 1.6px
+  );
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 40%, black 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 40%, black 18%, transparent 76%);
+  opacity: 0.5;
+}
+/* La misma retícula, más viva, solo bajo el puntero: el lienzo «responde». */
+.nf-grid-hot {
+  background-image: radial-gradient(var(--color-brand-500) 1.2px, transparent 2px);
+  -webkit-mask-image: radial-gradient(180px circle at var(--mx) var(--my), black, transparent 70%);
+  mask-image: radial-gradient(180px circle at var(--mx) var(--my), black, transparent 70%);
+  opacity: calc(var(--spot) * 0.7);
+  transition: opacity 0.4s ease;
+}
+.dark .nf-grid { opacity: 0.36; }
+
+/* Aurora: dos tintas de marca que giran muy despacio detrás de todo. */
+.nf-aura {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: min(96vw, 820px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  filter: blur(80px);
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--color-brand-500) 30%, transparent),
+    transparent 28%,
+    color-mix(in srgb, var(--color-brand-300) 24%, transparent) 52%,
+    transparent 76%,
+    color-mix(in srgb, var(--color-brand-500) 30%, transparent)
+  );
+  -webkit-mask-image: radial-gradient(circle, black 30%, transparent 70%);
+  mask-image: radial-gradient(circle, black 30%, transparent 70%);
+  opacity: 0.75;
+  animation: nf-aurora 48s linear infinite;
+}
+.dark .nf-aura { opacity: 0.5; }
+
+/* Foco que sigue al puntero. */
+.nf-spot {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--mx) var(--my),
+    color-mix(in srgb, var(--color-brand-400) 14%, transparent),
+    transparent 70%
+  );
+  opacity: var(--spot);
+  transition: opacity 0.4s ease;
+}
+
+/* Suelo en perspectiva: la retícula del Builder vista desde el borde. */
+.nf-floor {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: -6%;
+  height: 46%;
+  transform: perspective(520px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-brand-500) 32%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-brand-500) 32%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: linear-gradient(to top, black 4%, transparent 80%);
+  mask-image: linear-gradient(to top, black 4%, transparent 80%);
+  opacity: 0.5;
+  animation: nf-floor 3.6s linear infinite;
+}
+.dark .nf-floor { opacity: 0.42; }
+
+/* Grano finísimo: quita el aspecto plano de los degradados. */
+.nf-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Campos fantasma: wireframes de lo que nadie llegó a colocar. */
+.nf-ghost {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  display: flex;
+  width: 9.5rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  rotate: var(--r);
+  border-radius: 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0.8;
+  animation: nf-drift 9s ease-in-out var(--d, 0s) infinite alternate;
+}
+.nf-g-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.nf-g-bar {
+  display: block;
+  width: 46%;
+  height: 0.38rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 20%, transparent);
+}
+.nf-g-row .nf-g-bar { flex: 1; }
+.nf-g-box {
+  display: block;
+  height: 1.55rem;
+  border-radius: 0.5rem;
+  border: 1px dashed color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.nf-g-select::after {
+  content: "";
+  float: right;
+  width: 0.38rem;
+  height: 0.38rem;
+  margin: 0.45rem 0.55rem 0 0;
+  rotate: 45deg;
+  border-right: 1.5px solid color-mix(in srgb, var(--fg) 35%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--fg) 35%, transparent);
+}
+.nf-g-toggle {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-brand-500) 38%, transparent);
+}
+.nf-g-toggle::after {
+  content: "";
+  position: absolute;
+  right: 0.15rem;
+  top: 0.15rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.nf-g-check {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.28rem;
+  border: 1.5px solid color-mix(in srgb, var(--color-brand-500) 55%, transparent);
+}
+.nf-g-dots {
+  display: block;
+  width: 5.5rem;
+  height: 1.1rem;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-brand-500) 45%, transparent) 38%, transparent 42%) 0 0 / 1.1rem 1.1rem repeat-x;
+}
+
+/* ── Escenario: 4 · zona de suelta · 4 ──────────────────────────────── */
+.nf-hint {
+  min-height: 1.25em;
+  margin-top: 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+.nf-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.02em;
+  margin-top: 3.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(7rem, 26vw, 15rem);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.05em;
+  user-select: none;
+}
+/* Mientras se arrastra, el bloque pasa por encima de la tarjeta. */
+.nf-root[data-state="drag"] .nf-stage { z-index: 5; }
+
+.nf-digit {
+  padding-bottom: 0.08em;
+  background-image:
+    linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.5) 50%, transparent 62%),
+    linear-gradient(
+      180deg,
+      var(--color-brand-400) 0%,
+      var(--color-brand-600) 58%,
+      color-mix(in srgb, var(--color-brand-700) 22%, transparent) 100%
+    );
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 160% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 18px 22px color-mix(in srgb, var(--color-brand-600) 26%, transparent));
+  translate: calc(var(--rx) * -10px) calc(var(--ry) * -6px);
+  transition: translate 0.3s var(--ease-premium, ease-out);
+  animation: nf-shine 7s ease-in-out 1.8s infinite;
+}
+.dark .nf-digit {
+  background-image:
+    linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.26) 50%, transparent 62%),
+    linear-gradient(
+      180deg,
+      var(--color-brand-300) 0%,
+      var(--color-brand-500) 58%,
+      color-mix(in srgb, var(--color-brand-600) 18%, transparent) 100%
+    );
+}
+
+/* El «0»: aro punteado que gira muy despacio + trazo que se dibuja una vez. */
+.nf-zero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 0.84em;
+  height: 0.84em;
+  margin-inline: 0.03em;
+  color: var(--color-brand-500);
+  translate: calc(var(--rx) * 6px) calc(var(--ry) * 4px);
+  transition: translate 0.3s var(--ease-premium, ease-out);
+}
+.dark .nf-zero { color: var(--color-brand-400); }
+.nf-zero svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: transform 0.45s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), filter 0.45s ease;
+}
+.nf-ring-fill {
+  fill: color-mix(in srgb, currentColor 7%, transparent);
+  transition: fill 0.45s ease;
+}
+.nf-ring-dash {
+  transform-origin: 50% 50%;
+  transition: opacity 0.3s ease;
+  animation: nf-spin 64s linear infinite;
+}
+.nf-ring-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: nf-draw 1.25s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) 0.15s forwards;
+}
+/* El bloque está encima de la zona: invita a soltar. */
+.nf-zero[data-over="1"] svg { transform: scale(1.05); }
+.nf-zero[data-over="1"] .nf-ring-fill { fill: color-mix(in srgb, currentColor 16%, transparent); }
+.nf-zero[data-over="1"] .nf-ring-dash { opacity: 1; }
+/* Colocado: el campo ya no está vacío. */
+.nf-root[data-state="done"] .nf-zero svg {
+  filter: drop-shadow(0 0 22px color-mix(in srgb, currentColor 55%, transparent));
+}
+.nf-root[data-state="done"] .nf-ring-fill { fill: color-mix(in srgb, currentColor 20%, transparent); }
+
+/* Ondas al soltar. */
+.nf-burst { position: absolute; inset: 0; pointer-events: none; }
+.nf-burst i {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: nf-burst 0.95s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+}
+.nf-burst i + i { animation-delay: 0.14s; }
+
+/* El bloque: envoltorio (posición) > flotación > chip (aparición). */
+.nf-chip-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  translate: 0 -72%;
+  transition: translate 0.7s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+.nf-root[data-state="done"] .nf-chip-wrap { translate: 0 0; }
+.nf-root[data-state="drag"] .nf-chip-wrap { transition: none; }
+.nf-chip-float {
+  animation: nf-float 5.5s ease-in-out 1.5s infinite;
+}
+.nf-root:not([data-state="idle"]) .nf-chip-float { animation: none; }
+
+.nf-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 1.7vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--fg);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  border-radius: 0.75rem;
+  border: 1.5px dashed color-mix(in srgb, var(--color-brand-500) 58%, var(--border));
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 14px 28px -14px color-mix(in srgb, var(--color-brand-600) 55%, transparent);
+  transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease, scale 0.25s var(--ease-spring, ease);
+  animation: nf-pop 0.5s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) 0.95s both;
+}
+.nf-chip:hover { scale: 1.05; }
+.nf-chip:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-500) 72%, transparent);
+  outline-offset: 3px;
+}
+.nf-root[data-state="drag"] .nf-chip {
+  cursor: grabbing;
+  scale: 1.1;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 26px 36px -16px color-mix(in srgb, var(--color-brand-600) 65%, transparent);
+}
+.nf-root[data-state="done"] .nf-chip {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--color-brand-500) 70%, var(--border));
+  background: color-mix(in srgb, var(--color-brand-500) 16%, var(--surface));
+}
+.dark .nf-chip {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 14px 30px -14px rgb(0 0 0 / 0.7);
+}
+.nf-chip svg { width: 0.85rem; height: 0.85rem; flex: none; color: var(--fg-muted); }
+.nf-root[data-state="done"] .nf-chip svg { color: var(--color-brand-500); }
+
+/* ── Tarjeta de cristal ──────────────────────────────────────────────── */
+.nf-card {
+  position: relative;
+  z-index: 3;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100%, 30rem);
+  margin-top: -2.5rem;
+  padding: 1.75rem 1.5rem 1.5rem;
+  border-radius: 28px;
+  transform: perspective(1100px) rotateX(calc(var(--ry) * -2deg)) rotateY(calc(var(--rx) * 2.4deg));
+  transition: transform 0.4s var(--ease-premium, ease-out);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  backdrop-filter: blur(24px) saturate(1.25);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 86%, transparent),
+    color-mix(in srgb, var(--surface) 66%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 18%, var(--border));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 32px 64px -30px color-mix(in srgb, var(--color-brand-600) 40%, rgb(15 23 42 / 0.32)),
+    0 2px 8px rgb(16 24 40 / 0.06);
+  animation: nf-rise 0.7s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) 0.3s both;
+}
+@media (min-width: 640px) {
+  .nf-card { padding: 2rem 2rem 1.75rem; }
+}
+.dark .nf-card {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 80%, transparent),
+    color-mix(in srgb, var(--surface) 62%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--color-brand-400) 24%, rgb(255 255 255 / 0.08));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 34px 70px -30px rgb(0 0 0 / 0.7),
+    0 2px 8px rgb(0 0 0 / 0.3);
+}
+/* Hairline luminoso superior (el mismo detalle del AuthCard). */
+.nf-card::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-brand-400) 72%, transparent),
+    transparent
+  );
+}
+/* Brillo interior que sigue al puntero. */
+.nf-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at var(--cx, 50%) var(--cy, 0%),
+    color-mix(in srgb, var(--color-brand-400) 16%, transparent),
+    transparent 65%
+  );
+  opacity: var(--spot);
+  transition: opacity 0.4s ease;
+}
+/* Borde con un destello que da la vuelta a la tarjeta. */
+.nf-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--nf-angle),
+    transparent 0deg 240deg,
+    color-mix(in srgb, var(--color-brand-400) 80%, transparent) 300deg,
+    color-mix(in srgb, var(--color-brand-300) 95%, transparent) 330deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+  animation: nf-angle 8s linear infinite;
+}
+
+.nf-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 4.4vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+.nf-desc {
+  max-width: 36ch;
+  margin: 0.6rem auto 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--fg-muted);
+}
+
+/* Campo de «ruta solicitada»: imita un input con su validación fallida. */
+.nf-route { margin-top: 1.5rem; text-align: left; }
+.nf-route-label {
+  margin-bottom: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.nf-route-field {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.875rem;
+  padding: 0 0.375rem 0 0.875rem;
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--surface-2) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, var(--border));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent);
+  animation: nf-shake 0.5s ease 1.4s both;
+}
+.nf-route-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 18%, transparent);
+}
+.nf-route-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--fg);
+}
+.nf-route-badge {
+  flex: none;
+  padding: 0.3rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+  color: var(--color-danger-ink);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+.dark .nf-route-badge { color: var(--color-danger); }
+.nf-copy {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+  border-radius: 0.5rem;
+  border: 0;
+  background: transparent;
+  transition: background-color var(--motion-ui, 220ms) var(--ease-ui, ease), color var(--motion-ui, 220ms) var(--ease-ui, ease);
+}
+.nf-copy:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.nf-copy:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-500) 72%, transparent);
+  outline-offset: 1px;
+}
+.nf-copy[data-copied="true"] { color: var(--color-brand-500); }
+.nf-copy svg { width: 1rem; height: 1rem; }
+.nf-route-help {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--color-danger-ink);
+}
+.dark .nf-route-help { color: var(--color-danger); }
+
+/* ── Acciones ────────────────────────────────────────────────────────── */
+.nf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.nf-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--fg);
+  cursor: pointer;
+  border-radius: var(--radius-btn, 0.625rem);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  transition:
+    background-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    border-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    transform var(--motion-ui, 220ms) var(--ease-ui, ease);
+}
+.nf-back:hover {
+  background: color-mix(in srgb, var(--fg) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.nf-back:active {
+  transform: scale(0.97);
+  transition-duration: var(--motion-press, 90ms);
+}
+.nf-back:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-500) 72%, transparent);
+  outline-offset: 3px;
+}
+.nf-foot {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  border-top: 1px dashed color-mix(in srgb, var(--fg) 14%, transparent);
+}
+@media (max-width: 479px) {
+  .nf-actions > * { flex: 1 1 100%; }
+  .nf-actions a { display: block; }
+}
+
+/* Solo para lectores de pantalla (aviso de «ruta copiada»). */
+.nf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Los campos fantasma se retiran en pantallas estrechas. */
+@media (max-width: 899px) {
+  .nf-ghost:nth-child(n + 4) { display: none; }
+}
+@media (max-width: 599px) {
+  .nf-ghost { display: none; }
+}
+
+/* ── Movimiento ──────────────────────────────────────────────────────── */
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+@keyframes nf-draw { to { stroke-dashoffset: 0; } }
+@keyframes nf-aurora { to { rotate: 360deg; } }
+@keyframes nf-angle { to { --nf-angle: 360deg; } }
+@keyframes nf-floor { to { background-position: 0 48px, 0 0; } }
+@keyframes nf-shine {
+  0%, 55% { background-position: 160% 0, 0 0; }
+  100% { background-position: -60% 0, 0 0; }
+}
+@keyframes nf-drift {
+  from { translate: 0 -6px; }
+  to { translate: 6px 8px; }
+}
+@keyframes nf-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes nf-float {
+  0%, 100% { transform: translateY(-5px); }
+  50% { transform: translateY(6px); }
+}
+@keyframes nf-rise {
+  from { opacity: 0; translate: 0 20px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes nf-burst {
+  from { opacity: 0.7; transform: scale(0.8); }
+  to { opacity: 0; transform: scale(1.7); }
+}
+@keyframes nf-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -5px 0; }
+  40% { translate: 5px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 3px 0; }
+}
+
+/* Sin movimiento: el trazo ya dibujado, todo en su sitio. El bloque sigue
+   pudiéndose arrastrar (lo decide la persona), pero sin transiciones. */
+@media (prefers-reduced-motion: reduce) {
+  .nf-aura,
+  .nf-floor,
+  .nf-ghost,
+  .nf-digit,
+  .nf-ring-dash,
+  .nf-chip,
+  .nf-chip-float,
+  .nf-card,
+  .nf-edge,
+  .nf-route-field { animation: none; }
+  .nf-ring-draw { animation: none; stroke-dashoffset: 0; }
+  .nf-burst { display: none; }
+  .nf-card,
+  .nf-digit,
+  .nf-zero,
+  .nf-zero svg,
+  .nf-chip,
+  .nf-chip-wrap,
+  .nf-back { transition: none; }
+}

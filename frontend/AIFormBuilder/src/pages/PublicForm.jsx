@@ -14,6 +14,7 @@ import { useRoleT } from "../lib/roleI18n.js";
 import { getResolvedApiBase } from "../lib/api.js";
 import { siteHomePath } from "../lib/roles.js";
 import { decodeJwtPayload } from "../lib/jwtPayload.js";
+import { Modal } from "../components/ui/Modal.tsx";
 
 const RID_KEY = "formly_rid";
 
@@ -28,23 +29,39 @@ export default function PublicForm() {
   const { t } = useLanguage();
   const rt = useRoleT();
   const [form, setForm] = useState(null);
-  const [status, setStatus] = useState("loading"); // loading | ready | gated | notfound | done
+  const [status, setStatus] = useState("loading"); // loading | ready | notfound | done
   const [submitting, setSubmitting] = useState(false);
   const [respondent, setRespondent] = useState(null);
+  const [showIdpModal, setShowIdpModal] = useState(false);
   const startedAt = useRef(Date.now());
+  // Guardas para evitar ejecuciones múltiples en StrictMode y race conditions
+  const effectRanRef = useRef(false);
+  const loadingRef = useRef(false);
 
   useEffect(() => {
+    // Evitar doble ejecución en React 18 StrictMode (dev)
+    if (effectRanRef.current) return;
+    effectRanRef.current = true;
+
+    // Evitar llamadas concurrentes si el efecto se dispara de nuevo
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+
     const params = new URLSearchParams(window.location.search);
-    const rid = params.get("rid") || sessionStorage.getItem(`${RID_KEY}:${slug}`);
-    if (params.get("rid")) {
-      sessionStorage.setItem(`${RID_KEY}:${slug}`, params.get("rid"));
-      const payload = decodeJwtPayload(params.get("rid"));
+    const urlRid = params.get("rid");
+    const storedRid = sessionStorage.getItem(`${RID_KEY}:${slug}`);
+    const rid = urlRid || storedRid;
+
+    if (urlRid) {
+      sessionStorage.setItem(`${RID_KEY}:${slug}`, urlRid);
+      const payload = decodeJwtPayload(urlRid);
       if (payload?.sub) setRespondent({ sub: payload.sub, name: payload.name || payload.email || null });
       window.history.replaceState({}, "", window.location.pathname);
-    } else if (rid) {
-      const payload = decodeJwtPayload(rid);
+    } else if (storedRid) {
+      const payload = decodeJwtPayload(storedRid);
       if (payload?.sub) setRespondent({ sub: payload.sub, name: payload.name || payload.email || null });
     }
+
     guestApi
       .getForm(slug, rid)
       .then((f) => {
@@ -52,17 +69,23 @@ export default function PublicForm() {
         // El backend solo entrega las preguntas de un privado con identidad
         // válida (rid); si aún exige auth es portón —aunque la URL traiga un
         // rid caducado—.
-        setStatus(f.requiresAuth ? "gated" : "ready");
+        if (f.requiresAuth) {
+          setShowIdpModal(true);
+        }
+        setStatus("ready");
         startedAt.current = Date.now();
         document.title = f.settings?.seoTitle || f.title;
       })
-      .catch(() => setStatus("notfound"));
+      .catch(() => setStatus("notfound"))
+      .finally(() => {
+        loadingRef.current = false;
+      });
   }, [slug]);
 
-  const goIdp = () => {
+  const goIdp = useCallback(() => {
     const apiUrl = getResolvedApiBase();
     window.location.assign(`${apiUrl}/auth/login?return=${encodeURIComponent(`/f/${slug}`)}`);
-  };
+  }, [slug]);
 
   /* Devuelve si la respuesta llegó a guardarse. No es un detalle: `FormView`
      borra el borrador (lo que la persona llevaba escrito) solo ante un `true`,
@@ -112,23 +135,6 @@ export default function PublicForm() {
 
   if (status === "done") return <SuccessScreen form={form} />;
 
-  /* Formulario privado sin identidad: portón del IDP en vez del cuestionario. */
-  if (status === "gated") {
-    return (
-      <div className="animate-page-enter relative flex min-h-screen flex-col items-center justify-center gap-4 bg-app px-6 text-center">
-        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-surface-2 text-muted">
-          <ShieldCheck className="h-7 w-7" strokeWidth={1.5} />
-        </div>
-        <h1 className="max-w-md text-2xl font-bold text-fg">{form?.title}</h1>
-        <p className="max-w-sm text-sm font-medium text-fg">{rt("requiresIdp")}</p>
-        <p className="max-w-sm text-sm text-muted">{rt("requiresIdpDesc")}</p>
-        <Button onClick={goIdp} className="mt-2">
-          <ShieldCheck className="h-4 w-4" strokeWidth={1.5} /> {rt("continueWithIdp")}
-        </Button>
-      </div>
-    );
-  }
-
   return (
     <div className="animate-page-enter relative min-h-screen">
       {/* Identidad verificada: visible pero discreta, nunca editable. */}
@@ -141,6 +147,31 @@ export default function PublicForm() {
         </div>
       )}
       <FormView form={form} onSubmit={handleSubmit} submitting={submitting} />
+
+      {/* Modal de autenticación IDP para formularios privados */}
+      <Modal
+        open={showIdpModal}
+        title={rt("requiresIdp")}
+        description={rt("requiresIdpDesc")}
+        size="sm"
+        variant="form"
+        closeOnOverlay={false}
+        closeOnEsc={false}
+        ariaBusy={false}
+        aura="var(--color-brand-500)"
+        footer={
+          <Button onClick={goIdp} className="w-full justify-center">
+            <ShieldCheck className="h-4 w-4" strokeWidth={1.5} /> {rt("continueWithIdp")}
+          </Button>
+        }
+      >
+        <div className="text-center">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-surface-2 text-muted">
+            <ShieldCheck className="h-7 w-7" strokeWidth={1.5} />
+          </div>
+          <h2 className="mt-4 max-w-md text-xl font-bold text-fg">{form?.title}</h2>
+        </div>
+      </Modal>
     </div>
   );
 }

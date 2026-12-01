@@ -23,7 +23,8 @@ import { getResolvedApiBase } from "../../lib/api.js";
 import { Card } from "../ui/Card.jsx";
 import { Badge } from "../ui/Feedback.jsx";
 import { Dropdown, MenuItem, MenuDivider } from "../ui/Dropdown.jsx";
-import { cn, timeAgo, hexToRgba } from "@/shared/skills";
+import { cn, hexToRgba } from "@/shared/skills";
+import { TimeBadge } from "../ui/TimeBadge.jsx";
 import { accents } from "@/shared/styles/tokens";
 import { CardDecor } from "../dashboard/CardDecor.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -274,7 +275,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             <Eye className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" aria-hidden="true" />
             <span aria-label={`${form.views || 0} ${t("views") ?? "views"}`}>{form.views || 0}</span>
           </span>
-          <span className="ml-auto truncate text-ink-muted">{timeAgo(form.updatedAt, language)}</span>
+          <span className="ml-auto truncate text-ink-muted"><TimeBadge date={form.updatedAt} /></span>
         </div>
 
         {/* Botón de estadísticas — pie de la tarjeta */}

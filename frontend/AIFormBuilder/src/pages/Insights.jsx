@@ -7,7 +7,7 @@ import {
   Clock,
   Activity,
   Trophy,
-  Sparkles,
+  BarChart3,
   CalendarClock,
   MonitorSmartphone,
   LayoutTemplate,
@@ -90,6 +90,23 @@ export default function Insights() {
     return Math.round(((recent - prev) / prev) * 100);
   }, [data]);
 
+  // Traducir los nombres de navegador al idioma activo (incluye "Other" → "Otro")
+  const devices = data?.devices || [];
+  const translatedDevices = useMemo(
+    () =>
+      devices.map((d) => ({
+        ...d,
+        label: {
+          Chrome: t("browserChrome"),
+          Firefox: t("browserFirefox"),
+          Safari: t("browserSafari"),
+          Edge: t("browserEdge"),
+          Other: t("browserOther"),
+        }[d.label] || d.label,
+      })),
+    [devices, t]
+  );
+
   if (loading) {
     return (
       <div className="animate-page-enter mx-auto max-w-7xl space-y-4 px-4 py-8 lg:px-8">
@@ -103,7 +120,6 @@ export default function Insights() {
   }
 
   const stats = data?.stats || {};
-  const devices = data?.devices || [];
   const topForms = data?.topForms || [];
 
   // hasData usa el conteo real del servidor (fuente única de verdad),
@@ -145,7 +161,7 @@ export default function Insights() {
   return (
     <div className="animate-page-enter mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <PageHeader
-        icon={Sparkles}
+        icon={BarChart3}
         title={t("insights")}
         subtitle={t("performanceAllForms")}
         right={<ExportMenu scope="overview" insights={data} />}
@@ -206,7 +222,7 @@ export default function Insights() {
               className="lg:col-span-4"
             >
               <ChartCard title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
-                <PrismDonut data={devices} />
+                <PrismDonut data={translatedDevices} />
               </ChartCard>
             </motion.div>
           </div>

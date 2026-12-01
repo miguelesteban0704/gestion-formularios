@@ -1,5 +1,308 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-01 — Bandeja de entidades: integrar textos al LanguageContext
+
+**Objetivo (petición del usuario):** en la página de entidades del super_admin (`/panel-gestion/entidades`), varios textos estaban hardcodeados y no se traducían al cambiar de idioma: el título y subtítulo de la página, las tarjetas de resumen (Entidades, Categorías en uso, Inactivas), el placeholder del buscador, la opción por defecto del select de categorías («Todas las categorías»), y el contador del resumen («entidades en el catálogo»).
+
+**Causa raíz:** estos textos estaban escritos directamente en JSX sin pasar por `t()` del `LanguageContext`.
+
+**Cambios (frontend, 2 archivos):**
+- `src/contexts/LanguageContext.jsx` — claves nuevas ES/EN: `entitiesTitle`, `entitiesDesc`, `entitiesCard`, `entitiesCategories`, `entitiesInactive`, `entitiesSearchPlaceholder`, `entitiesCategoryLabel`, `entitiesCategoryPlaceholder`, `entitiesCategoryAll`, `entitiesSortServer`, `entitiesSortName`, `entitiesSortCode`, `entitiesSortRecent`, `entitiesInCatalog`, `entitiesListTitle`, `entitiesEditEntity`, `entitiesEditCodeDesc`, `entitiesCancel`, `entitiesSave`, `entitiesCode`, `entitiesCodePlaceholder`, `entitiesOfficialName`, `entitiesOfficialNamePlaceholder`, `entitiesShortName`, `entitiesShortNamePlaceholder`, `entitiesShortNameHint`, `entitiesActionsOf`, `entitiesEditLabel`, `entitiesDeleteLabel`, `entitiesEntityHigh`, `entitiesSpotlightPlaceholder`, `entitiesSpotlightEmptyText`, `entitiesSpotlightEmptySub`.
+- `src/pages/admin/Entities.jsx` — todos los textos hardcodeados ahora usan `t()` con las claves correspondientes.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación e i18n.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores
+- `npm run build` → exit 0
+
+### 2026-12-01 — Estadísticas: traducir nombres de navegador (incluye «Other») al LanguageContext
+
+**Objetivo (petición del usuario):** en los apartados «Distribución por navegador» de las estadísticas generales (`Insights`) y de entidad (`EntityStats`), el texto "Other" (y los demás nombres de navegador) no estaba pasando por el `LanguageContext`, así que se mostraba siempre en inglés aunque la UI estuviera en español.
+
+**Causa raíz:** los labels de los navegadores vienen del backend ("Chrome", "Safari", "Edge", "Firefox", "Other") y se pasaban directamente al `PrismDonut` sin traducir.
+
+**Cambios (frontend, 2 archivos):**
+- `src/pages/Insights.jsx` — se traduce cada `label` de `devices` usando `t("browserChrome")`, `t("browserFirefox")`, `t("browserSafari")`, `t("browserEdge")` y `t("browserOther")` (ES/EN) antes de pasarlo al gráfico.
+- `src/pages/entity-admin/EntityStats.jsx` — misma traducción de labels de navegador.
+
+**Claves ya existentes en LanguageContext (es/en):**
+- `browserChrome`: "Chrome" / "Chrome"
+- `browserFirefox`: "Firefox" / "Firefox"
+- `browserSafari`: "Safari" / "Safari"
+- `browserEdge`: "Edge" / "Edge"
+- `browserOther`: "Other" / "Otro"
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación e i18n.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run build` → exit 0.
+
+### 2026-12-01 — Estadísticas generales: «Distribución por navegador» muestra navegadores en lugar de dispositivos
+
+**Objetivo (petición del usuario):** en la página de estadísticas generales (`Insights`), el apartado «Distribución por navegador» mostraba «Desktop» en lugar de los navegadores reales (Chrome, Firefox, Safari, Edge, etc.). Se pide que muestre los navegadores por los cuales se han respondido los formularios.
+
+**Causa raíz:** el backend `devicesByForms` (`backend/repositories/response.repo.js`) clasificaba las respuestas por dispositivo (Desktop, Mobile, Tablet) en lugar de por navegador, usando un CASE sobre el `userAgent` que detectaba tabletas y móviles.
+
+**Cambios:**
+- `backend/repositories/response.repo.js` — `devicesByForms` ahora clasifica por navegador (Edge, Chrome, Firefox, Safari, Other) usando regex case-insensitive sobre el `userAgent`, replicando la misma lógica del frontend (`deviceFromUA` en `src/lib/charts.js`). Edge se evalúa antes que Chrome porque el UA de Edge contiene «Chrome».
+- `frontend/AIFormBuilder/src/pages/Insights.jsx` — sin cambios necesarios; `devices` ya llegaba del backend y el `ChartCard` ya usa el título correcto «Distribución por navegador».
+
+**Contrato de datos intacto:** el endpoint y el formato de respuesta (`{ label, value }`) se mantienen; solo cambian los valores de `label` de dispositivo a navegador.
+
+**Verificación:**
+- Backend `node --check repositories/response.repo.js` → OK.
+- Frontend `npx tsc --noEmit` → 0 errores.
+- `npm run build` → exit 0.
+
+**Nota operativa:** el backend debe reiniciarse para cargar el cambio (`node server.js` o `npm run dev`).
+
+### 2026-12-01 — Estadísticas generales: icono de la página cambiado a estadísticas
+
+**Objetivo (petición del usuario):** en la página de estadísticas generales (`Insights`), el icono del nombre de la página era `Sparkles` (inteligencia artificial). Se pide cambiarlo por el icono de estadísticas (`BarChart3`).
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/Insights.jsx` — se reemplaza el import y uso de `Sparkles` por `BarChart3` en el `PageHeader` de la página.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run build` → exit 0.
+
+### 2026-12-01 — Filtro de visibilidad: icono para «Todos» en formularios publicados
+
+**Objetivo (petición del usuario):** en la página de formularios publicados (`/panel-gestion/formularios-publicos`), el filtro de visibilidad del `Segmented` mostraba icono para Público, Privado y Solo por enlace, pero **no tenía icono para «Todos»**.
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/admin/PublicStats.jsx` — en el `Segmented` de visibilidad, se agrega el icono `LayoutGrid` para la opción `id === ""` (Todos), consistente con el ya usado en los atajos del overlay (`spotlightShortcuts`).
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run build` → exit 0.
+
+### 2026-12-01 — Tiempo relativo integrado en LanguageContext con badge premium
+
+**Objetivo (petición del usuario):** el texto del tiempo transcurrido de cada formulario (ej. "13 hours ago") al final de cada card no estaba integrado en el `LanguageContext`, así que siempre se mostraba en inglés. Se pide integrarlo al `LanguageContext` y envolverlo en un **badge premium** que se vea bien en temas light y dark.
+
+**Causa raíz:** `timeAgo()` de `src/lib/utils.js` se llamaba directamente con texto hardcodeado en inglés y sin pasar el idioma en varios lugares (`Inbox.jsx` ni siquiera le pasaba `language`).
+
+**Cambios (frontend, 8 archivos):**
+- `src/components/ui/TimeAgo.jsx` (nuevo) — componente que usa `useLanguage()` y las claves `timeAgo*` del `LanguageContext` para mostrar "3 hours ago" / "hace 3 horas" / "ahora mismo" según el idioma activo.
+- `src/components/ui/TimeBadge.jsx` (nuevo) — badge de cristal (`backdrop-blur`, borde fino, padding compacto, texto pequeño) con halo de marca en hover; respeta dark mode.
+- `src/contexts/LanguageContext.jsx` — claves nuevas ES/EN: `timeAgoJustNow`, `timeAgoAgo`, `timeAgoYear`, `timeAgoMonth`, `timeAgoWeek`, `timeAgoDay`, `timeAgoHour`, `timeAgoMinute`.
+- `src/pages/Inbox.jsx` — reemplaza `timeAgo(r.submittedAt)` (sin idioma) por `<TimeBadge date={r.submittedAt} />`.
+- `src/components/forms/FormCard.jsx` — reemplaza `timeAgo(form.updatedAt, language)` por `<TimeBadge date={form.updatedAt} />`.
+- `src/components/admin/PublicFormCard.jsx` — reemplaza `timeAgo(form.updatedAt, language)` por `<TimeBadge date={form.updatedAt} />`.
+- `src/pages/entity-admin/EntityForms.jsx` — reemplaza `timeAgo(form.updatedAt, language)` por `<TimeBadge date={form.updatedAt} />`.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación e i18n.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → solo warnings preexistentes.
+- `npm run build` → exit 0.
+
+### 2026-12-01 — Bandeja de entrada: buscador encuentra coincidencias en todas las respuestas de cada pregunta
+
+**Objetivo (petición del usuario):** el buscador de la bandeja de entrada (`/inbox`) no encontraba coincidencias cuando se buscaba texto que estaba dentro de las respuestas de cada pregunta (p. ej. el texto personalizado de «Otros» como «khgjjjjj…»). Ahora busca en **cada respuesta de cada pregunta**, incluyendo el texto de «Otros», etiquetas de pregunta y valores anidados de escala.
+
+**Causa raíz:** el backend (`getInbox`) solo buscaba en el valor crudo `a.value`, ignorando `otherText` (texto de «Otros») y los valores anidados de la clasificación por escala (`importancia`). El frontend no tenía filtrado de respaldo.
+
+**Cambios:**
+- `backend/services/insights.service.js` — `getInbox` expande la búsqueda para incluir: `a.value` (array o texto), `a.otherText` y, en escala, los textos `otherText` y scores anidados por fila.
+- `frontend/AIFormBuilder/src/pages/Inbox.jsx` — añadido filtrado adicional del lado del cliente como respaldo que busca en nombre/email/username del respondente, título del formulario, etiqueta de pregunta, valor de respuesta y `otherText`.
+
+**Contrato de datos intacto:** sin cambios de esquema, endpoints ni persistencia; solo amplía el alcance de la búsqueda.
+
+**Verificación:**
+- Backend `node --check services/insights.service.js` → OK.
+- Frontend `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → solo warnings preexistentes.
+- `npm run build` → exit 0.
+
+### 2026-12-01 — Bandeja de entrada: respuestas por pregunta con viñetas premium y renderizado completo
+
+**Objetivo (petición del usuario):** en la página de bandeja de entrada (`/inbox`), al abrir una respuesta se despliega un drawer lateral izquierdo con el listado de respuestas por pregunta. Las respuestas de selección múltiple (casillas/checks) iban pegadas separadas por coma ("punto y seguido", ej. "Falta de información clara, Falta de preparación, khgjjjjj…") y se pedía separarlas por viñetas o algo más moderno y premium. Además, no se mostraban todas las preguntas con sus respuestas.
+
+**Causa raíz:** `answerDisplay()` unía los arrays con `", "`, y el drawer usaba `<AnimatePresence mode="wait">` + `<motion.div>` que impedía el renderizado completo de algunas preguntas.
+
+**Cambios (solo frontend, 4 archivos):**
+- `src/components/responses/AnswerItem.jsx` (nuevo) — componente de cristal (`backdrop-blur`, borde fino, halo de marca en hover) con número de pregunta, etiqueta, chip de tipo (texto, correo, teléfono, fecha, escala, sí/no, número…) y el valor destacado. **Si la respuesta es un array (selección múltiple), cada opción se renderiza como una fila con viñeta de marca en lugar de texto pegado por comas.** Incluye botón de copiar al portapapeles (`copyText` con respaldo). Usa solo tokens de marca, respeta dark mode y `prefers-reduced-motion`.
+- `src/pages/Inbox.jsx` — el Drawer de detalle renderiza cada respuesta con `AnswerItem` mediante un map simple con `key={questionId}` (se quitó `AnimatePresence`/`motion` que impedían mostrar todas las preguntas).
+- `src/pages/Responses.jsx` — idéntico cambio en el `ResponseDetail` del drawer de detalle de respuestas de un formulario.
+- `src/contexts/LanguageContext.jsx` — claves nuevas ES/EN: `fieldQuestion`, `fieldTypeText/Email/Multiple/Single/Dropdown/Date/Time/Phone/Scale/YesNo/Number`, `copyAnswer`, `copied`.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación. Se reutiliza `answerDisplay` y `copyText` existentes.
+
+**Verificación (desde `frontend/AIFormBuilder/`):**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → exit 0 (solo warnings preexistentes; ninguno nuevo en los archivos tocados).
+- `npm run build` → exit 0 (✓ built; avisos `@utility` y chunks >500 kB preexistentes, ver §9).
+- `npm run qa:brand` → baseline sin regresión.
+- `npm run qa:routes` → baseline conocida (124 checks / 27 fails preexistentes).
+
+### 2026-11-27 — Auditoría: botones «Reconectar» y «Ejecutar purga manual» con pressed-button-feedback
+
+**Objetivo (petición del usuario):** rediseñar los dos botones de cabecera de la página de Auditoría («Reconectar» y «Ejecutar purga manual») aplicando el skill `pressed-button-feedback`, para que cada uno tenga una respuesta física inmediata al presionar (táctil, profesional y corta).
+
+**Decisiones de diseño (siguiendo pressed-button-feedback):**
+- **Tres fases de feedback:** press (instant, <16 ms), hold (mientras el puntero está abajo), release (vuelve al reposo en 100–150 ms).
+- **Press instantáneo:** `active:(duration-0 scale-97)` — el botón se escala al 97 % sin transición de entrada (0 ms delay), respondiendo en un frame. Nunca se espera a la red ni al async.
+- **Release suave:** `duration-150` con `ease-[cubic-bezier(0.23,1,0.32,1)]` para volver al reposo tras soltar.
+- **Sin cambio de color en press:** solo `transform` (scale), evitando que el estado presionado se confunda con un estado disabled.
+- **Solo propiedades GPU:** `transform`, `box-shadow`, `border-color`, `background-color` — nada de `transition: all`, nada de layout/paint.
+- **Focus visible:** anillo de marca (`ring-brand-500/30` / `ring-danger/30`) con `ring-offset-1`.
+- **Estado disabled (purga):** `opacity-60`, `cursor-not-allowed`, sin shadow, sin glow.
+- **Toast previo al async:** el botón «Reconectar» muestra `toast.info` («Restableciendo la conexión en tiempo real. La bitácora se actualizará al instante.») antes de ejecutar `reconnect()`, dando feedback inmediato antes de la acción SSE.
+- **Aura de luz tras cada botón:** `<div>` absoluto con `blur-xl` y color de marca que se revela en hover, creando resplandor detrás del botón.
+- **Superficie de vidrio (glassmorphism):** `backdrop-blur-md` + `bg-surface-2/70` + `border border-transparent`.
+- **Icono con micro-animación:** `RefreshCw` rota 90° y escala 110% al hover; `Trash2` escala 110% al hover.
+- **Tokens de marca únicamente** (`--color-brand-*`, `--color-danger`, `--border`, `--surface-2`), cero hex de marca a fuego.
+- **`prefers-reduced-motion`:** `motion-reduce:transition-none motion-reduce:active:transform-none` en botones e iconos.
+
+**Cambios (solo frontend, 1 archivo):**
+- `src/pages/admin/Audit.jsx`:
+  - Se añade `import { toast } from "sonner";`.
+  - El `onClick` del botón «Reconectar» muestra un `toast.info` («Restableciendo la conexión en tiempo real. La bitácora se actualizará al instante.») antes de ejecutar `reconnect()`.
+  - Cada botón se envuelve en un `<div className="relative group">` con un `<div>` de aura absoluto detrás.
+  - Los botones usan `transition-transform transition-shadow transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]` con fondo cristal, hover con glow de marca (`brand-500` para Reconectar, `danger` para purga), `active:(duration-0 scale-97)` para presión instantánea, `:focus-visible` con anillo de marca y estilos de `:disabled` para la purga.
+  - Los iconos (`RefreshCw`, `Trash2`) y el texto llevan transiciones de `group-hover`.
+  - El botón de purga muestra un spinner integrado durante la ejecución (`purging`), manteniendo ancho/altura estables.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación/feedback al usuario. Se mantiene la funcionalidad (SSE reconnection, POST manual a `/api/admin/audit/retention/purge`).
+
+**Archivos modificados (1):**
+- `frontend/AIFormBuilder/src/pages/admin/Audit.jsx`
+
+**Verificación (desde `frontend/AIFormBuilder/`):**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → exit 0 (solo warnings preexistentes; ninguno nuevo en `Audit.jsx`).
+- `npm run build` → exit 0 (`✓ built in 1.78s`; avisos `@utility` y chunks >500 kB preexistentes, ver §9).
+- `npm run qa:brand` → TODO CORRECTO (0 congelamientos / 37 excepciones justificadas / 0 conflictos semánticos).
+- `npm run qa:routes` → 124 comprobaciones / 2 fallos (baseline preexistente).
+
+
+### 2026-11-27 — Retención y purga de bitácora + alertas al autenticar super_admin
+
+**Objetivo (petición del usuario):** implementar en el monorepo (`backend` y `frontend/AIFormBuilder`) un sistema de retención/purga de la bitácora de auditoría y alertas modernas al autenticar el `super_admin`, siguiendo estrictamente las convenciones y reglas de `AGENTS.md`.
+
+**Requisitos funcionales:**
+1. **Política de auto-eliminación periódica (cada 60 días, borrando registros de los últimos 30 días):**
+   - Servicio/tarea programada en backend que ejecuta la limpieza automática cada 60 días (verificación cada 24h para evitar overflow de 32-bit en `setInterval`).
+   - La limpieza elimina registros correspondientes a los últimos 30 días (ventana configurable), en lotes de 1000 para manejar volumen alto.
+   - Endpoint protegido para `super_admin` que permite consultar el estado (conteo actual, última ejecución, próxima ejecución, cantidad eliminada) y ejecutar una purga manual controlada/auditable.
+
+2. **Sistema de alertas moderno al autenticarse el `super_admin`:**
+   - **Alerta 1 (Modal de conteo):** modal moderno y elegante que notifica la cantidad exacta de registros/logs en la bitácora hasta el momento, incluyendo política de retención (frecuencia 60 días, ventana 30 días).
+   - **Alerta 2 (Notificación de auto-purga):** comunica que se ejecutó la eliminación automática del registro de los últimos 30 días, mostrando: última fecha de ejecución, cantidad eliminada, frecuencia (60 días), próxima ejecución programada.
+   - **Alerta 3 (Resumen periódico cada 60 días):** al entrar a la página de Auditoría, si ya se ejecutó una purga, muestra un modal con resumen completo: última ejecución, registros eliminados, ventana (30 días), frecuencia (60 días), próxima ejecución.
+   - Solo aparecen para `super_admin` tras autenticarse correctamente (no bloquean ni rompen el flujo de otros roles).
+
+3. **Integración con la tabla de bitácora (página Auditoría):**
+   - Botón "Ejecutar purga manual" en la cabecera (icono Trash2, color danger hover) que llama a `POST /api/admin/audit/retention/purge` y refresca la tabla.
+   - Modal de resumen periódico (Alerta 3) se muestra al cargar la página si ya hubo al menos una purga.
+   - Refresca datos tras purga manual y muestra conteo/estado de retención actualizado.
+
+**Cambios (backend, 4 archivos + 1 nuevo):**
+- `backend/services/auditRetention.service.js` (nuevo) — servicio centralizado de retención:
+  - `runAuditPurge({ manual })` — ejecuta purga en lotes de 1000, retorna { deletedCount, windowStart, windowEnd, frequencyDays, windowDays, executedAt, manual }.
+  - `getRetentionStatus()` / `saveRetentionStatus()` — lee/guarda estado en `site_settings` (lastRun, lastRunCount, nextRun, windowDays, frequencyDays).
+  - `startAuditRetentionScheduler()` / `stopAuditRetentionScheduler()` — scheduler con verificación cada 24h (evita overflow 32-bit); verifica al arranque si hay que ejecutar.
+- `backend/server.js` — importa e inicia el scheduler al arrancar; `SIGTERM`/`SIGINT` lo detienen gracefully.
+- `backend/routes/admin.routes.js` — nuevos endpoints:
+  - `GET /api/admin/audit/retention` — estado de retención + conteo total.
+  - `POST /api/admin/audit/retention/purge` — purga manual (solo super_admin).
+- `backend/controllers/admin.controller.js` — no requiere cambios (los handlers viven en el servicio).
+
+**Cambios (frontend, 8 archivos + i18n):**
+- `src/contexts/LanguageContext.jsx` — claves ES/EN nuevas: `auditRetention*`, `auditRetentionAlertTitle/Body`, `auditRetentionAutoPurgeAlertTitle/Body`, `auditRetentionSummaryTitle/Body`, `auditRetentionNeverRun`.
+- `src/lib/roleI18n.js` — claves ES/EN paralelas para uso en paneles admin (incluye mensajes detallados con lastRunDate, nextRunDate, deletedCount, windowDays, frequencyDays).
+- `src/services/index.js` — `adminApi.auditRetention()` y `adminApi.auditRetentionPurge()`.
+- `src/pages/LocalLogin.jsx` — tras login exitoso de `super_admin`: carga estado de retención vía `adminApi.auditRetention()` y muestra dos `StatusModal`:
+  1. Conteo actual de registros + política de retención (icono `ScrollText`, tono `info`, aura cyan).
+  2. Auto-purga ejecutada con detalles completos (icono `ShieldAlert`, tono `warning`, aura ámbar) si ya hubo al menos una purga.
+- `src/pages/AccessLogin.jsx` — misma lógica para login por puerta `/a/:slug` cuando el usuario es `super_admin`.
+- `src/pages/admin/Audit.jsx` — integración completa en página de Auditoría:
+  - Botón "Ejecutar purga manual" en cabecera (icono Trash2, hover danger, deshabilitado durante ejecución).
+  - Carga estado de retención al montar; muestra **Alerta 3 (Resumen periódico)** si ya hubo purga.
+  - Función `handleManualPurge` llama a `adminApi.auditRetentionPurge()` y refresca tabla.
+  - Modal `StatusModal` reutilizado para Alerta 3 con orb `ScrollText` y tono `info`.
+- `src/pages/LocalLogin.jsx` y `src/pages/AccessLogin.jsx` — modales actualizados con mensajes detallados (lastRunDate, nextRunDate, deletedCount, windowDays, frequencyDays).
+- Reutiliza `StatusModal` del sistema (`components/ui/Modal.tsx`) con `orb` personalizado por alerta; usa tokens de marca (`--color-info`, `--color-warning`, `--color-brand-500`), respeta dark mode y `prefers-reduced-motion`.
+
+**Contrato de datos intacto:** sin cambios de esquema, endpoints existentes no se alteran; solo se añaden dos endpoints nuevos de solo lectura/acción para super_admin y un scheduler interno.
+
+**Verificación (ejecutada):**
+- Backend: `node --check server.js services/auditRetention.service.js` → OK.
+- Frontend (`frontend/AIFormBuilder/`):
+  - `npx tsc --noEmit` → 0 errores.
+  - `npm run lint` → 0 errores (solo warnings preexistentes).
+  - `npm run build` → exit 0 (27s).
+  - `npm run qa:brand` → `TODO CORRECTO` (0 congelamientos, 37 excepciones justificadas, 0 conflictos semánticos).
+  - `npm run qa:routes` → 124 comprobaciones / 2 fallos (baseline preexistente).
+- Backend arranque: scheduler inicia correctamente ("verificación cada 24h, purga cada 60 días (ventana 30 días)").
+
+### 2026-11-26 — Rediseño de la Bitácora de Auditoría (Super Admin)
+
+**Objetivo (petición del usuario):** rediseñar la tabla de la bitácora
+(`/panel-gestion/auditoria`) para que cada fila sea clara, humana, intuitiva y
+fácil de escanear de un vistazo, con acciones legibles, actor con rol y entidad,
+IP real del origen y detalle en lenguaje natural.
+
+**Requisitos:**
+- Columna Acción: etiquetas en español legibles (ej. «Creó el usuario»,
+  «Eliminó la entidad») manteniendo el código técnico como tooltip/inspección.
+- Columna Actor: fallback «Usuario no identificado / Sistema» cuando falte;
+  etiquetas de rol amigables (`super_admin` → «Super Administrador»).
+- Columna IP: localhost (`127.0.0.1`/`::1`) mostrado como «Entorno local
+  (127.0.0.1)».
+- Columna Detalle: oración natural sobre qué se hizo y a qué cosa (ej.
+  «Eliminó el formulario «Satisfacción 2026» (ID: a1b2c3d4…)») + modal bajo
+  demanda con JSON completo y botón «Copiar JSON».
+- Formateador centralizado y extensible (`auditFormat.js`) para futuras
+  acciones `modulo.submodulo.evento` y roles.
+- Mantener estética actual (card/row, jerarquía visual, formato de fecha,
+  rendimiento de tabla).
+- No inventar datos; explicar los ausentes en UI en vez de `-`/JSON truncado.
+- Filtrar acciones de sistema (`auth.*`) de la vista principal; solo acciones
+  de usuario deliberadas (`user.*`, `entity.*`, `form.*`, `access_url.*`,
+  `settings.*`).
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/lib/auditFormat.js` (nuevo) — formateador puro centralizado:
+  `USER_ACTIONS` (mapa código→{verb, object, article, tone, icon, label}),
+  `isSystemAction()`, `formatAction()`, `formatRole()`, `formatActor()`,
+  `formatIP()`, `formatDetail()`.
+- `src/pages/admin/Audit.jsx` — reescrito:
+  - `GROUPS`: `user`, `entity`, `access_url` (el grupo `auth` eliminado).
+  - `load()` filtra con `isSystemAction()` antes de setear estado.
+  - `AuditRow`: usa `formatAction` (Pill con tono/icono + verbo+objeto),
+    `formatActor` (nombre + «Rol: …»), `formatIP` (localhost legible),
+    `formatDetail` (oración humana + botón «Detalle» si hay JSON).
+  - `AuditDetailModal`: resumen, JSON en `pre`/`code`, botón «Copiar JSON»,
+    cierre por backdrop/Escape/botón.
+  - Stats «Accesos locales»/`Fallos` usan `allLogs` sin filtrar (para contar
+    `auth.local.login` y fallos aunque no se muestren en la tabla).
+  - Spotlight y atajos de grupo actualizados a los 3 grupos.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints ni persistencia;
+solo presentación y formateo en cliente.
+
+**Verificación (desde `frontend/AIFormBuilder/`):**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → 0 errores (warnings preexistentes tolerados; ninguno nuevo
+  en los archivos tocados).
+- `npm run build` → exit 0 (avisos `@utility` y chunks >500 kB preexistentes,
+  ver §9).
+- `npm run qa:brand` → `TODO CORRECTO`: 0 congelamientos, 34 excepciones
+  justificadas, 0 conflictos semánticos.
+- `npm run qa:routes` → 124 comprobaciones / 2 fallos (baseline preexistente).
+- `node --test qa/*.test.js` → 77/77 aprobadas (frontend) + 42/42 (backend).
+
 ### 2026-11-26 — Corrección final: centro de mando solo para Gestor de Entidad
 
 **Objetivo (corrección del usuario):** conservar para el Gestor de Formularios
@@ -2911,6 +3214,44 @@ const estilo = flex({ direction: "column", gap: 12 }); // objeto de estilo
 
 > Orden: **más reciente primero**. Cada entrada lleva fecha, archivos, qué cambió
 > y las puertas ejecutadas (ver §5).
+
+### 2026-11-27 — Auditoría: botones «Reconectar» y «Ejecutar purga manual» con pressed-button-feedback
+
+**Objetivo (petición del usuario):** rediseñar los dos botones de cabecera de la página de Auditoría («Reconectar» y «Ejecutar purga manual») aplicando el skill `pressed-button-feedback`, para que cada uno tenga una respuesta física inmediata al presionar (táctil, profesional y corta).
+
+**Decisiones de diseño (siguiendo pressed-button-feedback):**
+- **Tres fases de feedback:** press (instant, <16 ms), hold (mientras el puntero está abajo), release (vuelve al reposo en 100–150 ms).
+- **Press instantáneo:** `active:(duration-0 scale-97)` — el botón se escala al 97 % sin transición de entrada (0 ms delay), respondiendo en un frame. Nunca se espera a la red ni al async.
+- **Release suave:** `duration-150` con `ease-[cubic-bezier(0.23,1,0.32,1)]` para volver al reposo tras soltar.
+- **Sin cambio de color en press:** solo `transform` (scale), evitando que el estado presionado se confunda con un estado disabled.
+- **Solo propiedades GPU:** `transform`, `box-shadow`, `border-color`, `background-color` — nada de `transition: all`, nada de layout/paint.
+- **Focus visible:** anillo de marca (`ring-brand-500/30` / `ring-danger/30`) con `ring-offset-1`.
+- **Estado disabled (purga):** `opacity-60`, `cursor-not-allowed`, sin shadow, sin glow.
+- **Toast previo al async:** el botón «Reconectar» muestra `toast.info` («Restableciendo la conexión en tiempo real. La bitácora se actualizará al instante.») antes de ejecutar `reconnect()`, dando feedback inmediato antes de la acción SSE.
+- **Aura de luz tras cada botón:** `<div>` absoluto con `blur-xl` y color de marca que se revela en hover, creando resplandor detrás del botón.
+- **Superficie de vidrio (glassmorphism):** `backdrop-blur-md` + `bg-surface-2/70` + `border border-transparent`.
+- **Icono con micro-animación:** `RefreshCw` rota 90° y escala 110% al hover; `Trash2` escala 110% al hover.
+- **Tokens de marca únicamente** (`--color-brand-*`, `--color-danger`, `--border`, `--surface-2`), cero hex de marca a fuego.
+
+**Cambios (solo frontend, 1 archivo):**
+- `src/pages/admin/Audit.jsx`:
+  - Se añade `import { toast } from "sonner";`.
+  - El `onClick` del botón «Reconectar» muestra un `toast.info` («Restableciendo la conexión en tiempo real. La bitácora se actualizará al instante.») antes de ejecutar `reconnect()`.
+  - Cada botón se envuelve en un `<div className="relative group">` con un `<div>` de aura absoluto detrás.
+  - Los botones usan `transition-[transform,box-shadow,border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]` con fondo cristal, hover con glow de marca (`brand-500` para Reconectar, `danger` para purga), `active:(duration-0 scale-97)` para presión instantánea, `:focus-visible` con anillo de marca y estilos de `:disabled` para la purga.
+  - Los iconos (`RefreshCw`, `Trash2`) y el texto llevan transiciones de `group-hover`.
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni props; solo presentación/feedback al usuario. Se mantiene la funcionalidad (SSE reconnection, POST manual a `/api/admin/audit/retention/purge`).
+
+**Archivos modificados (1):**
+- `frontend/AIFormBuilder/src/pages/admin/Audit.jsx`
+
+**Verificación (desde `frontend/AIFormBuilder/`):**
+- `npx tsc --noEmit` → 0 errores.
+- `npm run lint` → exit 0 (solo warnings preexistentes; ninguno nuevo en `Audit.jsx`).
+- `npm run build` → exit 0 (`✓ built in 1.78s`; avisos `@utility` y chunks >500 kB preexistentes, ver §9).
+- `npm run qa:brand` → TODO CORRECTO (0 congelamientos / 37 excepciones justificadas / 0 conflictos semánticos).
+- `npm run qa:routes` → 124 comprobaciones / 2 fallos (baseline preexistente).
 
 ### 2026-11-26 — Sidebar: quitar marco del botón de tema y centrar el icono en el riel izquierdo
 

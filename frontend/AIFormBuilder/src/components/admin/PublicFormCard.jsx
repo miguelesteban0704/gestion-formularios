@@ -3,7 +3,8 @@ import { BarChart3, Building2, ClipboardCheck, Eye, UserRound } from "lucide-rea
 import { Card } from "../ui/Card.jsx";
 import { Button } from "../ui/Button.jsx";
 import { CategoryBadge } from "../ui/CategoryBadge.jsx";
-import { cn, timeAgo } from "@/shared/skills";
+import { cn } from "@/shared/skills";
+import { TimeBadge } from "../ui/TimeBadge.jsx";
 import { accents } from "@/shared/styles/tokens";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { analyticsPath } from "../../lib/routes.js";
@@ -141,7 +142,7 @@ export function PublicFormCard({
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-ink-muted">
           <span>
-            {isSpanish ? "Modificado" : "Updated"} {timeAgo(form.updatedAt, language)}
+            {isSpanish ? "Modificado" : "Updated"} <TimeBadge date={form.updatedAt} />
           </span>
           {form.updatedByName && (
             <>

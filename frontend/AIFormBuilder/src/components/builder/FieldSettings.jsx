@@ -3,7 +3,7 @@ import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core"
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
-import { Plus, X, Wand2, GripVertical, AlertTriangle, ArrowDown, ArrowUp, Globe } from "lucide-react";
+import { Plus, X, GripVertical, AlertTriangle, ArrowDown, ArrowUp } from "lucide-react";
 import { Input, Textarea, Label } from "../ui/Input.jsx";
 import { Switch } from "../ui/Switch.jsx";
 import { Button } from "../ui/Button.jsx";
@@ -14,11 +14,6 @@ import { specialOptionsFor } from "../../lib/specialOptions.js";
 import { aiApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { ValidationSettings } from "./ValidationSettings.jsx";
-
-const LANGUAGES = [
-  { code: "es", label: "Español", flag: "🇪🇸" },
-  { code: "en", label: "English", flag: "🇬🇧" },
-];
 
 // Helper to get localized value from an i18n object or plain string
 function getI18nValue(obj, lang, fallback = "") {
@@ -223,31 +218,6 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
 
   return (
     <div className="space-y-4">
-      {/* Language Selector for editing translations */}
-      <div className="mb-4 p-3 rounded-xl border border-brand-500/20 bg-brand-50/50 dark:bg-brand-900/10">
-        <div className="flex items-center gap-2 mb-2">
-          <Globe className="h-4 w-4 text-brand-500" />
-          <Label className="text-sm font-medium text-fg">{t("editingLanguage") || "Editing language"}</Label>
-        </div>
-        <div className="flex gap-2">
-          {LANGUAGES.map((lang) => (
-            <Button
-              key={lang.code}
-              variant={activeLang === lang.code ? "primary" : "ghost"}
-              size="sm"
-              className="flex items-center gap-1.5"
-              onClick={() => setActiveLang(lang.code)}
-            >
-              <span aria-hidden="true">{lang.flag}</span>
-              <span className="text-xs font-medium">{lang.label}</span>
-            </Button>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          {t("editingLanguageHint") || "Edit translations for each language. Changes are saved per language."}
-        </p>
-      </div>
-
       <div>
         <div className="flex items-center justify-between">
           <Label>{t("questionLabel")}</Label>
@@ -972,5 +942,3 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang, 
 function isTextField(type) {
   return ["short_text", "long_text", "email", "phone", "number", "url", "password", "address"].includes(type);
 }
-
-export { LANGUAGES };

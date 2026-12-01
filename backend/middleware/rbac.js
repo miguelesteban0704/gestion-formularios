@@ -19,10 +19,11 @@ export function isSuper(user) {
 }
 
 function clientInfo(req) {
-  const forwarded = req.headers["x-forwarded-for"];
+  const headers = req?.headers || {};
+  const forwarded = headers["x-forwarded-for"];
   return {
-    ip: forwarded ? String(forwarded).split(",")[0].trim() : req.ip || req.socket?.remoteAddress || "unknown",
-    userAgent: String(req.headers["user-agent"] || "").slice(0, 300),
+    ip: forwarded ? String(forwarded).split(",")[0].trim() : req?.ip || req?.socket?.remoteAddress || "unknown",
+    userAgent: String(headers["user-agent"] || "").slice(0, 300),
   };
 }
 
@@ -60,6 +61,7 @@ export function audit(action, pick = {}) {
     for (const [key, fn] of Object.entries(pick)) {
       try { details[key] = typeof fn === "function" ? fn(req) : fn; } catch {}
     }
+    const clientTimestamp = req.headers["x-client-timestamp"] || null;
     writeAudit({
       actorId: req.user?._id || null,
       actorRole: req.user?.role || null,
@@ -69,14 +71,19 @@ export function audit(action, pick = {}) {
       ip,
       userAgent,
       details,
+      clientTimestamp,
     }).catch(() => {});
     next();
   };
 }
 
 /** Atajo para acciones cuyo detalle sale del body/params ya validados. */
-export async function auditNow(req, action, details = {}) {
-  const { ip, userAgent } = clientInfo(req);
+export async function auditNow(req, action, details = {}, options = {}) {
+  // Permitir pasar IP y userAgent explícitos (para llamadas desde capas de servicio)
+  const ip = options.ip || clientInfo(req).ip;
+  const userAgent = options.userAgent || clientInfo(req).userAgent;
+  // Usar timestamp del cliente si viene en header, si no, fecha del servidor
+  const clientTimestamp = req.headers["x-client-timestamp"] || null;
   try {
     await writeAudit({
       actorId: req.user?._id || null,
@@ -87,6 +94,7 @@ export async function auditNow(req, action, details = {}) {
       ip,
       userAgent,
       details,
+      clientTimestamp,
     });
   } catch {}
 }

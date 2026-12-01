@@ -19,6 +19,9 @@ export default defineConfig({
       sonner: `${import.meta.dirname}/src/components/ui/Toast.tsx`,
     },
   },
+  optimizeDeps: {
+    include: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
+  },
   server: {
     // Si los certificados existen, usa HTTPS. Si estamos en Render (build), usa HTTP normal.
     https: hasCerts ? {
@@ -38,7 +41,21 @@ export default defineConfig({
        el proxy solo hay un origen y un certificado: el de `:5173`.
        `secure: false` porque el backend usa su propio certificado de mkcert. */
     proxy: {
-      "/api": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
+      "/api": {
+        target: "https://127.0.0.1:8000",
+        changeOrigin: true,
+        secure: false,
+        // Reenviar cabeceras personalizadas necesarias para la autenticación IDP
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq, req) => {
+            // Reenviar X-Idp-Respondent si existe
+            const rid = req.headers["x-idp-respondent"];
+            if (rid) {
+              proxyReq.setHeader("X-Idp-Respondent", rid);
+            }
+          });
+        },
+      },
       "/avatars": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
       "/form-logos": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
     },

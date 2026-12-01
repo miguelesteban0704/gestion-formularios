@@ -50,7 +50,8 @@ import {
   SummaryBar,
   useSpotlightHotkey,
 } from "../../components/admin/ListChrome.jsx";
-import { formatNumber, timeAgo } from "@/shared/skills";
+import { formatNumber } from "@/shared/skills";
+import { TimeBadge } from "../../components/ui/TimeBadge.jsx";
 import { countFormVisibility } from "../../lib/formVisibilityCounts.js";
 
 /**
@@ -353,7 +354,7 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
           </MetaLine>
           <MetaLine>
             <span>
-              {language === "es" ? "Modificado" : "Updated"} {timeAgo(form.updatedAt, language)}
+              {language === "es" ? "Modificado" : "Updated"} <TimeBadge date={form.updatedAt} />
             </span>
             {form.updatedByName && (
               <>

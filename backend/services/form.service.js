@@ -5,6 +5,7 @@ import { ApiError } from "../utils/ApiError.js";
 import * as formRepo from "../repositories/form.repo.js";
 import * as notificationRepo from "../repositories/notification.repo.js";
 import { emitPublicStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
+import { auditNow } from "../middleware/rbac.js";
 
 /**
  * Control de acceso por rol (rediseño RBAC).
@@ -206,8 +207,12 @@ function restrictedEntityError(visibility) {
     : "Un formulario restringido debe pertenecer a una entidad";
 }
 
-export async function createForm(actorOrId, payload = {}) {
+export async function createForm(actorOrId, payload = {}, options = {}) {
   const actor = asActor(actorOrId);
+  // Añadir ip y userAgent al actor para auditoría
+  actor.ip = options.ip;
+  actor.userAgent = options.userAgent;
+
   if (actor.role === "super_admin") {
     throw ApiError.forbidden("El super_admin no gestiona formularios");
   }
@@ -219,16 +224,28 @@ export async function createForm(actorOrId, payload = {}) {
     throw ApiError.badRequest(restrictedEntityError(visibility));
   }
   const { notify = true, ...formPayload } = payload;
+  const creationSource = formPayload.creationSource || "blank";
   const form = await formRepo.createForm(actor._id, {
     ...formPayload,
     visibility,
     entityId,
   });
   if (notify) await notificationRepo.createFormCreatedNotification(actor._id, form);
+
+  // Auditar creación de formulario
+  const action = creationSource === "template" ? "form.create_from_template" : "form.create";
+  const reqForAudit = { user: actor, headers: {} };
+  await auditNow(reqForAudit, action, {
+    entityType: "form",
+    entityId: form._id,
+    creationSource,
+    formTitle: form.title,
+  }, { ip: actor.ip, userAgent: actor.userAgent });
+
   return form;
 }
 
-export async function updateForm(formId, actorOrId, updates) {
+export async function updateForm(formId, actorOrId, updates, options = {}) {
   const current = await getWritableForm(formId, actorOrId);
 
   const allowed = [
@@ -257,6 +274,18 @@ export async function updateForm(formId, actorOrId, updates) {
     throw ApiError.badRequest(restrictedEntityError(patch.visibility));
   }
   const form = await formRepo.updateForm(formId, patch);
+
+  // Auditar actualización de formulario (autoguardado y guardado manual)
+  const actor = asActor(actorOrId);
+  actor.ip = options.ip;
+  actor.userAgent = options.userAgent;
+  const reqForAudit = { user: actor, headers: {} };
+  await auditNow(reqForAudit, "form.update", {
+    entityType: "form",
+    entityId: form._id,
+    formTitle: form.title,
+  }, { ip: actor.ip, userAgent: actor.userAgent });
+
   if (["ai", "blank"].includes(current.creationSource)) {
     await notificationRepo.createFormCreatedNotification(current.owner, form);
   }

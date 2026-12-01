@@ -1,0 +1,168 @@
+import { Copy, Check, Mail, Phone, Clock, Calendar, Hash, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { cn } from "../../lib/utils.js";
+import { copyText } from "../../lib/clipboard.js";
+import { answerDisplay } from "../../lib/responseDisplay.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
+
+const TYPE_ICONS = {
+  short_text: SlidersHorizontal,
+  email: Mail,
+  phone: Phone,
+  date: Calendar,
+  time: Clock,
+  multiple: Hash,
+  single: Hash,
+  dropdown: Hash,
+  yes_no: SlidersHorizontal,
+  importancia: SlidersHorizontal,
+  scale: SlidersHorizontal,
+  number: SlidersHorizontal,
+};
+
+export const FIELD_TYPE_LABELS = {
+  short_text: "fieldTypeText",
+  email: "fieldTypeEmail",
+  multiple: "fieldTypeMultiple",
+  single: "fieldTypeSingle",
+  dropdown: "fieldTypeDropdown",
+  date: "fieldTypeDate",
+  time: "fieldTypeTime",
+  phone: "fieldTypePhone",
+  importancia: "fieldTypeScale",
+  scale: "fieldTypeScale",
+  yes_no: "fieldTypeYesNo",
+  number: "fieldTypeNumber",
+};
+
+/**
+ * Una respuesta por pregunta: tarjeta premium de cristal con número de
+ * pregunta destacado, etiqueta, chip de tipo y el valor.
+ *
+ * Si la respuesta es un array (selección múltiple, casillas), cada opción se
+ * renderiza como una fila con viñeta premium alineada verticalmente con el
+ * texto, en lugar de un texto pegado por comas ("punto y seguido").
+ */
+export function AnswerItem({ index, question, answer, copyHandler }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+
+  const label = question.label || t("fieldQuestion");
+  const typeKey = FIELD_TYPE_LABELS[question.type] || "fieldQuestion";
+  const typeLabel = t(typeKey);
+  const Icon = TYPE_ICONS[question.type] || SlidersHorizontal;
+
+  const rawValue = answer ? answer.value : null;
+  const otherText =
+    typeof answer?.otherText === "string" && answer.otherText.trim() !== ""
+      ? answer.otherText.trim()
+      : "";
+
+  const isArray = Array.isArray(rawValue);
+  const isAnswered =
+    answer &&
+    (isArray ? rawValue.length > 0 : rawValue !== undefined && rawValue !== null && rawValue !== "");
+
+  const items = isArray
+    ? rawValue.map((v, i) => {
+        const label = String(v ?? "");
+        const isOther = /^(otro|otra|otros|otras|other|others)$/i.test(label.trim());
+        const display = isOther && otherText ? otherText : label;
+        return { key: `${question.id ?? index}-${i}`, label: display, isOther };
+      })
+    : [];
+
+  const valueText = answer ? answerDisplay(answer) : "";
+
+  const handleCopy = async () => {
+    if (!valueText) return;
+    const ok = await copyText(valueText);
+    setCopied(!!ok);
+    toast[ok ? "success" : "error"](ok ? t("copied") : "No se pudo copiar");
+    copyHandler?.(valueText);
+  };
+
+  return (
+    <div
+      className={cn(
+        "relative rounded-2xl border border-default bg-surface-2/40 p-4 overflow-hidden group",
+        "hover:border-brand-500/30 hover:bg-brand-50/10 dark:hover:border-brand-500/10 dark:hover:bg-brand-50/5",
+        "transition-[border-color,background-color] duration-200"
+      )}
+    >
+      {/* Número de pregunta destacado: círculo de marca con el número centrado */}
+      <div className="absolute top-4 left-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/25 dark:shadow-brand-900/20">
+        <span className="text-[13px] font-bold leading-none">{index + 1}</span>
+      </div>
+
+      <div className="relative pl-14 pr-10 pt-3 pb-2">
+        {/* Etiqueta de la pregunta */}
+        <p className="text-[11px] font-medium uppercase tracking-wider text-muted mb-0.5">
+          {t("fieldQuestion")}
+        </p>
+        <p className="text-sm font-semibold text-fg leading-snug break-words">{label}</p>
+
+        {/* Chip de tipo + estado de respuesta */}
+        <div className="mt-3 flex items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-default/50 bg-surface-2/70 dark:bg-slate-900/60 px-2 py-0.5 text-[10px] font-medium text-muted">
+            <Icon className="h-3 w-3 text-brand-500 dark:text-brand-400" />
+            <span>{typeLabel}</span>
+          </div>
+          <span className={cn(
+            "inline-flex h-5 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none",
+            isAnswered
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800/50"
+              : "bg-surface-2/50 text-muted border border-default/50"
+          )}>
+            {isAnswered ? t("answered") : t("noAnswer")}
+          </span>
+        </div>
+
+        {/* Valor de la respuesta */}
+        <div className="mt-3">
+          {isArray && items.length > 0 ? (
+            <ul className="space-y-2">
+              {items.map((item) => (
+                <li key={item.key} className="flex items-center gap-3">
+                  {/* Viñeta premium: anillo de marca con punto central */}
+                  <div className="relative shrink-0">
+                    <div className="h-3.5 w-3.5 rounded-full border border-brand-500/40 bg-brand-50/60 dark:bg-brand-950/40 dark:border-brand-500/30" />
+                    <div className="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-full border border-brand-500 bg-transparent" />
+                    <div className="absolute top-[30%] left-[30%] h-1 w-1 rounded-full bg-brand-600 dark:bg-brand-400" />
+                  </div>
+                  <span className="text-sm text-fg leading-relaxed break-words min-w-0">{item.label}</span>
+                </li>
+              ))}
+            </ul>
+          ) : valueText ? (
+            <div className="relative break-words text-base text-fg leading-relaxed">
+              <p className="whitespace-pre-wrap">{valueText}</p>
+              <button
+                onClick={handleCopy}
+                disabled={copied}
+                aria-label={t("copyAnswer")}
+                title={t("copyAnswer")}
+                className={cn(
+                  "absolute right-0 top-0 -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-full border border-default bg-white/90 text-muted transition-all duration-200",
+                  "hover:bg-brand-50 hover:text-brand-600 dark:bg-white/10 dark:border-white/20 dark:text-slate-400 dark:hover:bg-brand-500 dark:hover:text-white",
+                  copied ? "bg-brand-500 text-white border-brand-500" : ""
+                )}
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          ) : (
+            <p className="text-base text-muted/60 italic">{t("noAnswer")}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AnswerItem;

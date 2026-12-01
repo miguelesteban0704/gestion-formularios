@@ -4,7 +4,7 @@ import { ProtectedRoute } from "./layouts/ProtectedRoute.jsx";
 import { DashboardLayout } from "./layouts/DashboardLayout.jsx";
 import { PageLoader } from "./components/ui/Feedback.jsx";
 import { DateTimePicker } from './components/ui/DateTimePicker.jsx';
-import LoginPage from "./pages/LoginPage";
+
 import PublishedForms from "./pages/PublishedForms.jsx";
 import AccessLogin from "./pages/AccessLogin";
 import LocalLogin from "./pages/LocalLogin";
@@ -319,12 +319,6 @@ export default function App() {
       <LocaleSync />
       <DocumentTitle />
       <Routes>
-      {/* Puertas del proveedor de identidad: fuera del panel y en la raíz,
-          porque es el IDP quien las llama con una URL que tiene registrada
-          (OIDC_LOGIN_REDIRECT_URI). Desde aquí se salta al panel. */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/auth/callback" element={<LoginPage />} />
-
       {/* Raíz: portada pública con las encuestas publicadas (buscador, sin
           filtros ni sesión); con sesión de panel redirige a su panel. */}
       <Route path="/" element={<DashboardLayout><PublishedForms /></DashboardLayout>} />

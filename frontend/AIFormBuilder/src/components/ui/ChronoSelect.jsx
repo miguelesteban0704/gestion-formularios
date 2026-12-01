@@ -14,6 +14,7 @@ const DROPDOWN_HEIGHT = 300;
 
 export function ChronoSelect({
   label,
+  ariaLabel,
   icon: Icon,
   options = [],
   value,
@@ -154,6 +155,7 @@ export function ChronoSelect({
             aria-disabled={disabled || undefined}
             onClick={toggle}
             className={triggerClasses}
+            aria-label={ariaLabel}
             aria-haspopup="listbox"
             aria-expanded={isOpen}
           >
@@ -253,6 +255,7 @@ export function ChronoSelect({
                                   : "opacity-0"
                               )}
                             />
+                            {opt.icon ?? null}
                             <span className="flex-1 truncate" style={textStyle}>
                               {opt.label}
                             </span>
@@ -279,6 +282,7 @@ export function ChronoSelect({
             disabled={disabled}
             onClick={toggle}
             className={triggerClasses}
+            aria-label={ariaLabel}
             aria-haspopup="listbox"
             aria-expanded={isOpen}
           >
@@ -377,6 +381,7 @@ export function ChronoSelect({
                                   : "opacity-0"
                               )}
                             />
+                            {opt.icon ?? null}
                             <span className="flex-1 truncate" style={textStyle}>
                               {opt.label}
                             </span>

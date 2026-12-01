@@ -11,7 +11,9 @@ import { Badge, Skeleton, EmptyState } from "../components/ui/Feedback.jsx";
 import { Drawer } from "../components/ui/Drawer.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { RespondentCard } from "../components/responses/RespondentCard.jsx";
-import { timeAgo, formatDate, formatDuration } from "../lib/utils.js";
+import { AnswerItem } from "../components/responses/AnswerItem.jsx";
+import { TimeBadge } from "../components/ui/TimeBadge.jsx";
+import { formatDate, formatDuration } from "../lib/utils.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { responsesPath } from "../lib/routes.js";
@@ -60,10 +62,33 @@ export default function Inbox() {
     return [...map.values()];
   }, [responses]);
 
-  const shown = useMemo(
-    () => (formFilter === "all" ? responses : responses.filter((r) => r.formId === formFilter)),
-    [responses, formFilter]
-  );
+  const shown = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const list = formFilter === "all" ? responses : responses.filter((r) => r.formId === formFilter);
+    if (!needle) return list;
+    return list.filter((r) => {
+      const identity = [
+        r.respondentName,
+        r.respondentEmail,
+        r.respondentUsername,
+        r.formTitle,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (identity.includes(needle)) return true;
+      return r.answers.some((a) => {
+        const label = String(a.label ?? "").toLowerCase();
+        if (label.includes(needle)) return true;
+        const val = Array.isArray(a.value)
+          ? a.value.join(" ")
+          : String(a.value ?? "");
+        if (val.toLowerCase().includes(needle)) return true;
+        if (a.otherText && a.otherText.toLowerCase().includes(needle)) return true;
+        return false;
+      });
+    });
+  }, [responses, formFilter, search]);
 
   const primaryAnswer = (r) => {
     const named = r.answers.find((a) => a.type === "short_text" && a.value);
@@ -140,7 +165,7 @@ export default function Inbox() {
                   </div>
                   <p className="mt-0.5 truncate text-sm text-muted">{email || snippet || t("noAnswers")}</p>
                 </div>
-                <span className="hidden whitespace-nowrap text-xs text-muted sm:block">{timeAgo(r.submittedAt)}</span>
+                <span className="hidden whitespace-nowrap text-xs text-muted sm:block"><TimeBadge date={r.submittedAt} /></span>
               </button>
             );
           })
@@ -171,14 +196,11 @@ export default function Inbox() {
             {active.meta?.userAgent && <Meta icon={Monitor} label={t("device")} value={device(active.meta.userAgent)} wide />}
             <div className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("answers")}</p>
-              {active.answers.map((a, i) => {
-                return (
-                  <div key={i} className="rounded-xl border border-default bg-surface-2/50 p-3.5">
-                    <p className="text-xs font-medium text-muted">{a.label}</p>
-                    <p className="mt-1 text-sm text-fg">{responseDisplay(a) || "—"}</p>
-                  </div>
-                );
-              })}
+              {active.answers.map((a) => (
+                <div key={a.questionId}>
+                  <AnswerItem index={active.answers.indexOf(a)} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
+                </div>
+              ))}
             </div>
           </div>
         )}

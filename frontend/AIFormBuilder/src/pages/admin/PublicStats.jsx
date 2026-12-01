@@ -350,6 +350,8 @@ export default function PublicStats() {
                       <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : opt.id === "public" ? (
                       <DoorOpenIcon className="h-3.5 w-3.5" />
+                    ) : opt.id === "" ? (
+                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : null,
                 }))}
               />

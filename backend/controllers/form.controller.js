@@ -43,7 +43,10 @@ export const guestGetForm = asyncHandler(async (req, res) => {
 
 
 export const createForm = asyncHandler(async (req, res) => {
-  const form = await formService.createForm(req.user, req.body);
+  const form = await formService.createForm(req.user, req.body, {
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
   sendSuccess(res, {
     statusCode: 201,
     message: "Form created",
@@ -56,6 +59,7 @@ export const updateForm = asyncHandler(async (req, res) => {
     req.params.id,
     req.user,
     req.body,
+    { ip: req.ip, userAgent: req.headers["user-agent"] },
   );
   sendSuccess(res, { message: "Form saved", data: { form } });
 });
