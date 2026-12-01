@@ -370,6 +370,7 @@ const translations = {
     browserFirefox: "Firefox",
     browserSafari: "Safari",
     browserOther: "Other",
+    unknownBrowser: "Browser",
     /* OS names for analytics device breakdown */
     osWindows: "Windows",
     osMacOS: "macOS",
@@ -1487,6 +1488,7 @@ const translations = {
     browserFirefox: "Firefox",
     browserSafari: "Safari",
     browserOther: "Otro",
+    unknownBrowser: "Navegador",
     /* Nombres de sistemas operativos para el desglose de dispositivos en analítica */
     osWindows: "Windows",
     osMacOS: "macOS",

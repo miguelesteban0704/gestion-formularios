@@ -79,7 +79,7 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
     if (!valueText) return;
     const ok = await copyText(valueText);
     setCopied(!!ok);
-    toast[ok ? "success" : "error"](ok ? t("copied") : "No se pudo copiar");
+    toast[ok ? "success" : "error"](ok ? t("copied") : t("copyFailed"));
     copyHandler?.(valueText);
   };
 

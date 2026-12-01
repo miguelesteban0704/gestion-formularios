@@ -193,7 +193,7 @@ export default function Inbox() {
               <Meta icon={Calendar} label={t("submitted")} value={formatDate(active.submittedAt)} />
               <Meta icon={Clock} label={t("completion")} value={formatDuration(active.completionTime)} />
             </div>
-            {active.meta?.userAgent && <Meta icon={Monitor} label={t("device")} value={device(active.meta.userAgent)} wide />}
+            {active.meta?.userAgent && <Meta icon={Monitor} label={t("device")} value={device(active.meta.userAgent, t)} wide />}
             <div className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("answers")}</p>
               {active.answers.map((a) => (
@@ -240,8 +240,8 @@ function Meta({ icon: Icon, label, value, wide }) {
   );
 }
 
-function device(ua) {
-  const b = /Edg/.test(ua) ? "Edge" : /Chrome/.test(ua) ? "Chrome" : /Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "Browser";
+function device(ua, t) {
+  const b = /Edg/.test(ua) ? "Edge" : /Chrome/.test(ua) ? "Chrome" : /Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : t("unknownBrowser");
   const os = /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
   return [b, os].filter(Boolean).join(" · ");
 }

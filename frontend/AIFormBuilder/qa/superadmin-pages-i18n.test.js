@@ -33,6 +33,22 @@ const insightsComponents = [
   new URL(`../src/components/analytics/${file}`, import.meta.url),
   "utf8",
 ));
+const inboxPage = readFileSync(
+  new URL("../src/pages/Inbox.jsx", import.meta.url),
+  "utf8",
+);
+const answerItem = readFileSync(
+  new URL("../src/components/responses/AnswerItem.jsx", import.meta.url),
+  "utf8",
+);
+const respondentCard = readFileSync(
+  new URL("../src/components/responses/RespondentCard.jsx", import.meta.url),
+  "utf8",
+);
+const timeBadge = readFileSync(
+  new URL("../src/components/ui/TimeBadge.jsx", import.meta.url),
+  "utf8",
+);
 const entitiesPage = readFileSync(
   new URL("../src/pages/admin/Entities.jsx", import.meta.url),
   "utf8",
@@ -151,6 +167,66 @@ test("global insights localizes chart controls and fixed chart labels", () => {
     "export_xlsx",
     "export_docx",
     "export_pdf",
+  ]) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define ${key} in both supported languages`,
+    );
+  }
+});
+
+test("inbox and response details localize fixed text while retaining submitted data", () => {
+  for (const [source, label] of [
+    [inboxPage, "Inbox"],
+    [answerItem, "AnswerItem"],
+    [respondentCard, "RespondentCard"],
+  ]) {
+    const keys = [...source.matchAll(/\bt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of keys) {
+      assert.ok(
+        translationKeyCount(languageContext, key) >= 2,
+        `LanguageContext must define ${label} key ${key} in both supported languages`,
+      );
+    }
+  }
+
+  assert.match(inboxPage, /placeholder=\{t\("searchResponses"\)\}/);
+  assert.match(inboxPage, /title=\{searchInput \? t\("noMatchingResponses"\) : t\("inboxEmpty"\)\}/);
+  assert.match(inboxPage, /description=\{searchInput \? t\("searchFormsHint"\) : t\("responsesWillAppear"\)\}/);
+  assert.match(inboxPage, /<Badge variant="brand">\{r\.formTitle\}<\/Badge>/);
+  assert.match(inboxPage, /\{f\.title\}/);
+  assert.match(inboxPage, /respondentName/);
+  assert.match(inboxPage, /respondentEmail/);
+  assert.doesNotMatch(inboxPage, /:\s*"Browser"/);
+  assert.match(inboxPage, /t\("unknownBrowser"\)/);
+
+  assert.match(answerItem, /question\.label \|\| t\("fieldQuestion"\)/);
+  assert.match(answerItem, /answerDisplay\(answer\)/);
+  assert.match(answerItem, /aria-label=\{t\("copyAnswer"\)\}/);
+  assert.match(answerItem, /title=\{t\("copyAnswer"\)\}/);
+  assert.doesNotMatch(answerItem, /No se pudo copiar/);
+  assert.match(
+    answerItem,
+    /toast\[ok \? "success" : "error"\]\(ok \? t\("copied"\) : t\("copyFailed"\)\)/,
+  );
+  assert.match(respondentCard, /response\.respondentName/);
+  assert.match(respondentCard, /response\.respondentEmail/);
+  assert.match(respondentCard, /response\.respondentUsername/);
+  assert.match(timeBadge, /<TimeAgo date=\{date\} \/>/);
+
+  for (const key of [
+    "fieldTypeText",
+    "fieldTypeEmail",
+    "fieldTypeMultiple",
+    "fieldTypeSingle",
+    "fieldTypeDropdown",
+    "fieldTypeDate",
+    "fieldTypeTime",
+    "fieldTypePhone",
+    "fieldTypeScale",
+    "fieldTypeYesNo",
+    "fieldTypeNumber",
+    "unknownBrowser",
   ]) {
     assert.ok(
       translationKeyCount(languageContext, key) >= 2,
