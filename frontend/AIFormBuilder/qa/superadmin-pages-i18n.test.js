@@ -290,3 +290,53 @@ test("user management localizes fixed labels, roles, and status badges", () => {
     );
   }
 });
+
+test("entity management localizes fixed labels and catalog categories", () => {
+  for (const [source, label] of [
+    [entitiesPage, "Entities"],
+    [entitySelect, "EntitySelect"],
+  ]) {
+    const languageKeys = [...source.matchAll(/\bt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of languageKeys) {
+      assert.ok(
+        translationKeyCount(languageContext, key) >= 2,
+        `LanguageContext must define ${label} key ${key} in both supported languages`,
+      );
+    }
+
+    const roleKeys = [...source.matchAll(/\brt\("([^"]+)"/g)].map(([, key]) => key);
+    for (const key of roleKeys) {
+      assert.ok(
+        translationKeyCount(roleI18n, key) >= 2,
+        `roleI18n must define ${label} key ${key} in both supported languages`,
+      );
+    }
+  }
+
+  assert.doesNotMatch(entitiesPage, /"Inactiva"|"Activa"|"inactiva"|"activa"/);
+  assert.doesNotMatch(entitiesPage, /aria-label="Resumen del catálogo"/);
+  assert.doesNotMatch(entitiesPage, /label="Buscar"/);
+  assert.doesNotMatch(entitiesPage, /ariaLabel="Buscar entidades"/);
+  assert.doesNotMatch(entitiesPage, /listboxLabel="Filtrar por categoría"/);
+  assert.doesNotMatch(entitiesPage, /label:\s*"Nombre"/);
+  assert.doesNotMatch(entitiesPage, /"Entidad actualizada"|"Eliminar entidad"/);
+  assert.doesNotMatch(entitiesPage, /meta\[language\]/);
+  assert.match(entitiesPage, /entity\.name/);
+  assert.match(entitiesPage, /entity\.code/);
+  assert.match(entitiesPage, /rt\(meta\.labelKey\)/);
+  assert.match(entitySelect, /labelKey:\s*"entityCategory/);
+  assert.match(entitySelect, /entity\.name/);
+
+  for (const key of [
+    "entitiesStatusAll",
+    "entitiesStatusActive",
+    "entitiesStatusInactive",
+    "entityStatusActive",
+    "entityStatusInactive",
+  ]) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define ${key} in both supported languages`,
+    );
+  }
+});

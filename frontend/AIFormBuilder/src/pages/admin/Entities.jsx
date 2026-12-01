@@ -42,16 +42,19 @@ import {
 } from "../../components/admin/ListChrome.jsx";
 
 // ─── Zod schema ──────────────────────────────────────────────────────────────
-const schema = z.object({
-  code: z.string()
-    .min(2, "Mínimo 2 caracteres")
-    .max(32)
-    .regex(/^[a-z0-9-]+$/, "Solo minúsculas, números y guiones"),
-  name: z.string().min(2, "Mínimo 2 caracteres").max(160),
-  // Opcional: siglas / apócope de la entidad (vacío = sin nombre corto).
-  shortName: z.string().max(32, "Máximo 32 caracteres"),
-  category: z.string().min(1),
-});
+function buildEntitySchema(t) {
+  return z.object({
+    code: z.string()
+      .min(2, t("entitiesValidationCodeMin"))
+      .max(32, t("entitiesValidationCodeMax"))
+      .regex(/^[a-z0-9-]+$/, t("entitiesValidationCodePattern")),
+    name: z.string()
+      .min(2, t("entitiesValidationNameMin"))
+      .max(160, t("entitiesValidationNameMax")),
+    shortName: z.string().max(32, t("entitiesValidationShortNameMax")),
+    category: z.string().min(1, t("entitiesValidationCategoryRequired")),
+  });
+}
 
 // Rejilla de las 4 columnas (Nombre | Categoría | Estado | Acciones): la
 // comparten la cabecera de la lista y cada fila, así si cambia un lado,
@@ -69,6 +72,7 @@ export default function Entities() {
   const rt = useRoleT();
   const { t } = useLanguage();
   const { confirm } = useConfirm();
+  const schema = useMemo(() => buildEntitySchema(t), [t]);
   const [entities, setEntities] = useState([]);
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
@@ -78,6 +82,8 @@ export default function Entities() {
   const [sortBy, setSortBy] = useState("server");
   const [query, setQuery] = useState("");
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const notifyEntityError = (error) =>
+    notifyError(error, { title: rt("entityOperationFailed"), badge: rt("errorBadge") });
 
   // Activar/desactivar una entidad
   const toggleStatus = async (entity) => {
@@ -85,10 +91,12 @@ export default function Entities() {
     try {
       const nextActive = entity.isActive === false;
       await adminApi.updateEntity(entity._id, { isActive: nextActive });
-      notifySaved(nextActive ? t("entitiesActivate") : t("entitiesDeactivate"));
+      notifySaved(nextActive ? t("entitiesActivate") : t("entitiesDeactivate"), {
+        badge: rt("savedBadge"),
+      });
       load();
     } catch (err) {
-      notifyError(err);
+      notifyEntityError(err);
     } finally {
       setBusy(false);
     }
@@ -102,7 +110,7 @@ export default function Entities() {
   });
 
   const load = () =>
-    adminApi.entities({ category }).then((d) => setEntities(d.entities)).catch((e) => notifyError(e));
+    adminApi.entities({ category }).then((d) => setEntities(d.entities)).catch(notifyEntityError);
 
   // El texto ya no va al servidor: buscar es un salto con ⌘K / Ctrl K
   // sobre lo que está cargado, y el server solo decide la categoría.
@@ -141,11 +149,13 @@ export default function Entities() {
         shortName: values.shortName,
         category: values.category,
       });
-      notifySaved(modal.mode === "create" ? rt("newEntity") : "Entidad actualizada");
+      notifySaved(modal.mode === "create" ? rt("newEntity") : rt("entityUpdatedTitle"), {
+        badge: rt("savedBadge"),
+      });
       setModal(null);
       load();
     } catch (err) {
-      notifyError(err);
+      notifyEntityError(err);
     } finally {
       setBusy(false);
     }
@@ -153,16 +163,19 @@ export default function Entities() {
 
   const remove = async (entity) => {
     const ok = await confirm({
-      title: `Eliminar «${entity.name}»`,
-      description: "La entidad desaparece del catálogo y sus formularios quedan sin asignar.",
-      confirmText: "Eliminar entidad",
+      title: rt("entityDeleteTitle", entity.name),
+      description: rt("entityDeleteDescription"),
+      confirmText: rt("entityDeleteConfirm"),
       detail: [
-        "Sus URLs de acceso se borran con ella: los enlaces repartidos dejan de abrir el panel.",
-        "Los formularios no se borran, pero pierden la entidad y salen de los filtros por entidad.",
+        rt("entityDeleteAccessUrlsDetail"),
+        rt("entityDeleteFormsDetail"),
       ],
       onConfirm: async () => {
         await adminApi.deleteEntity(entity._id);
-        notifyDeleted("Entidad");
+        notifyDeleted(rt("entity"), {
+          title: rt("entityDeletedTitle"),
+          badge: rt("deletedBadge"),
+        });
         load();
       },
     });
@@ -204,11 +217,25 @@ export default function Entities() {
     return {
       icon: <CatIcon />,
       label: x.name || "-",
-      description: [x.code, categoryLabel(x.category), x.isActive === false ? "Inactiva" : "Activa"]
+      description: [
+        x.code,
+        categoryLabel(x.category),
+        x.isActive === false ? t("entityStatusInactive") : t("entityStatusActive"),
+      ]
         .filter(Boolean)
         .join(" · ") || "-",
       link: `#ent-${x._id}`,
-      keywords: [x._id, x.code, x.name, x.shortName, x.category, categoryLabel(x.category), x.isActive === false ? "inactiva" : "activa"].filter(Boolean),
+      keywords: [
+        x._id,
+        x.code,
+        x.name,
+        x.shortName,
+        x.category,
+        categoryLabel(x.category),
+        x.isActive === false
+          ? t("entityStatusInactive").toLowerCase()
+          : t("entityStatusActive").toLowerCase(),
+      ].filter(Boolean),
     };
   });
 
@@ -223,7 +250,7 @@ export default function Entities() {
   const spotlightShortcuts = [
     { label: t("entitiesCategoryAll"), icon: <Layers />, onClick: () => { setCategory(""); closeSpotlight(); } },
     ...Object.entries(CATEGORY_META).map(([code, meta]) => ({
-      label: meta[language] || code,
+      label: rt(meta.labelKey),
       icon: <meta.icon />,
       onClick: () => { setCategory(code); closeSpotlight(); },
     })),
@@ -249,7 +276,7 @@ export default function Entities() {
           </Button>
         </AdminHeader>
 
-        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen del catálogo">
+        <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("entitiesSummaryLabel")}>
           <StatTile icon={Building2} label={t("entitiesCard")} value={entities.length} tone="accent" />
           <StatTile icon={Building2} label={t("entitiesActive")} value={active} tone="success" />
           <StatTile icon={Layers} label={t("entitiesCategories")} value={byCategory.size} tone="info" />
@@ -262,9 +289,9 @@ export default function Entities() {
               <div className="flex-1 min-w-[200px]">
                 <SpotlightTrigger
                   id={TRIGGER_ID}
-                  label="Buscar"
+                  label={t("entitiesSearchLabel")}
                   placeholder={activeQuery || t("entitiesSearchPlaceholder")}
-                  ariaLabel="Buscar entidades"
+                  ariaLabel={t("entitiesSearchEntities")}
                   onClick={() => setSpotlightOpen(true)}
                 />
               </div>
@@ -274,14 +301,14 @@ export default function Entities() {
                   value={category}
                   onChange={setCategory}
                   placeholder={t("entitiesCategoryPlaceholder")}
-                  listboxLabel="Filtrar por categoría"
+                  listboxLabel={t("entitiesFilterByCategory")}
                   options={[{ value: "", label: t("entitiesCategoryAll") }, ...categoryOptions]}
                 />
               </div>
               <div className="w-[18rem] shrink-0">
                 <p className="adm-label">{t("entitiesStatusLabel")}</p>
                 <Segmented
-                  ariaLabel="Filtrar por estado de la entidad"
+                  ariaLabel={t("entitiesFilterByStatus")}
                   value={status}
                   onChange={setStatus}
                   options={STATUS_OPTIONS}
@@ -293,9 +320,15 @@ export default function Entities() {
 
         <SummaryBar icon={Building2} tickKey={`${filteredEntities.length}-${category}-${status}-${activeQuery}`}>
           {activeQuery
-            ? `${filteredEntities.length} coinciden con «${activeQuery}»`
+            ? t("entitiesSearchResults", { count: filteredEntities.length, query: activeQuery })
             : category || status
-              ? `${entities.length} entidades${category ? ` · ${categoryLabel(category)}` : ""}${status ? ` · ${statusLabelOf(status)}` : ""}`
+              ? t("entitiesFilteredCount", {
+                  count: entities.length,
+                  filters: [
+                    category ? categoryLabel(category) : "",
+                    status ? statusLabelOf(status) : "",
+                  ].filter(Boolean).join(" · "),
+                })
               : `${entities.length} ${t("entitiesInCatalog")}`}
         </SummaryBar>
 
@@ -308,12 +341,12 @@ export default function Entities() {
           density={density}
           onDensity={setDensity}
           chips={[
-            ...(activeQuery ? [{ key: "search", label: `Búsqueda: «${activeQuery}»`, onClear: () => setQuery("") }] : []),
+            ...(activeQuery ? [{ key: "search", label: t("entitiesSearchChip", { query: activeQuery }), onClear: () => setQuery("") }] : []),
             ...(category ? [{ key: "category", label: categoryLabel(category), onClear: () => setCategory("") }] : []),
             ...(status ? [{ key: "status", label: statusLabelOf(status), onClear: () => setStatus("") }] : []),
           ]}
           columns={[
-            { icon: Building2, label: "Nombre" },
+            { icon: Building2, label: t("entitiesColumnName") },
             { icon: Layers, label: t("entitiesCategoryLabel") },
             { icon: Activity, label: t("entitiesStatusLabel") },
             { icon: Settings, label: t("entitiesActionsLabel") },
@@ -338,7 +371,7 @@ export default function Entities() {
           empty={{
             icon: Building2,
             title: rt("noResults"),
-            hint: activeQuery ? "Prueba con otro término o quita la búsqueda" : "Prueba con otra categoría de la lista",
+            hint: activeQuery ? t("entitiesTryAnotherTerm") : t("entitiesTryAnotherCategory"),
           }}
         />
 
@@ -354,7 +387,7 @@ export default function Entities() {
         value={query}
         onQueryChange={setQuery}
         placeholder={t("entitiesSpotlightPlaceholder")}
-        ariaLabel="Buscar entidades"
+        ariaLabel={t("entitiesSearchEntities")}
         emptyText={t("entitiesSpotlightEmptyText")}
         emptySubText={t("entitiesSpotlightEmptySub")}
         onSelect={(item) => {
@@ -386,7 +419,7 @@ export default function Entities() {
               id="adm-entity-code"
               label={t("entitiesCode")}
               icon={Hash}
-              placeholder="minorias-comunes"
+              placeholder={t("entitiesCodeExample")}
               autoComplete="off"
               spellCheck={false}
               className="adm-mono"
@@ -484,7 +517,7 @@ function EntityRow({ entity, index, density, rt, onEdit, onToggleStatus, onDelet
 
         <div className="flex basis-full items-center justify-end gap-1 lg:basis-auto lg:justify-start">
           <FabSpeedDial
-            label={t("entitiesActionsOf", { name: entity.name || "la entidad" })}
+            label={t("entitiesActionsOf", { name: entity.name || rt("entity") })}
             actions={[
               {
                 id: "edit",
