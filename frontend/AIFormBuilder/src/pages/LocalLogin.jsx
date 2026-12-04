@@ -6,7 +6,6 @@ import { z } from "zod";
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
-import { useRoleT } from "../lib/roleI18n.js";
 import { homePathForRole } from "../lib/roles.js";
 import { LOGIN_PORTAL_SLUG } from "../lib/routes.js";
 import { SuperAdminStage, SaField } from "../components/auth/SuperAdminStage.jsx";
@@ -36,8 +35,8 @@ const BTN_PREMIUM =
 
 export default function LocalLogin() {
   const navigate = useNavigate();
-  const rt = useRoleT();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
+  const rt = t;
   const { loginLocal } = useAuth();
   const params = new URLSearchParams(window.location.search);
   const resetToken = params.get("token");
@@ -55,7 +54,6 @@ export default function LocalLogin() {
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [forgotErrorOpen, setForgotErrorOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [doorError, setDoorError] = useState(false);
   const [superAdminEmail, setSuperAdminEmail] = useState("");
   const [offlineError, setOfflineError] = useState(null);
 
@@ -144,26 +142,6 @@ export default function LocalLogin() {
     };
   }, [portalOk]);
 
-  /* El aviso de puerta equivocada aparece como alerta en esquina superior derecha.
-   * Cuando un usuario que no es super admin intenta loguearse en esta puerta. */
-  useEffect(() => {
-    if (doorError) {
-      toast.error(
-        {
-          title: isSpanish ? "Requiere autenticación" : "Requires authentication",
-          badge: isSpanish ? "REQUIERE AUTENTICACIÓN" : "REQUIRES AUTHENTICATION",
-        },
-        {
-          description: isSpanish
-            ? "La autenticación se ha completado correctamente, pero este enlace de acceso no corresponde a tu entidad ni a tu rol asignado. Utiliza el enlace facilitado por tu administrador para iniciar sesión."
-            : "Authentication was successful, but this access link does not match your entity or assigned role. Use the link provided by your administrator to sign in.",
-          duration: 10000,
-        }
-      );
-      setDoorError(false);
-    }
-  }, [doorError, isSpanish]);
-
   /* Los errores de submit solo se muestran como toast (alerta de dialogo),
    * nunca como banner dentro de la tarjeta de autenticación. */
 
@@ -183,6 +161,7 @@ export default function LocalLogin() {
           role: user?.role,
           entityName: user?.entity?.name,
           method: "local",
+          t,
         });
 
         // Si es super_admin, cargar estado de retención y mostrar alertas
@@ -195,7 +174,7 @@ export default function LocalLogin() {
       navigate(homePathForRole(user, language, undefined), { replace: true });
     } catch (err) {
       if (err?.details?.code === "wrong_door") {
-        setDoorError(true);
+        toast.error(rt("wrongDoorTitle"), { description: rt("wrongDoorDescription"), duration: 10000 });
       } else {
         toast.error(err.message);
       }
@@ -425,14 +404,13 @@ export default function LocalLogin() {
             <SaField
               label={isSpanish ? "Correo electrónico" : "Email"}
               icon={Mail}
-              type="email"
+              type="text"
               value={email}
               onChange={handleEmailChange}
               onBlur={handleEmailBlur}
               onPaste={handleEmailPaste}
               required
-              autoComplete="email"
-              placeholder={isSpanish ? "correo@ejemplo.com" : "name@example.com"}
+              autoComplete="username"
               error={emailError}
               touched={emailTouched}
             />
@@ -590,7 +568,8 @@ export default function LocalLogin() {
           onChange={(e) => setIdentifier(e.target.value)}
           required
           autoComplete="username"
-          placeholder={isSpanish ? "correo@ejemplo.com" : "name@example.com"}
+          type="text"
+          placeholder={isSpanish ? "usuario@ejemplo.com" : "user@example.com"}
         />
         <SaField
           label={rt("password")}

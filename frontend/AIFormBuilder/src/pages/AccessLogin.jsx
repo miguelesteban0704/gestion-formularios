@@ -5,7 +5,6 @@ import { Mail, KeyRound, UserRound, UserPlus, AlertCircle, UserCheck, ArrowLeft,
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
-import { useRoleT } from "../lib/roleI18n.js";
 import { homePathForRole } from "../lib/roles.js";
 import { rememberAccessDoor } from "../lib/accessDoor.js";
 import { AuthCard, AuthField } from "../components/auth/AuthCard.jsx";
@@ -43,8 +42,8 @@ function notifyAuthSceneSubmit(submitting) {
 export default function AccessLogin() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const rt = useRoleT();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
+  const rt = t;
   const { loginLocal, restoreWithToken } = useAuth();
   const [ctx, setCtx] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -55,7 +54,6 @@ export default function AccessLogin() {
   const [password, setPassword] = useState("");
   const [registration, setRegistration] = useState({ name: "", email: "", username: "", password: "" });
   const [busy, setBusy] = useState(false);
-  const [doorError, setDoorError] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const isSpanish = language === "es";
 
@@ -133,7 +131,6 @@ export default function AccessLogin() {
     e.preventDefault();
     setBusy(true);
     notifyAuthSceneSubmit(true);
-    setDoorError(false);
     try {
       const user = await loginLocal(identifier, password, { slug, ctx: ctxParam });
       rememberAccessDoor(user?.role, slug);
@@ -142,6 +139,7 @@ export default function AccessLogin() {
         role: user?.role,
         entityName: user?.entity?.name || ctx?.entity?.name,
         method: "local",
+        t,
       });
 
       // Si es super_admin, cargar estado de retención y mostrar alertas
@@ -153,7 +151,7 @@ export default function AccessLogin() {
       navigate(homePathForRole(user, language, entitySlug), { replace: true });
     } catch (err) {
       if (err?.details?.code === "wrong_door") {
-        setDoorError(true);
+        toast.error(rt("wrongDoorTitle"), { description: rt("wrongDoorDescription"), duration: 10000 });
       } else {
         toast.error(err.message);
       }
@@ -359,15 +357,6 @@ export default function AccessLogin() {
         role={registrationAvailable ? "tabpanel" : undefined}
         aria-labelledby={registrationAvailable ? (mode === "register" ? "entity-register-tab" : "entity-login-tab") : undefined}
       >
-        {doorError && (
-          <div className="auth-door-err" role="alert" aria-live="polite">
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <div>
-              <p className="font-semibold">{rt("wrongDoorTitle")}</p>
-              <p>{rt("wrongDoorDescription")}</p>
-            </div>
-          </div>
-        )}
         {mode === "register" && registrationAvailable ? (
           <form onSubmit={submitRegistration} className="space-y-3">
             <AuthField
@@ -426,7 +415,7 @@ export default function AccessLogin() {
           </form>
         ) : (
           <form onSubmit={submit} className="space-y-3">
-            <AuthField label={rt("emailOrUser")} icon={Mail} name="username" data-auth-email="true" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" placeholder="correo@ejemplo.com" />
+            <AuthField label={rt("emailOrUser")} icon={Mail} name="username" data-auth-email="true" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" type="text" placeholder={isSpanish ? "usuario@ejemplo.com" : "user@example.com"} />
             <AuthField label={rt("password")} icon={KeyRound} name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" placeholder="••••••••" />
             <Button type="submit" loading={busy} className="w-full justify-center">
               <KeyRound className="h-4 w-4" strokeWidth={1.5} /> {rt("signIn")}
