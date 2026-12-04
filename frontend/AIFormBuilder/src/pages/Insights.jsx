@@ -83,9 +83,9 @@ export default function Insights() {
   );
 
   const responsesDelta = useMemo(() => {
-    const t = data?.timeline || [];
-    const recent = t.slice(-7).reduce((s, x) => s + x.count, 0);
-    const prev = t.slice(-14, -7).reduce((s, x) => s + x.count, 0);
+    const tl = data?.timeline || [];
+    const recent = tl.slice(-7).reduce((s, x) => s + x.count, 0);
+    const prev = tl.slice(-14, -7).reduce((s, x) => s + x.count, 0);
     if (!prev) return recent ? 100 : 0;
     return Math.round(((recent - prev) / prev) * 100);
   }, [data]);
@@ -262,18 +262,18 @@ export function PageHeader({ icon: Icon, title, subtitle, right }) {
 function bucketTimeline(timeline, gran, t) {
   if (!timeline.length) return [];
   if (gran === "Day") {
-    return timeline.map((t) => ({
-      label: parseDateOnly(t.date).toLocaleDateString(undefined, {
+    return timeline.map((row) => ({
+      label: parseDateOnly(row.date).toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
       }),
-      count: t.count,
+      count: row.count,
     }));
   }
   const start = parseDateOnly(timeline[0].date);
   const groups = new Map();
-  for (const t of timeline) {
-    const d = parseDateOnly(t.date);
+  for (const row of timeline) {
+    const d = parseDateOnly(row.date);
     let key;
     let label;
     if (gran === "Week") {
@@ -288,7 +288,7 @@ function bucketTimeline(timeline, gran, t) {
       });
     }
     const g = groups.get(key) || { label, count: 0 };
-    g.count += t.count;
+    g.count += row.count;
     groups.set(key, g);
   }
   return [...groups.values()];

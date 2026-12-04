@@ -1,4 +1,4 @@
-import { listResponsesByForm, timelineByForms } from "../repositories/response.repo.js";
+import { listResponsesByForm, timelineByForms, devicesByForms } from "../repositories/response.repo.js";
 import { getStatsForm } from "./form.service.js";
 import { OPTION_FIELD_TYPES, STATIC_FIELD_TYPES, RATING_TYPES, CATALOG_FIELD_TYPES, catalogTypeFor } from "../utils/constants.js";
 
@@ -25,9 +25,10 @@ async function computeForForm(form) {
      zona de la base. Antes se derivaba de `submittedAt` en JS con
      `toISOString()`, que usa UTC y adelantaba un día los envíos de la tarde;
      así «Días con más actividad» y el «Mejor día» del tooltip podían discrepar. */
-  const [responses, timeline] = await Promise.all([
+  const [responses, timeline, devices] = await Promise.all([
     listResponsesByForm(form._id),
     timelineByForms([form._id]),
+    devicesByForms([form._id]),
   ]);
 
   const totalResponses = responses.length;
@@ -56,6 +57,7 @@ async function computeForForm(form) {
       avgCompletionTime,
     },
     timeline,
+    devices,
     questions: buildQuestionAnalytics(form, responses),
   };
 }

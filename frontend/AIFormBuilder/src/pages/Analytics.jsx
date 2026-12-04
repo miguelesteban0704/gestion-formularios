@@ -67,14 +67,32 @@ export default function Analytics() {
   }, [id]);
 
   useEffect(() => {
-    Promise.all([formApi.get(id), responseApi.analytics(id), responseApi.list(id)])
-      .then(([f, a, r]) => {
+    let alive = true;
+    setLoading(true);
+    // Carga principal: formulario + analítica (lo que la página necesita para renderizar).
+    // Las respuestas completas se cargan aparte porque pueden ser pesadas y solo alimentan
+    // el desglose por dispositivo y las tarjetas IDP; no deben bloquear la página.
+    Promise.all([formApi.get(id), responseApi.analytics(id)])
+      .then(([f, a]) => {
+        if (!alive) return;
         setForm(f);
         setAnalytics(a);
-        setResponses(r.responses || []);
       })
       .catch((err) => toast.error(err.message))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    responseApi
+      .list(id)
+      .then((r) => {
+        if (alive) setResponses(r.responses || []);
+      })
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
   }, [id]);
 
   const lastAnalyticsUpdate = useRef(0);
@@ -129,11 +147,13 @@ export default function Analytics() {
     return [1, 2, 3, 4, 5, 6, 0].map((i) => ({ day: t(DAY_KEYS[i]), count: counts[i] }));
   }, [analytics, t]);
 
-  // Device breakdown from response user-agents.
-  // Clasifica por navegador (Chrome, Firefox, Safari, Edge, Other) para que el
-  // donut de dispositivos muestre los navegadores realmente usados, cada uno con
-  // su propio color vibrante.
+  // Device breakdown. Preferimos el agregado que ya calcula el backend
+  // (evita depender de la lista completa de respuestas, que se carga aparte).
+  // Si no viene, se calcula desde las respuestas como respaldo.
   const devices = useMemo(() => {
+    if (Array.isArray(analytics?.devices)) {
+      return analytics.devices;
+    }
     const counts = {};
     responses.forEach((r) => {
       const { browser } = deviceFromUA(r.meta?.userAgent || "");
@@ -142,7 +162,7 @@ export default function Analytics() {
     return Object.entries(counts)
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value);
-  }, [responses]);
+  }, [analytics, responses]);
 
   // Identidades verificadas por el IDP (una por `sub`, sin repetir encuestado).
   const idpRespondents = useMemo(() => {
