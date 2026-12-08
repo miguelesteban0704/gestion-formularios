@@ -11,7 +11,8 @@ import { PremiumSelect } from "../ui/PremiumSelect.jsx";
 import { ChronoSelect } from "../ui/ChronoSelect.jsx";
 import { PremiumDateField } from "../ui/PremiumDateTime.jsx";
 import { FileUploadField } from "../ui/FileUploadField.jsx";
-import { PremiumRadio, PremiumCheckbox, PremiumYesNo, PremiumRank } from "../ui/PremiumChoice.jsx";
+import { PremiumRadio, PremiumCheckbox, PremiumRank } from "../ui/PremiumChoice.jsx";
+import { ChronoYesNo } from "../ui/ChronoChoice.jsx";
 import { PremiumImportancia } from "../ui/PremiumImportancia.jsx";
 
 import { specialOptionsFor } from "../../lib/specialOptions.js";
@@ -685,14 +686,13 @@ export function FieldRenderer({
       <div>
         <label className="block text-sm font-medium mb-1 text-fg dark:text-slate-100">{fieldLabel}</label>
         {field.required && <span className="ml-1 text-red-500">*</span>}
-        <PremiumYesNo
+        <ChronoYesNo
           label=""
           value={fieldValue === "yes" ? "yes" : fieldValue === "no" ? "no" : undefined}
           onChange={handleChange}
           disabled={isDisabled}
           error={!!error}
           required={field.required}
-          language={lang}
           t={t}
           yesLabel={t("yes")}
           noLabel={t("no")}

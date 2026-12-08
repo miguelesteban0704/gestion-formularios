@@ -192,3 +192,255 @@
     animation: none;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Campo Sí / No · «Lente de cristal»  (ChronoYesNo en ChronoChoice.jsx)
+   ───────────────────────────────────────────────────────────────────────────
+   Una pista hundida y un único lente de cristal que se desliza entre las dos
+   mitades. El color del lente viaja de esmeralda (Sí) a rojo (No) durante el
+   movimiento —`--yn-tone` / `--yn-ink` están registradas como <color> para que
+   la transición interpole— y, al llegar, el anillo y el símbolo se dibujan.
+
+   Solo tokens de index.css (`--surface`, `--fg`, `--fg-muted`, `--border`,
+   `--color-success*`, `--color-danger*`, `--ease-*`): no se usan las variables
+   heredadas de este archivo. Sí = esmeralda, No = rojo (los de las alertas).
+   ═══════════════════════════════════════════════════════════════════════════ */
+@property --yn-tone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --yn-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* ── Pista ────────────────────────────────────────────────────────────── */
+.yn-track {
+  --yn-tone: var(--fg-muted);
+  --yn-ink: var(--fg);
+  --yn-gap: 5px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: var(--yn-gap);
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--fg) 5%, var(--surface)),
+    color-mix(in srgb, var(--fg) 2%, var(--surface)));
+  box-shadow:
+    inset 0 2px 8px color-mix(in srgb, var(--fg) 9%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  transition:
+    --yn-tone 520ms var(--ease-premium),
+    --yn-ink 520ms var(--ease-premium),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.dark .yn-track {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, #000000 28%, var(--surface)),
+    color-mix(in srgb, #000000 14%, var(--surface)));
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.45),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05);
+}
+
+.yn-track[data-value="yes"] {
+  --yn-tone: var(--color-success);
+  --yn-ink: var(--color-success-ink);
+}
+.yn-track[data-value="no"] {
+  --yn-tone: var(--color-danger);
+  --yn-ink: var(--color-danger-ink);
+}
+
+.yn-track[data-error="true"] {
+  border-color: color-mix(in srgb, var(--color-danger) 55%, var(--border));
+  box-shadow:
+    inset 0 2px 8px color-mix(in srgb, var(--fg) 9%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--color-danger) 14%, transparent);
+}
+.yn-track[data-disabled="true"] {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+
+/* ── Lente ────────────────────────────────────────────────────────────── */
+/* La posición va con las propiedades `translate` y `scale` (individuales) para
+   poder dar una transición distinta a cada una. */
+.yn-lens {
+  position: absolute;
+  z-index: 0;
+  top: var(--yn-gap);
+  bottom: var(--yn-gap);
+  left: var(--yn-gap);
+  width: calc((100% - var(--yn-gap) * 2) / 2);
+  border-radius: 19px;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--yn-tone) 40%, transparent);
+  background:
+    radial-gradient(120% 140% at 50% -20%, color-mix(in srgb, var(--yn-tone) 30%, transparent), transparent 70%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--yn-tone) 18%, var(--surface)),
+      color-mix(in srgb, var(--yn-tone) 9%, var(--surface)));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent),
+    0 12px 26px -12px color-mix(in srgb, var(--yn-tone) 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 10%, transparent);
+  opacity: 0;
+  scale: 0.94;
+  translate: 0 0;
+  transition:
+    opacity 0.3s ease,
+    scale 0.5s var(--ease-spring);
+}
+.dark .yn-lens {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 12px 26px -12px color-mix(in srgb, var(--yn-tone) 60%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.4);
+}
+.yn-track[data-value="yes"] .yn-lens {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+}
+.yn-track[data-value="no"] .yn-lens {
+  opacity: 1;
+  scale: 1;
+  translate: 100% 0;
+}
+/* Solo se desliza una vez que ya hubo una primera respuesta. */
+.yn-track[data-glide="true"] .yn-lens {
+  transition:
+    opacity 0.3s ease,
+    scale 0.5s var(--ease-spring),
+    translate 560ms var(--ease-spring);
+}
+
+/* ── Mitades ──────────────────────────────────────────────────────────── */
+/* La clase `yn-noscale` contiene «scale» a propósito: el CSS global de botones
+   escala al pasar el cursor salvo que el class la contenga, y aquí cada mitad
+   debe quedarse quieta (el que se mueve es el lente). */
+.yn-seg {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.3s ease,
+    background-color 0.2s ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yn-seg:hover:not([aria-checked="true"]):not(:disabled) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 4.5%, transparent);
+}
+.yn-seg[aria-checked="true"] { color: var(--fg); }
+.yn-seg:active:not(:disabled) { transform: scale(0.985); }
+.yn-seg:disabled { cursor: not-allowed; }
+.yn-seg:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+/* ── Glifo: anillo y símbolo ──────────────────────────────────────────── */
+.yn-glyph {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  overflow: visible;
+  transition: transform 0.28s var(--ease-spring);
+}
+.yn-seg:active:not(:disabled) .yn-glyph { transform: scale(0.9); }
+
+.yn-ring,
+.yn-sym {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.3s ease;
+}
+/* En reposo: anillo punteado y símbolo apagados (la respuesta aún no es esta). */
+.yn-ring {
+  stroke: color-mix(in srgb, var(--fg-muted) 55%, transparent);
+  stroke-width: 1.6;
+  stroke-dasharray: 0.045 0.055;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.yn-sym {
+  stroke: color-mix(in srgb, var(--fg-muted) 60%, transparent);
+  stroke-width: 2.4;
+}
+.yn-seg:hover:not([aria-checked="true"]):not(:disabled) .yn-ring,
+.yn-seg:hover:not([aria-checked="true"]):not(:disabled) .yn-sym {
+  stroke: var(--fg-muted);
+}
+
+/* Elegida: se dibujan (`pathLength=1` en el JSX; dash de 1 y hueco de 2, que
+   debe ser mayor que el desplazamiento o reaparece el final del trazo). */
+.yn-seg[aria-checked="true"] .yn-glyph {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--yn-ink) 45%, transparent));
+}
+.yn-seg[aria-checked="true"] .yn-ring,
+.yn-seg[aria-checked="true"] .yn-sym {
+  stroke: var(--yn-ink);
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+}
+.yn-seg[aria-checked="true"] .yn-ring {
+  stroke-width: 2;
+  animation: yn-draw 620ms var(--ease-premium) 60ms forwards;
+}
+.yn-seg[aria-checked="true"] .yn-sym {
+  animation: yn-draw 380ms var(--ease-premium) 500ms forwards;
+}
+.yn-seg[aria-checked="true"] .yn-sym--2 { animation-delay: 620ms; }
+
+@keyframes yn-draw { to { stroke-dashoffset: 0; } }
+
+/* Sin movimiento: el lente salta a su sitio y el glifo aparece ya dibujado.
+   (Las pausas `animation-delay` no las anula la regla global, por eso se fija
+   aquí el estado final.) */
+@media (prefers-reduced-motion: reduce) {
+  .yn-track,
+  .yn-seg,
+  .yn-glyph { transition: none; }
+  .yn-lens,
+  .yn-track[data-glide="true"] .yn-lens { transition: opacity 0.01ms; }
+  .yn-seg[aria-checked="true"] .yn-ring,
+  .yn-seg[aria-checked="true"] .yn-sym {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .yn-seg {
+    gap: 0.55rem;
+    min-height: 3rem;
+    padding-inline: 0.75rem;
+    font-size: 0.95rem;
+  }
+}

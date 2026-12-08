@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Building2,
   Building,
@@ -86,18 +87,304 @@ const fmtDate = (v) => {
 
 /** Auditoría de accesos y acciones administrativas (solo lectura). */
 
-/* Modal de inspección del detalle técnico (JSON completo) de una entrada de
-   bitácora. Se abre al pulsar el botón «Detalle» de una fila. */
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════
+   Modal de detalle de auditoría — diseño premium/premium glassmorphism.
+   ═════════════════════════════════════════════════════════════════════════════════════════════════ */
+const DETAIL_MODAL_CSS = `
+@property --adm-detail-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes adm-detail-orbit{to{--adm-detail-angle:360deg}}
+@keyframes adm-detail-fade-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes adm-detail-ping{0%{transform:scale(1);opacity:.7}70%,100%{transform:scale(3);opacity:0}}
+
+/* Overlay: fondo profundo con degradado sutil y blur fuerte */
+.adm-dl-backdrop{
+  position:fixed;inset:0;z-index:9999;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  touch-action:none;
+  background:radial-gradient(1200px 800px at 50% -10%,color-mix(in srgb,var(--color-brand-500,#6366f1) 12%,transparent 60%),color-mix(in srgb,var(--color-danger,#ef4444) 8%,transparent));
+  backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  animation:adm-detail-fade-in .45s cubic-bezier(.23,1,.32,1) both;
+}
+
+/* Contenedor principal: glassmorphism con borde de luz orbital */
+.adm-dl-panel{
+  position:relative;z-index:10000;
+  width:min(700px,92vw);max-height:88vh;
+  background:color-mix(in srgb,var(--color-surface-2,#fff) 78%,transparent);
+  backdrop-filter:blur(28px) saturate(200%);
+  -webkit-backdrop-filter:blur(28px) saturate(200%);
+  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 60%,transparent);
+  border-radius:20px;
+  box-shadow:0 24px 48px -12px rgba(15,23,42,.35),0 0 0 1px color-mix(in srgb,var(--color-brand-500,#6366f1) 20%,transparent);
+  animation:adm-detail-fade-in .5s cubic-bezier(.23,1,.32,1) both;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+
+/* Borde orbital decorativo */
+.adm-dl-panel::before{
+  content:"";position:absolute;inset:-1px;z-index:0;padding:1px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(from var(--adm-detail-angle),transparent 0 45%,color-mix(in srgb,var(--color-brand-500,#6366f1) 70%,#fff) 100%);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  opacity:0;transition:opacity .3s ease;animation:adm-detail-orbit 3s linear infinite;
+}
+.adm-dl-panel:hover::before{opacity:.6}
+
+/* Header */
+.adm-dl-header{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;gap:1rem;
+  padding:1.25rem 1.5rem 1rem;
+  border-bottom:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
+}
+
+.adm-dl-top{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+
+.adm-dl-left{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;
+}
+
+.adm-dl-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.35rem .85rem;border-radius:999px;
+  font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  border:1px solid color-mix(in srgb,currentColor 35%,transparent);
+  background:color-mix(in srgb,currentColor 10%,transparent);
+  color:currentColor;
+}
+
+.adm-dl-date{
+  font-size:.72rem;color:color-mix(in srgb,var(--fg-muted,#64748b) 80%,transparent);
+  font-variant-numeric:tabular-nums;
+}
+
+/* Título de la acción */
+.adm-dl-title-row{
+  display:flex;align-items:center;gap:.85rem;
+}
+.adm-dl-title-icon{
+  width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 15%,transparent);
+  color:var(--color-brand-500,#6366f1);
+  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 30%,transparent);
+}
+.adm-dl-title-icon.muted{background:color-mix(in srgb,var(--fg-muted,#64748b) 12%,transparent);color:var(--fg-muted,#64748b);border-color:color-mix(in srgb,var(--fg-muted,#64748b) 25%,transparent)}
+.adm-dl-title{
+  font-size:1.05rem;font-weight:700;color:var(--ink,#0f172a);letter-spacing:-.01em;
+}
+.adm-dl-code{
+  font-family:var(--font-mono);font-size:.72rem;color:color-mix(in srgb,var(--fg-muted,#64748b) 90%,transparent);
+  padding:.15rem .5rem;border-radius:6px;background:color-mix(in srgb,var(--fg-muted,#64748b) 8%,transparent);
+  border:1px solid color-mix(in srgb,var(--fg-muted,#64748b) 20%,transparent);
+}
+
+/* Cuerpo */
+.adm-dl-body{
+  position:relative;z-index:2;
+  padding:1.25rem 1.5rem 1rem;
+  overflow-y-auto;max-height:calc(88vh - 140px);
+  flex:1;
+}
+
+/* Tarjetas de información */
+.adm-dl-card{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;gap:.75rem;
+  padding:1rem 1.25rem;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
+  background:color-mix(in srgb,var(--color-surface-2,#fff) 55%,transparent);
+  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.adm-dl-card:hover{
+  transform:translateY(-1px);
+  border-color:color-mix(in srgb,var(--color-brand-500,#6366f1) 35%,transparent);
+  box-shadow:0 10px 24px -8px rgba(15,23,42,.12);
+}
+.adm-dl-card.accent{border-left:3px solid var(--color-brand-500,#6366f1);}
+
+.adm-dl-card-head{
+  display:flex;align-items:center;gap:.6rem;
+}
+.adm-dl-card-icon{
+  width:26px;height:26px;border-radius:8px;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 12%,transparent);
+  color:var(--color-brand-500,#6366f1);
+  font-size:.85rem;
+}
+.adm-dl-card-label{
+  font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  color:color-mix(in srgb,var(--fg-muted,#64748b) 85%,transparent);
+}
+
+.adm-dl-card-body{
+  display:flex;flex-direction:column;gap:.35rem;
+}
+
+.adm-dl-value{
+  font-size:.88rem;color:var(--ink,#0f172a);font-weight:600;line-height:1.5;
+  overflow-wrap:break-word;word-break:break-word;
+}
+.adm-dl-value.muted{color:color-mix(in srgb,var(--fg,#334155) 75%,transparent);font-weight:500;}
+.adm-dl-value small{
+  font-size:.78rem;font-weight:500;color:color-mix(in srgb,var(--fg-muted,#64748b) 70%,transparent);display:block;margin-top:.15rem;
+}
+
+.adm-dl-avatar{
+  width:32px;height:32px;border-radius:10px;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 15%,transparent);
+  color:var(--color-brand-500,#6366f1);
+  font-weight:800;font-size:.85rem;letter-spacing:-.02em;
+  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 30%,transparent);
+  flex-shrink:0;
+}
+
+/* Resumen con acento lateral */
+.adm-dl-summary-text{
+  font-size:.9rem;color:var(--ink,#0f172a);line-height:1.6;
+  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 6%,transparent);
+  padding:.75rem 1rem;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 20%,transparent);
+  overflow-wrap:break-word;word-break:break-word;
+}
+
+/* JSON viewer */
+.adm-dl-json-wrap{
+  position:relative;border-radius:10px;border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
+  background:color-mix(in srgb,var(--color-surface-2,#fff) 45%,transparent);overflow:hidden;
+}
+.adm-dl-json{
+  font-family:var(--font-mono);font-size:.72rem;line-height:1.55;color:var(--fg,#334155);
+  overflow:auto;max-height:34vh;padding:1rem;
+}
+.adm-dl-json .key{color:var(--color-brand-500,#6366f1);font-weight:600;}
+.adm-dl-json .str{color:color-mix(in srgb,var(--color-success,#22c55e) 85%,transparent);}
+.adm-dl-json .num{color:color-mix(in srgb,var(--color-amber,#f59e0b) 85%,transparent);}
+.adm-dl-json .bool{color:color-mix(in srgb,var(--color-rose,#f43f5e) 85%,transparent);}
+.adm-dl-json .null{color:color-mix(in srgb,var(--fg-muted,#64748b) 70%,transparent);}
+.adm-dl-json .punct{color:color-mix(in srgb,var(--fg-muted,#64748b) 50%,transparent);}
+
+/* Botones */
+.adm-dl-btn-close{
+  width:36px;height:36px;border-radius:10px;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--fg-muted,#64748b) 10%,transparent);
+  color:var(--fg,#334155);
+  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
+  transition:transform .15s ease,background .15s ease,border-color .15s ease;
+}
+.adm-dl-btn-close:hover{background:color-mix(in srgb,var(--fg-muted,#64748b) 20%,transparent);border-color:color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 70%,transparent);transform:scale(.96)}
+
+.adm-dl-btn-primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:.55rem;
+  padding:.75rem 1.5rem;border-radius:12px;
+  background:var(--color-brand-500,#6366f1);color:#fff;
+  font-size:.85rem;font-weight:700;letter-spacing:-.01em;
+  border:none;box-shadow:0 10px 20px -6px color-mix(in srgb,var(--color-brand-500,#6366f1) 45%,transparent);
+  transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
+}
+.adm-dl-btn-primary:hover{transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 14px 26px -8px color-mix(in srgb,var(--color-brand-500,#6366f1) 55%,transparent)}
+.adm-dl-btn-primary:active{transform:scale(.98)}
+
+.adm-dl-btn-copy{
+  display:inline-flex;align-items:center;gap:.55rem;
+  padding:.6rem 1rem;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
+  background:color-mix(in srgb,var(--color-surface-2,#fff) 60%,transparent);
+  color:var(--fg,#334155);font-size:.8rem;font-weight:600;
+  transition:all .15s ease;
+}
+.adm-dl-btn-copy:hover{border-color:color-mix(in srgb,var(--color-brand-500,#6366f1) 50%,transparent);background:color-mix(in srgb,var(--color-brand-500,#6366f1) 8%,transparent);color:var(--color-brand-600,#4f46e5)}
+
+/* Footer */
+.adm-dl-footer{
+  position:relative;z-index:2;
+  display:flex;align-items:center;justify-content:flex-end;gap:.75rem;
+  padding:1rem 1.5rem 1.25rem;
+  border-top:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
+  background:color-mix(in srgb,var(--color-surface-2,#fff) 40%,transparent);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+}
+
+/* Barra de scroll sutil */
+.adm-dl-body::-webkit-scrollbar{width:6px}
+.adm-dl-body::-webkit-scrollbar-track{background:transparent}
+.adm-dl-body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg-muted,#64748b) 25%,transparent);border-radius:3px}
+.adm-dl-body::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--fg-muted,#64748b) 45%,transparent)}
+
+@media (prefers-reduced-motion:reduce){
+  .adm-dl-backdrop,.adm-dl-panel,.adm-dl-btn-close,.adm-dl-btn-primary,.adm-dl-btn-copy,.adm-dl-card{animation:none!important;transition:none!important}
+  .adm-dl-panel::before{animation:none!important;opacity:0!important}
+}
+`;
+
+function escHtml(unsafe){
+  return String(unsafe??'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* Serializa un objeto/valor a HTML con clases de color para el JSON viewer */
+function renderJson(value, indent=0){
+  const pad = '  '.repeat(indent);
+  const pad1 = '  '.repeat(indent+1);
+  if (value === null) return `<span class="null">null</span>`;
+  if (value === undefined) return `<span class="null">undefined</span>`;
+  if (typeof value === 'boolean') return `<span class="bool">${value}</span>`;
+  if (typeof value === 'number') return `<span class="num">${value}</span>`;
+  if (typeof value === 'string') return `<span class="str">"${escHtml(value)}"</span>`;
+  if (Array.isArray(value)){
+    if (value.length === 0) return `<span class="punct">[</span><span class="punct">]</span>`;
+    const items = value.map(v => `${pad1}${renderJson(v, indent+1)}`).join(`<span class="punct">,</span><br>`);
+    return `<span class="punct">[</span><br>${items}<br>${pad}<span class="punct">]</span>`;
+  }
+  if (typeof value === 'object'){
+    const keys = Object.keys(value);
+    if (keys.length === 0) return `<span class="punct">{</span><span class="punct">}</span>`;
+    const pairs = keys.map(k => {
+      const rendered = renderJson(value[k], indent+1);
+      return `${pad1}<span class="key">"${escHtml(k)}"</span><span class="punct">:</span> ${rendered}`;
+    }).join(`<span class="punct">,</span><br>`);
+    return `<span class="punct">{</span><br>${pairs}<br>${pad}<span class="punct">}</span>`;
+  }
+  return `<span class="null">${escHtml(String(value))}</span>`;
+}
+
+/* Modal de inspección del detalle técnico (JSON completo) de una entrada de bitácora. Diseño premium. */
 function AuditDetailModal({ log, onClose, rt }) {
   const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" }, rt);
   const formatted = formatAction(log?.action || "", rt);
+  const actor = formatActor(log || {}, rt);
+  const ipLabel = formatIP(log?.ip || "", rt);
+  const dateStr = log?.createdAt ? new Date(log.createdAt).toLocaleString() : "-";
+
+  const toneColors = {
+    green: "var(--color-success,#22c55e)",
+    amber: "var(--color-warning,#f59e0b)",
+    rose: "var(--color-danger,#ef4444)",
+    brand: "var(--color-brand-500,#6366f1)",
+    muted: "var(--fg-muted,#64748b)",
+  };
 
   useEffect(() => {
+    // Bloquear scroll del body mientras el modal está abierto
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
   }, [onClose]);
 
   if (!log) return null;
@@ -105,95 +392,127 @@ function AuditDetailModal({ log, onClose, rt }) {
   const copyJson = () => {
     if (!raw) return;
     navigator.clipboard.writeText(raw);
+    toast.success(rt("auditJsonCopied"));
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label={rt("auditDialogLabel")}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+  const initials = (actor.primary || "?")
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return createPortal(
+    <>
+      <style>{DETAIL_MODAL_CSS}</style>
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-      <div className="relative z-10 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border)] bg-surface-2/70 backdrop-blur">
-          <h3 className="text-sm font-semibold text-ink">{rt("auditDetailTitle")}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={rt("auditCloseDetail")}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-surface hover:text-ink transition"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2.5 py-[3px] text-xs font-semibold text-ink-muted">
-              {formatted.label}
-            </span>
-            <span
-              className="adm-mono text-xs text-muted truncate max-w-[180px]"
-              title={log.action}
-            >
-              {log.action || "-"}
-            </span>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-              {rt("auditSummary")}
-            </p>
-            <p className="text-sm text-ink break-words">{summary}</p>
-          </div>
-          {raw && (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
-                {rt("auditTechnicalData")}
-              </p>
-              <div className="rounded-lg border border-[var(--border)] bg-surface-2 p-3 overflow-auto max-h-[30vh]">
-                <pre className="adm-mono text-[11px] text-fg-muted select-text">
-                  <code>{raw}</code>
-                </pre>
+        className="adm-dl-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label={rt("auditDialogLabel")}
+        onClick={(e) => e.target === e.currentTarget && onClose()}
+      >
+        <div className="adm-dl-panel">
+          <div className="adm-dl-header">
+            <div className="adm-dl-top">
+              <div className="adm-dl-left">
+                <span
+                  className="adm-dl-badge"
+                  style={{ color: toneColors[formatted.tone] ?? toneColors.muted, borderColor: "currentColor" }}
+                >
+                  {formatted.label}
+                </span>
+                <span className="adm-dl-date">{dateStr}</span>
               </div>
               <button
                 type="button"
-                onClick={copyJson}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-2 text-xs font-semibold text-ink transition hover:bg-brand-500/10 hover:text-brand-600 dark:hover:bg-brand-400/10 dark:hover:text-brand-400"
+                onClick={onClose}
+                aria-label={rt("auditCloseDetail")}
+                className="adm-dl-btn-close"
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                </svg>
-                {rt("auditCopyJson")}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          )}
-        </div>
-        <div className="px-5 py-3 border-t border-[var(--border)] bg-surface-2/70 backdrop-blur flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-surface transition"
-          >
-            {rt("auditClose")}
-          </button>
+
+            <div className="adm-dl-title-row">
+              <div className={`adm-dl-title-icon ${formatted.tone === "muted" ? "muted" : ""}`} aria-hidden="true">
+                {(ACTION_ICONS[formatted.icon] ?? <ScrollText className="h-4 w-4" aria-hidden="true" />)}
+              </div>
+              <div>
+                <div className="adm-dl-title">{formatted.label}</div>
+                <div className="adm-dl-code" title={log.action}>{log.action || "-"}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="adm-dl-body">
+            {/* Actor */}
+            <div className="adm-dl-card">
+              <div className="adm-dl-card-head">
+                <div className="adm-dl-card-icon"><UserRound className="h-4 w-4" aria-hidden="true" /></div>
+                <span className="adm-dl-card-label">{rt("auditActor")}</span>
+              </div>
+              <div className="adm-dl-card-body" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                <div className="adm-dl-avatar">{initials}</div>
+                <div>
+                  <div className="adm-dl-value">{actor.primary || rt("auditUnknownActor")}</div>
+                  {actor.secondary && <div className="adm-dl-value muted">{actor.secondary}</div>}
+                  {actor.entity && <div className="adm-dl-value muted"><small>{actor.entity}</small></div>}
+                </div>
+              </div>
+            </div>
+
+            {/* IP */}
+            <div className="adm-dl-card">
+              <div className="adm-dl-card-head">
+                <div className="adm-dl-card-icon"><Globe className="h-4 w-4" aria-hidden="true" /></div>
+                <span className="adm-dl-card-label">{rt("auditIpLabel")}</span>
+              </div>
+              <div className="adm-dl-card-body">
+                <div className="adm-dl-value">{ipLabel || rt("auditIpNotRegistered")}</div>
+              </div>
+            </div>
+
+            {/* Resumen */}
+            <div className="adm-dl-card accent">
+              <div className="adm-dl-card-head">
+                <div className="adm-dl-card-icon"><ScrollText className="h-4 w-4" aria-hidden="true" /></div>
+                <span className="adm-dl-card-label">{rt("auditSummary")}</span>
+              </div>
+              <div className="adm-dl-card-body">
+                <div className="adm-dl-summary-text">{summary}</div>
+              </div>
+            </div>
+
+            {/* Datos técnicos */}
+            {raw && (
+              <div className="adm-dl-card">
+                <div className="adm-dl-card-head" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="adm-dl-card-label">{rt("auditTechnicalData")}</span>
+                  <button type="button" onClick={copyJson} className="adm-dl-btn-copy" title={rt("auditCopyJson")}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                    </svg>
+                    {rt("auditCopyJson")}
+                  </button>
+                </div>
+                <div className="adm-dl-json-wrap">
+                  <pre className="adm-dl-json" dangerouslySetInnerHTML={{ __html: renderJson(JSON.parse(raw)) }} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="adm-dl-footer">
+            <button type="button" onClick={onClose} className="adm-dl-btn-primary">
+              {rt("auditClose")}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </>,
+    document.body
   );
 }
 

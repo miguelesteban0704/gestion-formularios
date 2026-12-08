@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import "./ChronoChoice.css";
 import {
@@ -344,7 +344,11 @@ export function ChronoCheckbox({
   );
 }
 
-/* Yes/No Toggle Component */
+/* Sí / No — «Lente de cristal»
+   Un solo lente de cristal se desliza (con rebote) entre las dos mitades de una
+   pista hundida. Mientras se mueve, su color viaja de esmeralda (Sí) a rojo
+   (No), y al llegar se dibujan el anillo y el símbolo de la respuesta.
+   Estilos `yn-*` en ChronoChoice.css. */
 export function ChronoYesNo({
   label,
   value,
@@ -357,93 +361,114 @@ export function ChronoYesNo({
   yesLabel,
   noLabel,
 }) {
+  const uid = useId();
+  const labelId = `${uid}-label`;
+  const errorId = `${uid}-error`;
+  const refs = useRef({});
+  const hasValue = value === "yes" || value === "no";
+
+  // La primera vez que llega una respuesta el lente aparece directamente en su
+  // sitio; solo a partir de la siguiente se desliza (si no, "No" saldría
+  // volando desde el lado del "Sí").
+  const [glide, setGlide] = useState(hasValue);
+  useEffect(() => {
+    if (!hasValue) {
+      setGlide(false);
+      return undefined;
+    }
+    const raf = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(raf);
+  }, [hasValue]);
+
   const opts = [
-    {
-      value: "yes",
-      label: yesLabel ?? (t ? t("yes") : "Sí"),
-      icon: Check,
-      desc: t ? t("yesDesc") : "Afirmativo",
-    },
-    {
-      value: "no",
-      label: noLabel ?? (t ? t("no") : "No"),
-      icon: X,
-      desc: t ? t("noDesc") : "Negativo",
-    },
+    { value: "yes", label: yesLabel ?? (t ? t("yes") : "Sí") },
+    { value: "no", label: noLabel ?? (t ? t("no") : "No") },
   ];
+
+  const move = (to) => {
+    onChange(to);
+    refs.current[to]?.focus();
+  };
+
+  const handleKeyDown = (e, v) => {
+    if (disabled) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onChange(v);
+      return;
+    }
+    let next = null;
+    if (e.key === "Home") next = "yes";
+    else if (e.key === "End") next = "no";
+    else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      next = v === "yes" ? "no" : "yes";
+    }
+    if (next) {
+      e.preventDefault();
+      move(next);
+    }
+  };
+
+  // Tabulación de grupo de radios: entra la opción marcada (o «Sí» si no hay).
+  const tabbable = hasValue ? value : "yes";
 
   return (
     <div className={cn("w-full", className)}>
       {label && (
-        <label className="mb-2.5 block text-sm font-semibold text-ink dark:text-slate-100">
+        <label id={labelId} className="mb-2.5 block text-sm font-semibold text-ink dark:text-slate-100">
           {label}
           {required && <span className="ml-1 text-danger">*</span>}
         </label>
       )}
       <div
         role="radiogroup"
-        aria-label={label || (t ? t("yes_no") : "Sí / No")}
-        className="chrono-seg-control flex w-full gap-2"
+        aria-labelledby={label ? labelId : undefined}
+        aria-label={label ? undefined : t ? t("yes_no") : "Sí / No"}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className="yn-track"
+        data-value={hasValue ? value : ""}
+        data-glide={glide}
+        data-error={error ? "true" : undefined}
+        data-disabled={disabled ? "true" : undefined}
       >
-        {opts.map(({ value: v, label: lbl, icon: Icon }) => {
+        <span className="yn-lens" aria-hidden="true" />
+        {opts.map(({ value: v, label: lbl }) => {
           const isSelected = v === value;
           return (
-            <motion.button
+            <button
               key={v}
+              ref={(el) => {
+                refs.current[v] = el;
+              }}
               type="button"
               role="radio"
-              aria-checked={isSelected ? "true" : "false"}
-              aria-disabled={disabled}
-              tabIndex={disabled ? -1 : 0}
+              aria-checked={isSelected}
               disabled={disabled}
+              tabIndex={disabled ? -1 : v === tabbable ? 0 : -1}
               onClick={() => !disabled && onChange(v)}
-              onKeyDown={(e) => {
-                if (disabled) return;
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onChange(v);
-                }
-                if (
-                  e.key === "ArrowLeft" ||
-                  e.key === "ArrowRight"
-                ) {
-                  e.preventDefault();
-                  onChange(v === "yes" ? "no" : "yes");
-                }
-              }}
-              whileHover={!disabled && !isSelected ? { scale: 1.02 } : {}}
-              whileTap={!disabled ? { scale: 0.97 } : {}}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2.5 rounded-2xl border px-4 py-3.5 text-base font-semibold transition-all duration-200 ease-ui",
-                "chrono-seg-item",
-                disabled
-                  ? "cursor-not-allowed bg-slate-50/40 dark:bg-slate-800/20 text-slate-400 border-slate-100/40 dark:border-slate-700/30 opacity-60 chrono-seg-item--disabled"
-                  : undefined,
-                isSelected
-                  ? "chrono-seg-item--selected"
-                  : "border-transparent hover:text-slate-900 dark:hover:text-slate-100",
-                error && !isSelected ? "border-red-500/40" : ""
-              )}
+              onKeyDown={(e) => handleKeyDown(e, v)}
+              className="yn-seg yn-noscale"
             >
-              <div
-                className={cn(
-                  "shrink-0 flex h-8 w-8 items-center justify-center rounded-xl border",
-                  "chrono-medallion",
-                  isSelected
-                    ? "bg-brand-500 text-on-brand-500 border-brand-500 dark:bg-brand-400 dark:text-on-brand-500 shadow-[0_0_16px_rgba(0,210,255,0.35)] dark:shadow-[0_0_16px_rgba(0,210,255,0.15)]"
-                    : "bg-white/60 dark:bg-slate-900/60 border-slate-300 dark:border-slate-700/50 text-ink/60 dark:text-slate-400"
+              <svg className="yn-glyph" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+                <circle className="yn-ring" cx="16" cy="16" r="13" pathLength={1} />
+                {v === "yes" ? (
+                  <path className="yn-sym" d="M10.5 16.5l4 4 7-8.5" pathLength={1} />
+                ) : (
+                  <>
+                    <path className="yn-sym" d="M11 11l10 10" pathLength={1} />
+                    <path className="yn-sym yn-sym--2" d="M21 11L11 21" pathLength={1} />
+                  </>
                 )}
-              >
-                <Icon className="h-5 w-5" />
-              </div>
-              <span className="text-fg dark:text-slate-100">{lbl}</span>
-              <Info className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100 text-ink-muted/60 dark:text-slate-500/60" />
-            </motion.button>
+              </svg>
+              <span className="yn-text">{lbl}</span>
+            </button>
           );
         })}
       </div>
       {error && (
-        <p className="mt-2 text-xs font-medium text-danger dark:text-red-400">
+        <p id={errorId} role="alert" className="mt-2 text-xs font-medium text-danger dark:text-red-400">
           {error}
         </p>
       )}
