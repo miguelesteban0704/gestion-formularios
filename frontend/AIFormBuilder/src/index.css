@@ -3578,8 +3578,8 @@ a.button:not([class*="scale"]):focus-visible {
   border-radius: 26px;
   border: 1px solid color-mix(in srgb, var(--color-brand-500) 26%, var(--border));
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--surface) 92%, transparent),
-    color-mix(in srgb, var(--surface) 82%, transparent));
+      color-mix(in srgb, var(--surface) 92%, transparent),
+      color-mix(in srgb, var(--surface) 82%, transparent));
   backdrop-filter: blur(28px) saturate(1.5);
   -webkit-backdrop-filter: blur(28px) saturate(1.5);
   box-shadow:
@@ -3588,6 +3588,7 @@ a.button:not([class*="scale"]):focus-visible {
     0 0 90px -34px color-mix(in srgb, var(--color-brand-500) 55%, transparent);
   animation: sx-card-in var(--duration-dialog, 320ms) var(--ease-premium) both;
 }
+
 .dark .sx-card {
   border-color: color-mix(in srgb, var(--color-brand-400) 30%, rgb(255 255 255 / 0.08));
   box-shadow:
@@ -3607,7 +3608,7 @@ a.button:not([class*="scale"]):focus-visible {
   z-index: 4;
   pointer-events: none;
   background: linear-gradient(90deg, transparent,
-    color-mix(in srgb, var(--color-brand-300) 85%, transparent), transparent);
+      color-mix(in srgb, var(--color-brand-300) 85%, transparent), transparent);
 }
 
 /* Foco de luz que sigue al puntero (--mx / --my los escribe el JSX). */
@@ -3621,9 +3622,12 @@ a.button:not([class*="scale"]):focus-visible {
   opacity: 0;
   transition: opacity 0.35s ease;
   background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%),
-    color-mix(in srgb, var(--color-brand-300) 16%, transparent), transparent 62%);
+      color-mix(in srgb, var(--color-brand-300) 16%, transparent), transparent 62%);
 }
-.sx-card:hover::after { opacity: 1; }
+
+.sx-card:hover::after {
+  opacity: 1;
+}
 
 /* ── Escenario (siempre oscuro) ───────────────────────────────────────── */
 .sx-stage {
@@ -3637,6 +3641,7 @@ a.button:not([class*="scale"]):focus-visible {
     radial-gradient(70% 85% at 50% 52%, color-mix(in srgb, var(--color-brand-500) 30%, transparent), transparent 72%),
     linear-gradient(165deg, rgb(9 19 36), rgb(4 8 18));
 }
+
 .sx-stage::before {
   content: "";
   position: absolute;
@@ -3661,6 +3666,7 @@ a.button:not([class*="scale"]):focus-visible {
   gap: 0.75rem;
   font-size: 11.5px;
 }
+
 .sx-chip {
   display: inline-flex;
   align-items: center;
@@ -3673,6 +3679,7 @@ a.button:not([class*="scale"]):focus-visible {
   border: 1px solid rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.06);
 }
+
 /* El punto de estado se apaga cuando la secuencia termina de cerrar. */
 .sx-chip::before {
   content: "";
@@ -3684,6 +3691,7 @@ a.button:not([class*="scale"]):focus-visible {
   box-shadow: 0 0 8px 1px var(--color-brand-400);
   animation: sx-dot-off 300ms ease-out 1.75s forwards;
 }
+
 .sx-time {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -3699,6 +3707,7 @@ a.button:not([class*="scale"]):focus-visible {
   aspect-ratio: 1;
   margin-top: 0.75rem;
 }
+
 .sx-seal svg {
   position: absolute;
   inset: 0;
@@ -3706,6 +3715,7 @@ a.button:not([class*="scale"]):focus-visible {
   height: 100%;
   overflow: visible;
 }
+
 .sx-halo {
   position: absolute;
   inset: -14%;
@@ -3714,12 +3724,14 @@ a.button:not([class*="scale"]):focus-visible {
   filter: blur(10px);
   animation: sx-halo-off 1.5s ease-in-out 0.3s forwards;
 }
+
 .sx-orbit {
   stroke: var(--color-brand-300);
   stroke-width: 1;
   stroke-dasharray: 1 5;
   opacity: 0.35;
 }
+
 .sx-tick {
   stroke: var(--color-brand-300);
   stroke-width: 2;
@@ -3735,9 +3747,10 @@ a.button:not([class*="scale"]):focus-visible {
   border-radius: 50%;
   opacity: 0;
   background: conic-gradient(from var(--sx-sweep), transparent 0 72%,
-    color-mix(in srgb, var(--color-brand-400) 42%, transparent) 100%);
+      color-mix(in srgb, var(--color-brand-400) 42%, transparent) 100%);
   animation: sx-sweep 7s linear infinite, sx-appear 600ms ease-out 2.2s forwards;
 }
+
 .sx-pulse {
   position: absolute;
   inset: 27%;
@@ -3746,6 +3759,7 @@ a.button:not([class*="scale"]):focus-visible {
   opacity: 0;
   animation: sx-pulse 900ms var(--ease-premium) 1.95s forwards;
 }
+
 .sx-core {
   position: absolute;
   inset: 27%;
@@ -3769,12 +3783,17 @@ a.button:not([class*="scale"]):focus-visible {
   transform: translateY(-5px);
   animation: sx-shackle-close 420ms var(--ease-spring) 1.55s forwards;
 }
+
 .sx-lock-body {
   fill: color-mix(in srgb, var(--color-brand-500) 22%, rgb(255 255 255 / 0.06));
   stroke: var(--color-brand-300);
   stroke-width: 1.8;
 }
-.sx-lock-key { fill: var(--color-brand-300); }
+
+.sx-lock-key {
+  fill: var(--color-brand-300);
+}
+
 .sx-lock-slot {
   stroke: var(--color-brand-300);
   stroke-width: 2;
@@ -3788,6 +3807,7 @@ a.button:not([class*="scale"]):focus-visible {
   padding: 1.6rem 1.75rem 1.5rem;
   text-align: center;
 }
+
 .sx-title {
   margin: 0;
   font-size: 1.5rem;
@@ -3797,6 +3817,7 @@ a.button:not([class*="scale"]):focus-visible {
   color: var(--fg);
   text-wrap: balance;
 }
+
 .sx-desc {
   max-width: 36ch;
   margin: 0.6rem auto 0;
@@ -3805,6 +3826,7 @@ a.button:not([class*="scale"]):focus-visible {
   color: var(--fg-muted);
   text-wrap: pretty;
 }
+
 .sx-actions {
   display: grid;
   gap: 0.5rem;
@@ -3812,40 +3834,120 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 /* ── Animaciones ──────────────────────────────────────────────────────── */
-@keyframes sx-fade { from { opacity: 0; } }
+@keyframes sx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes sx-card-in {
-  from { opacity: 0; transform: translateY(10px) scale(var(--motion-enter-scale, 0.96)); }
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(var(--motion-enter-scale, 0.96));
+  }
 }
-@keyframes sx-tick-off { to { stroke: rgb(255 255 255); opacity: 0.16; } }
-@keyframes sx-halo-off { to { opacity: 0.25; } }
-@keyframes sx-shackle-close { to { transform: translateY(0); } }
-@keyframes sx-dot-off { to { background: rgb(255 255 255 / 0.38); box-shadow: 0 0 0 0 transparent; } }
+
+@keyframes sx-tick-off {
+  to {
+    stroke: rgb(255 255 255);
+    opacity: 0.16;
+  }
+}
+
+@keyframes sx-halo-off {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@keyframes sx-shackle-close {
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sx-dot-off {
+  to {
+    background: rgb(255 255 255 / 0.38);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
 @keyframes sx-pulse {
-  from { opacity: 0.8; transform: scale(1); }
-  to { opacity: 0; transform: scale(2.1); }
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
 }
-@keyframes sx-sweep { to { --sx-sweep: 360deg; } }
-@keyframes sx-appear { to { opacity: 0.9; } }
+
+@keyframes sx-sweep {
+  to {
+    --sx-sweep: 360deg;
+  }
+}
+
+@keyframes sx-appear {
+  to {
+    opacity: 0.9;
+  }
+}
 
 /* Sin movimiento: se muestra directamente el estado final (sello cerrado).
    Las pausas (`animation-delay`) no las anula la regla global, por eso se
    fija el resultado aquí en vez de dejar que las marcas esperen encendidas. */
 @media (prefers-reduced-motion: reduce) {
+
   .sx-scrim,
-  .sx-card { animation: none; }
-  .sx-tick { animation: none; stroke: rgb(255 255 255); opacity: 0.16; }
-  .sx-shackle { animation: none; transform: none; }
-  .sx-halo { animation: none; opacity: 0.25; }
-  .sx-chip::before { animation: none; background: rgb(255 255 255 / 0.38); box-shadow: none; }
+  .sx-card {
+    animation: none;
+  }
+
+  .sx-tick {
+    animation: none;
+    stroke: rgb(255 255 255);
+    opacity: 0.16;
+  }
+
+  .sx-shackle {
+    animation: none;
+    transform: none;
+  }
+
+  .sx-halo {
+    animation: none;
+    opacity: 0.25;
+  }
+
+  .sx-chip::before {
+    animation: none;
+    background: rgb(255 255 255 / 0.38);
+    box-shadow: none;
+  }
+
   .sx-pulse,
   .sx-sweep,
-  .sx-card::after { display: none; }
+  .sx-card::after {
+    display: none;
+  }
 }
 
 @media (max-width: 400px) {
-  .sx-stage { height: 10.5rem; }
-  .sx-seal { width: 7.75rem; }
-  .sx-body { padding-inline: 1.25rem; }
+  .sx-stage {
+    height: 10.5rem;
+  }
+
+  .sx-seal {
+    width: 7.75rem;
+  }
+
+  .sx-body {
+    padding-inline: 1.25rem;
+  }
 }
 
 

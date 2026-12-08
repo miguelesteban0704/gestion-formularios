@@ -690,16 +690,6 @@ export default function Audit() {
                     ]}
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <style>{AUDIT_BTN_CSS}</style>
-                  <ReconnectButton onReconnect={reconnect} rt={rt} />
-                  <PurgeButton
-                    purging={purging}
-                    onPurge={handleManualPurge}
-                    label={rt("auditRetentionManualPurge")}
-                    rt={rt}
-                  />
-                </div>
               </div>
             </div>
           </AdminPanel>
@@ -721,6 +711,17 @@ export default function Audit() {
           onSort={setSortBy}
           density={density}
           onDensity={setDensity}
+          actions={[
+            <style key="audit-btn-css">{AUDIT_BTN_CSS}</style>,
+            <ReconnectButton key="audit-reconnect" onReconnect={reconnect} rt={rt} />,
+            <PurgeButton
+              key="audit-purge"
+              purging={purging}
+              onPurge={handleManualPurge}
+              label={rt("auditRetentionManualPurge")}
+              rt={rt}
+            />,
+          ]}
           chips={[
             ...(activeQuery ? [{ key: "search", label: rt("auditSearchChip", activeQuery), onClear: () => setQuery("") }] : []),
             ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : []),
@@ -814,7 +815,7 @@ function AuditRow({ log, index, density, onOpenDetail, rt }) {
   const formatted = formatAction(log.action, rt);
   const actor = formatActor(log, rt);
   const ipLabel = formatIP(log.ip, rt);
-  const { summary, raw } = formatDetail(log, rt);
+  const { raw } = formatDetail(log, rt);
 
   const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
 
@@ -851,20 +852,28 @@ function AuditRow({ log, index, density, onOpenDetail, rt }) {
           <p className="adm-mono truncate text-sm text-muted">{ipLabel}</p>
         </div>
 
-        <div className="min-w-0 flex flex-col sm:flex-row sm:items-end sm:gap-2">
-          <p className="adm-mono truncate text-xs text-muted" title={raw || summary}>
-            {summary}
-          </p>
+        <div className="min-w-0">
           {raw && (
-            <button
-              type="button"
-              onClick={() => onOpenDetail(log)}
-              aria-label={rt("auditOpenDetail")}
-              className="shrink-0 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-1.5 text-[10px] font-semibold text-ink-muted transition hover:bg-brand-500/10 hover:text-brand-600 dark:hover:bg-brand-400/10 dark:hover:text-brand-400"
-            >
-              <File className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{rt("auditDetail")}</span>
-            </button>
+            <AudGlow>
+              <button
+                type="button"
+                onClick={() => onOpenDetail(log)}
+                aria-label={rt("auditOpenDetail")}
+                className={AUD_BTN_BASE}
+              >
+                <span className="aud-clip" aria-hidden="true">
+                  <span className="aud-sheen" />
+                </span>
+                <span className="aud-chip">
+                  <File className="aud-rot h-3 w-3 shrink-0" aria-hidden="true" />
+                </span>
+                <span className="aud-text hidden flex-col items-start leading-none sm:flex">
+                  <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">
+                    {rt("auditDetail")}
+                  </span>
+                </span>
+              </button>
+            </AudGlow>
           )}
         </div>
       </div>

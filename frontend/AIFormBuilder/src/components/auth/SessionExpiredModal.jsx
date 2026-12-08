@@ -1,15 +1,19 @@
-import { useCallback } from "react";
-import { LogIn, ShieldAlert, Clock, ArrowRight } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
+import { LogIn } from "lucide-react";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
-import { useRoleT } from "../../lib/roleI18n.js";
-import { cn } from "../../lib/utils.js";
+
+const TICKS = 48;
 
 /**
- * Modal premium que se muestra cuando la sesión se cierra por inactividad
- * o por tiempo máximo absoluto. Diseño de cristal (glassmorphism) con
- * halo de marca, micro-animaciones y botón de acceso directo al login.
+ * Modal de sesión cerrada · «Sello de sesión».
  *
- * Props:
+ * Un anillo de 48 marcas se apaga en secuencia, el candado se cierra con
+ * rebote y un pulso sella el momento. Es el único movimiento del modal; el
+ * resto es cristal quieto. Los estilos viven en index.css (prefijo `sx-`) y
+ * todo el color sale de `--color-brand-*`, así que sigue al acento en vivo.
+ *
+ * Props (sin cambios respecto a la versión anterior):
  *   open       - si el modal está visible
  *   onClose    - se llama al cerrar (cierra el modal, no cierra sesión)
  *   onSignIn   - se llama al pulsar "Iniciar sesión de nuevo" (navega al login)
@@ -17,9 +21,19 @@ import { cn } from "../../lib/utils.js";
  */
 export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }) {
   const { t, language } = useLanguage();
-  const rt = useRoleT();
-
   const isSpanish = language === "es";
+
+  const uid = useId();
+  const cardRef = useRef(null);
+  const primaryRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  // Hora a la que se mostró el aviso (se fija al abrir).
+  const closedAt = useMemo(() => (open ? new Date() : null), [open]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   const handleSignIn = useCallback(() => {
     onSignIn?.();
@@ -29,7 +43,53 @@ export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }
     onClose?.();
   }, [onClose]);
 
-  // Títulos dinámicos según el motivo
+  // Foco de luz que sigue al puntero (--mx / --my los lee el CSS).
+  const handlePointerMove = useCallback((e) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    el.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  }, []);
+
+  // Accesibilidad: foco inicial en la acción principal, trampa de foco,
+  // Escape para cerrar, bloqueo de scroll y devolución del foco al cerrar.
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    primaryRef.current?.focus();
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCloseRef.current?.();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusables = cardRef.current?.querySelectorAll("button:not(:disabled)");
+      if (!focusables?.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [open]);
+
+  // Textos dinámicos según el motivo
   const titleMap = {
     idle: t("sessionExpiredTitle"),
     absolute: isSpanish ? "Tu sesión ha alcanzado su tiempo máximo" : "Your session has reached its maximum time",
@@ -44,80 +104,110 @@ export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }
     manual: isSpanish ? "Tu sesión ha sido cerrada." : "Your session has been closed.",
   };
 
-  const eyebrowMap = {
+  const stateMap = {
     idle: t("sessionExpiredEyebrow"),
     absolute: isSpanish ? "Tiempo máximo agotado" : "Maximum time reached",
     manual: isSpanish ? "Sesión cerrada" : "Session closed",
   };
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  const key = reason in titleMap ? reason : "idle";
+  const titleId = `${uid}-title`;
+  const descId = `${uid}-desc`;
+  const time = closedAt
+    ? closedAt.toLocaleTimeString(isSpanish ? "es" : "en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      })
+    : "";
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center"
-      role="dialog"
+      className="sx-root"
+      role="alertdialog"
       aria-modal="true"
-      aria-label={titleMap[reason]}
+      aria-labelledby={titleId}
+      aria-describedby={descId}
     >
-      {/* Fondo de cristal con halo */}
-      <div className="absolute inset-0 backdrop-blur-[8px] bg-black/40 dark:bg-black/60 animate-fade-in" />
+      <div className="sx-scrim" aria-hidden="true" />
 
-      {/* Tarjeta premium */}
-      <div
-        className={cn(
-          "relative w-full max-w-md mx-4 rounded-[1.5rem] border border-brand-500/30 bg-white/85 dark:bg-slate-900/80 px-6 py-8 shadow-[0_0_80px_rgba(0,150,255,0.15)] dark:shadow-[0_0_80px_rgba(0,150,255,0.25)] animate-fade-in-up",
-          "transition-all duration-300"
-        )}
-      >
-        {/* Medallón superior con icono */}
-        <div className="flex items-center justify-center mb-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-50/60 dark:bg-brand-950/40 border border-brand-500/40 shadow-lg shadow-brand-500/30 dark:shadow-brand-400/20">
-            <ShieldAlert className="h-8 w-8 text-brand-600 dark:text-brand-400" />
+      <div ref={cardRef} className="sx-card" onPointerMove={handlePointerMove}>
+        {/* Escenario: siempre oscuro, para que las marcas brillen en claro y oscuro */}
+        <div className="sx-stage">
+          <div className="sx-hud">
+            <span className="sx-chip">{stateMap[key]}</span>
+            <time className="sx-time" dateTime={closedAt?.toISOString()}>
+              {time}
+            </time>
+          </div>
+
+          <div className="sx-seal" aria-hidden="true">
+            <span className="sx-halo" />
+            <svg viewBox="0 0 160 160" fill="none">
+              <circle className="sx-orbit" cx="80" cy="80" r="54" />
+              {Array.from({ length: TICKS }, (_, i) => (
+                <line
+                  key={i}
+                  className="sx-tick"
+                  x1="80"
+                  y1="5"
+                  x2="80"
+                  y2={i % 4 === 0 ? 20 : 14}
+                  transform={`rotate(${i * (360 / TICKS)} 80 80)`}
+                  style={{ "--i": i }}
+                />
+              ))}
+            </svg>
+            <span className="sx-sweep" />
+            <span className="sx-pulse" />
+            <span className="sx-core">
+              <svg className="sx-lock" viewBox="0 0 48 48" width="30" height="30" fill="none">
+                <path className="sx-shackle" d="M16 22v-6a8 8 0 0 1 16 0v6" />
+                <rect className="sx-lock-body" x="11" y="22" width="26" height="19" rx="6" />
+                <circle className="sx-lock-key" cx="24" cy="30" r="2.4" />
+                <path className="sx-lock-slot" d="M24 32.4v3.4" />
+              </svg>
+            </span>
           </div>
         </div>
 
-        {/* Etiqueta superior (ceja) */}
-        <p className="text-[11px] font-semibold tracking-wider text-brand-600 dark:text-brand-400 mb-1 uppercase">
-          {eyebrowMap[reason]}
-        </p>
+        <div className="sx-body">
+          <h2 id={titleId} className="sx-title">
+            {titleMap[key]}
+          </h2>
+          <p id={descId} className="sx-desc">
+            {descMap[key]}
+          </p>
 
-        {/* Título */}
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">
-          {titleMap[reason]}
-        </h2>
+          <div className="sx-actions">
+            <button
+              ref={primaryRef}
+              type="button"
+              onClick={handleSignIn}
+              className="btn-primary btn-relief btn-hi btn-press btn-focus group/btn inline-flex w-full items-center justify-center gap-2 rounded-[14px] border px-5 py-3.5 text-sm font-semibold"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              {t("sessionExpiredSignIn")}
+            </button>
 
-        {/* Descripción */}
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
-          {descMap[reason]}
-        </p>
-
-        {/* Divider sutil */}
-        <div className="h-[1px] w-full bg-slate-200 dark:bg-slate-800 mb-8" />
-
-        {/* Pie con botón */}
-        <div className="flex flex-col gap-3">
-          <button
-            onClick={handleSignIn}
-            className={cn(
-              "flex items-center justify-center gap-2 w-full rounded-xl bg-brand-500 text-white px-6 py-3.5 text-sm font-semibold shadow-lg shadow-brand-500/40 hover:bg-brand-600 hover:shadow-brand-500/60 dark:hover:bg-brand-400 transition-all duration-200 active:scale-95",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
-            )}
-          >
-            <ArrowRight className="h-4 w-4" /> {t("sessionExpiredSignIn")}
-          </button>
-
-          <button
-            onClick={handleClose}
-            className={cn(
-              "flex items-center justify-center w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-transparent text-slate-600 dark:text-slate-400 px-6 py-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors duration-200",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
-            )}
-          >
-            {isSpanish ? "Cerrar" : "Close"}
-          </button>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="btn-ghost btn-hi btn-press btn-focus inline-flex w-full items-center justify-center gap-2 rounded-[14px] border px-5 py-3 text-sm font-medium"
+            >
+              {isSpanish ? "Cerrar" : "Close"}
+              <span className="kbd" aria-hidden="true">
+                Esc
+              </span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

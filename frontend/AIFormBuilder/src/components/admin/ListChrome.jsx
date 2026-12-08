@@ -203,10 +203,12 @@ export function ListToolbar({
   densityAriaLabel = "Densidad de la lista",
   densityATitle = "Vista espaciada",
   densityBTitle = "Vista densa",
+  actions,
 }) {
   const currentSort = sorts.find((s) => s.id === sortBy) || sorts[0];
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {actions}
       <span key={`count-${countText}`} className="adm-live-tick">
         <Pill tone="gold" dot>{countText}</Pill>
       </span>
@@ -319,6 +321,7 @@ export function ListSection({
   renderRow,
   empty = {},
   className = "mt-10",
+  actions,
 }) {
   const autoId = useId();
   const titleId = titleIdProp || autoId;
@@ -341,6 +344,7 @@ export function ListSection({
           densityAriaLabel={densityAriaLabel}
           densityATitle={densityATitle}
           densityBTitle={densityBTitle}
+          actions={actions}
         />
       </div>
 
