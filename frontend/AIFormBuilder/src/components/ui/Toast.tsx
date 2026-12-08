@@ -11,12 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Check, X, AlertTriangle, Info, Loader2, Undo2, ExternalLink, type LucideIcon } from "lucide-react";
 import { LanguageContext } from "../../contexts/LanguageContext.jsx";
 import { SuccessIcon } from "./animated-state-icons";
 import { shouldMorph } from "./state-morph";
-import { alertTone } from "../../feedback/variants";
 import {
   API_METHODS,
   registerApiRef,
@@ -32,20 +31,31 @@ import {
   dismiss as dismissNotification,
 } from "../../feedback/notificationStore";
 import type { AppNotification } from "../../feedback/types";
+// Se conserva: otros componentes del sistema (Modal, botones…) usan sus `cr-*`.
 import "./crystal.css";
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Sistema de notificaciones — Aurora Glass (presentación)
+   Sistema de notificaciones — «Borde vivo» (presentación)
    El store (estado, temporizadores y API imperativa) vive en
    src/feedback/toastStore.ts. Este fichero solo dibuja: <Toaster/> y el
    contexto opcional <ToastProvider/> para compatibilidad con `sonner`.
+
+   El filo de la tarjeta cuenta la historia (estilos `tt-*` en index.css):
+     · llega  → el borde se dibuja alrededor de la tarjeta
+     · corre  → se consume como una mecha durante `duration` (se pausa al
+                pasar el ratón o enfocar)
+     · carga  → un cometa de luz recorre el contorno
+   El tono sale de la paleta semántica del tema; aquí no hay colores.
    ═══════════════════════════════════════════════════════════════════════ */
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE_IN: [number, number, number, number] = [0.4, 0, 1, 1];
 
-/* ─── Tipografía visual por tipo (orbe de cristal + tinte) ─────────────
-   El tinte NO se pinta en JS: lo inyecta la clase `alertTone` (cr-tone-*)
-   en crystal.css vía --toast-tint / --cr-orb, siguiendo la paleta unificada. */
+/* Lo que tarda en dibujarse el borde al entrar (debe coincidir con `tt-draw`
+   en index.css): la mecha empieza a consumirse justo después. */
+const DRAW_MS = 560;
+
+/* ─── Icono por tipo (dentro de la gema) ──────────────────────────────── */
 const TYPE: Record<ToastType, { icon: LucideIcon; stroke: number; spin?: boolean }> = {
   success: { icon: Check, stroke: 2.6 },
   error: { icon: X, stroke: 2.6 },
@@ -54,6 +64,7 @@ const TYPE: Record<ToastType, { icon: LucideIcon; stroke: number; spin?: boolean
   loading: { icon: Loader2, stroke: 2.1, spin: true },
 };
 const typeMeta = (type: string) => TYPE[type as ToastType] || TYPE.info;
+const toneOf = (type: string): ToastType => (type in TYPE ? (type as ToastType) : "info");
 
 /* ─── Posiciones soportadas ──────────────────────────────────────────── */
 /* `axis` define la dirección de la pila (columna) — imprescindible para
@@ -71,6 +82,57 @@ type PositionCfg = (typeof TOAST_POSITIONS)[keyof typeof TOAST_POSITIONS];
 
 const ToastContext = createContext<typeof API_METHODS | null>(null);
 
+/* ─── Piezas compartidas por toasts y notificaciones ──────────────────── */
+
+/** El borde vivo. `rx` = radio de la tarjeta (20px) − 0.75px de inset. */
+function Rim({
+  timed = false,
+  spinning = false,
+  fuseKey,
+  drainMs = 0,
+}: {
+  timed?: boolean;
+  spinning?: boolean;
+  fuseKey?: string;
+  drainMs?: number;
+}) {
+  return (
+    <svg className="tt-rim" aria-hidden="true" focusable="false">
+      <rect className="tt-track" width="100%" height="100%" rx={19.25} pathLength={1} />
+      {timed ? (
+        <rect
+          key={fuseKey}
+          className="tt-fuse"
+          width="100%"
+          height="100%"
+          rx={19.25}
+          pathLength={1}
+          style={{ "--tt-drain": `${drainMs}ms` } as CSSProperties}
+        />
+      ) : null}
+      {spinning ? <rect className="tt-comet" width="100%" height="100%" rx={19.25} pathLength={1} /> : null}
+    </svg>
+  );
+}
+
+/** La gema: cuadrado de cristal teñido con el icono dentro. */
+function Gem({ children }: { children: ReactNode }) {
+  return (
+    <span className="tt-gem" aria-hidden="true">
+      <span className="tt-halo" />
+      <span className="tt-core">{children}</span>
+    </span>
+  );
+}
+
+function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="tt-close">
+      <X className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
 function ToastItem({
   toast,
   onDismiss,
@@ -81,12 +143,20 @@ function ToastItem({
   from: { y: number };
 }) {
   const meta = typeMeta(toast.type);
+  const tone = toneOf(toast.type);
   const lang = useContext(LanguageContext);
   const closeLabel = lang?.t?.("close") || "Cerrar notificación";
-  const [hover, setHover] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const remainingRef = useRef(toast.duration);
   const startRef = useRef(Date.now());
+  // La cuenta atrás se pausa mientras haya puntero encima O foco dentro; dos
+  // banderas y una sola función idempotente evitan restar el tiempo dos veces.
+  const pointerRef = useRef(false);
+  const focusRef = useRef(false);
+  const pausedRef = useRef(false);
 
   const clearTimer = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -97,25 +167,34 @@ function ToastItem({
     remainingRef.current = ms;
     timerRef.current = setTimeout(() => onDismiss(toast.id), ms);
   };
-  // `version` reinicia la cuenta atrás cuando el toast se actualiza en el sitio.
+
+  // `version` reinicia la cuenta atrás cuando el toast se actualiza en el sitio
+  // (si está pausado, queda a la espera con el tiempo completo).
   useEffect(() => {
-    if (toast.duration > 0) startTimer(toast.duration);
+    if (toast.duration <= 0) return undefined;
+    if (pausedRef.current) {
+      remainingRef.current = toast.duration;
+      startRef.current = Date.now();
+    } else {
+      startTimer(toast.duration);
+    }
     return clearTimer;
   }, [toast.duration, toast.version]);
 
-  const handleEnter = () => {
-    setHover(true);
-    clearTimer();
-    const elapsed = Date.now() - startRef.current;
-    remainingRef.current = Math.max(0, remainingRef.current - elapsed);
-  };
-  const handleLeave = () => {
-    setHover(false);
-    if (remainingRef.current > 0) startTimer(remainingRef.current);
+  const syncPause = () => {
+    const next = pointerRef.current || focusRef.current;
+    if (next === pausedRef.current) return;
+    pausedRef.current = next;
+    setPaused(next);
+    if (next) {
+      clearTimer();
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startRef.current));
+    } else if (remainingRef.current > 0) {
+      startTimer(remainingRef.current);
+    }
   };
 
   const isError = toast.type === "error";
-  const toneClass = alertTone({ tone: toast.type });
 
   // Icono: componente del tipo, o el que pase el consumidor (elemento o componente).
   //
@@ -124,59 +203,64 @@ function ToastItem({
   // un icono distinto al resolver, el ojo vería un salto en el mejor de los
   // casos; con el morph, la operación se lee como confirmada. El resto de
   // tipos (error, aviso, info) no tienen con qué transformarse y siguen con
-  // lucide, que además ya es el lenguaje del orbe.
+  // lucide, que además ya es el lenguaje de la gema.
   const morph = shouldMorph(toast.type, Boolean(toast.icon));
   const iconNode: ReactNode = (() => {
     if (!toast.icon) {
-      return morph
-        ? <SuccessIcon active={toast.type === "success"} size={24} strokeWidth={2.8} className="text-white drop-shadow-sm" />
-        : (() => {
-            const I = meta.icon;
-            return <I className={`h-[18px] w-[18px] drop-shadow-sm${meta.spin ? " animate-spin motion-reduce:animate-none" : ""}`} strokeWidth={meta.stroke} />;
-          })();
+      return morph ? (
+        <SuccessIcon active={toast.type === "success"} size={24} strokeWidth={2.8} className="tt-glyph" />
+      ) : (
+        (() => {
+          const I = meta.icon;
+          return (
+            <I
+              className={`tt-glyph h-[18px] w-[18px]${meta.spin ? " animate-spin motion-reduce:animate-none" : ""}`}
+              strokeWidth={meta.stroke}
+            />
+          );
+        })()
+      );
     }
     if (isValidElement(toast.icon as {} | null)) return toast.icon as ReactNode;
     const C = toast.icon as ComponentType<{ className?: string; strokeWidth?: number }>;
-    return <C className="h-[18px] w-[18px] drop-shadow-sm" strokeWidth={meta.stroke} />;
+    return <C className="tt-glyph h-[18px] w-[18px]" strokeWidth={meta.stroke} />;
   })();
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[13.5px] font-bold leading-tight tracking-tight text-fg" style={{ fontFamily: "var(--font-display)" }}>
-          {toast.title}
-        </p>
-        {toast.badge && (
-          <span
-            className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest"
-            style={{
-              color: "color-mix(in srgb, var(--toast-tint) 85%, var(--fg))",
-              borderColor: "color-mix(in srgb, var(--toast-tint) 38%, transparent)",
-              background: "color-mix(in srgb, var(--toast-tint) 10%, transparent)",
-            }}
-          >
-            {toast.badge}
-          </span>
-        )}
+      <div className="tt-head">
+        <p className="tt-title">{toast.title}</p>
+        {toast.badge && <span className="tt-badge">{toast.badge}</span>}
       </div>
-      {toast.description && <p className="mt-1 text-[13px] font-[450] leading-[1.5] text-muted">{toast.description}</p>}
+      {toast.description && <div className="tt-desc">{toast.description}</div>}
       {(toast.action || toast.secondaryAction) && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="tt-actions">
           {toast.action && (
             <button
-              onClick={() => { toast.action?.onClick?.(); if (toast.action?.dismiss !== false) onDismiss(toast.id); }}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold text-fg transition active:scale-[0.98]"
-              style={{
-                borderColor: "color-mix(in srgb, var(--toast-tint) 36%, transparent)",
-                background: "color-mix(in srgb, var(--toast-tint) 9%, transparent)",
+              type="button"
+              onClick={() => {
+                toast.action?.onClick?.();
+                if (toast.action?.dismiss !== false) onDismiss(toast.id);
               }}
+              className="tt-action"
             >
-              {toast.action.label === "Deshacer" ? <Undo2 className="h-3.5 w-3.5" style={{ color: "var(--toast-tint)" }} /> : toast.action.label === "Ver más" ? <ExternalLink className="h-3.5 w-3.5" style={{ color: "var(--toast-tint)" }} /> : null}
+              {toast.action.label === "Deshacer" ? (
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : toast.action.label === "Ver más" ? (
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : null}
               {toast.action.label}
             </button>
           )}
           {toast.secondaryAction && (
-            <button onClick={() => { toast.secondaryAction?.onClick?.(); onDismiss(toast.id); }} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-fg/80 underline decoration-fg/30 underline-offset-4 transition hover:text-fg">
+            <button
+              type="button"
+              onClick={() => {
+                toast.secondaryAction?.onClick?.();
+                onDismiss(toast.id);
+              }}
+              className="tt-link"
+            >
               {toast.secondaryAction.label}
             </button>
           )}
@@ -185,31 +269,59 @@ function ToastItem({
     </>
   );
 
+  const initial = reduceMotion ? { opacity: 0 } : { opacity: 0, y: from.y, scale: 0.95, filter: "blur(8px)" };
+  const animate = reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" };
+  const exit = reduceMotion
+    ? { opacity: 0, transition: { duration: 0.12 } }
+    : {
+        opacity: 0,
+        y: from.y > 0 ? 12 : -12,
+        scale: 0.98,
+        filter: "blur(6px)",
+        transition: { duration: 0.18, ease: EASE_IN },
+      };
+
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: from.y, scale: 0.96, filter: "blur(8px)" }}
-      animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, y: from.y > 0 ? 12 : -12, scale: 0.98, filter: "blur(6px)", transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+      initial={initial}
+      animate={animate}
+      exit={exit}
       transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.9 }}
       role={isError ? "alert" : "status"}
       aria-live={isError ? "assertive" : "polite"}
       aria-atomic="true"
-      onMouseEnter={handleEnter}
-      onMouseLeave={handleLeave}
-      onFocus={handleEnter}
-      onBlur={handleLeave}
-      className={`cr-toast group relative flex w-full max-w-[420px] items-start gap-3.5 overflow-hidden px-4 py-3.5 pr-10 ${toneClass}`}
+      data-tt-tone={tone}
+      data-paused={paused}
+      onMouseEnter={() => {
+        pointerRef.current = true;
+        syncPause();
+      }}
+      onMouseLeave={() => {
+        pointerRef.current = false;
+        syncPause();
+      }}
+      onFocus={() => {
+        focusRef.current = true;
+        syncPause();
+      }}
+      onBlur={() => {
+        focusRef.current = false;
+        syncPause();
+      }}
+      className="tt-card"
     >
-      {/* Filo de luz de acento — la firma de Nocturne */}
-      <div className="cr-hairline" style={{ "--cr-accent": "var(--toast-tint)" } as CSSProperties} aria-hidden="true" />
+      <span className="tt-grain" aria-hidden="true" />
+      <Rim
+        timed={toast.duration > 0 && !meta.spin}
+        spinning={Boolean(meta.spin)}
+        fuseKey={`${toast.id}-${toast.version}`}
+        drainMs={Math.max(toast.duration - DRAW_MS, 240)}
+      />
 
-      {/* Orbe premium con icono */}
-      <span className="cr-orb cr-orb-sm shrink-0 text-white" aria-hidden="true">
-        {iconNode}
-      </span>
+      <Gem>{iconNode}</Gem>
 
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className="tt-body">
         {toast.version > 1 ? (
           <motion.div
             key={toast.version}
@@ -219,109 +331,66 @@ function ToastItem({
           >
             {body}
           </motion.div>
-        ) : body}
+        ) : (
+          body
+        )}
       </div>
 
-      {toast.dismissible && (
-        <button
-          onClick={() => onDismiss(toast.id)}
-          aria-label={closeLabel}
-          className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full text-fg/50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
-          style={{ "--toast-tint": "var(--toast-tint)" } as CSSProperties}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "color-mix(in srgb, var(--toast-tint) 16%, transparent)";
-            e.currentTarget.style.color = "var(--fg)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "transparent";
-            e.currentTarget.style.color = "";
-          }}
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      )}
-
-      {toast.duration > 0 && !meta.spin && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-0 h-[3px] overflow-hidden rounded-full bg-fg/10">
-          <motion.div
-            key={`${toast.id}-${toast.version}`}
-            className="cr-toast-progress h-full origin-left"
-            initial={{ scaleX: 1 }}
-            animate={{ scaleX: hover ? undefined : 0 }}
-            transition={{ duration: remainingRef.current / 1000, ease: "linear" }}
-            style={{ scaleX: 1 }}
-          />
-        </div>
-      )}
+      {toast.dismissible && <CloseButton label={closeLabel} onClick={() => onDismiss(toast.id)} />}
     </motion.div>
   );
 }
 
 /* ─── Avisos persistentes (capa propia, debajo de la pila) ───────────────
    No se auto-cierran (duration: 0): viven en notificationStore y se dibujan
-   aquí con las mismas variantes alertTone. `read` atenúa lo ya leído. */
+   aquí con la misma tarjeta, pero con el borde en reposo (sin mecha).
+   `read` atenúa lo ya leído. */
 function NotificationItem({ n }: { n: AppNotification }) {
   const lang = useContext(LanguageContext);
-  const meta = typeMeta(n.tone ?? "info");
-  const toneClass = alertTone({ tone: n.tone ?? "info" });
+  const tone = toneOf(n.tone ?? "info");
+  const meta = typeMeta(tone);
   const I = meta.icon;
+  const reduceMotion = useReducedMotion();
   const dismissLabel = lang?.t?.("dismissNotification") || "Dismiss notification";
+
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: -10, scale: 0.97, filter: "blur(6px)" }}
-      animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.97, filter: "blur(6px)" }}
+      animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+      exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.97, transition: { duration: 0.16, ease: EASE_IN } }}
       transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.9 }}
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className={`cr-toast group relative flex w-full max-w-[420px] items-start gap-3.5 overflow-hidden px-4 py-3.5 pr-10 ${toneClass}${n.read ? " opacity-70" : ""}`}
+      data-tt-tone={tone}
+      className={`tt-card${n.read ? " is-read" : ""}`}
     >
-      {/* Filo de luz de acento — la firma de Nocturne */}
-      <div className="cr-hairline" style={{ "--cr-accent": "var(--toast-tint)" } as CSSProperties} aria-hidden="true" />
+      <span className="tt-grain" aria-hidden="true" />
+      <Rim />
 
-      {/* Orbe premium con icono del tono */}
-      <span className="cr-orb cr-orb-sm shrink-0 text-white" aria-hidden="true">
-        <I className={`h-[18px] w-[18px] drop-shadow-sm${meta.spin ? " animate-spin motion-reduce:animate-none" : ""}`} strokeWidth={meta.stroke} />
-      </span>
+      <Gem>
+        <I
+          className={`tt-glyph h-[18px] w-[18px]${meta.spin ? " animate-spin motion-reduce:animate-none" : ""}`}
+          strokeWidth={meta.stroke}
+        />
+      </Gem>
 
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-[13.5px] font-bold leading-tight tracking-tight text-fg" style={{ fontFamily: "var(--font-display)" }}>
-          {n.title}
-        </p>
-        {n.description && <p className="mt-1 text-[13px] font-[450] leading-[1.5] text-muted">{n.description}</p>}
+      <div className="tt-body">
+        <p className="tt-title">{n.title}</p>
+        {n.description && <div className="tt-desc">{n.description}</div>}
         {n.action && (
-          <button
-            onClick={() => n.action?.onClick()}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold text-fg transition active:scale-[0.98]"
-            style={{
-              borderColor: "color-mix(in srgb, var(--toast-tint) 36%, transparent)",
-              background: "color-mix(in srgb, var(--toast-tint) 9%, transparent)",
-            }}
-          >
-            {n.action.label}
-          </button>
+          <div className="tt-actions">
+            <button type="button" onClick={() => n.action?.onClick()} className="tt-action">
+              {n.action.label}
+            </button>
+          </div>
         )}
       </div>
 
-      {!n.read && <span className="absolute right-9 top-3 h-1.5 w-1.5 rounded-full bg-[var(--toast-tint)]" aria-hidden="true" />}
+      {!n.read && <span className="tt-unread" aria-hidden="true" />}
 
-      <button
-        onClick={() => dismissNotification(n.id)}
-        aria-label={dismissLabel}
-        className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full text-fg/50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = "color-mix(in srgb, var(--toast-tint) 16%, transparent)";
-          e.currentTarget.style.color = "var(--fg)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = "transparent";
-          e.currentTarget.style.color = "";
-        }}
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
+      <CloseButton label={dismissLabel} onClick={() => dismissNotification(n.id)} />
     </motion.div>
   );
 }

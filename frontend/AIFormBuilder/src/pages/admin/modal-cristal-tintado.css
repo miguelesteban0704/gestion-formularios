@@ -1,0 +1,301 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Modales · «Cristal tintado»  (Modal.tsx)
+   ───────────────────────────────────────────────────────────────────────────
+   PEGAR EN index.css justo después del bloque de «Alertas de diálogo» (`ad-`).
+   Reutiliza sus @keyframes (`ad-draw`, `ad-pop`, `ad-halo`), así que ese bloque
+   debe seguir ahí.
+
+   Es el mismo lenguaje que AlertDialog: tarjeta de cristal teñida por un tono,
+   luz que entra por arriba, hairline, grano y medallón con anillo y símbolo que
+   se dibujan. El tono por omisión es la marca; los semánticos
+   (`--color-success|danger|warning|info`) llevan su capa `-ink` para texto y
+   glifo. La entrada y salida de la tarjeta las anima Framer Motion (misma
+   curva y desplazamiento que `ad-in`/`ad-out`); aquí solo vive el aspecto.
+   Reglas: solo tokens, claro/oscuro, movimiento reducido cubierto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Tono: lo declara `data-md-tone` en la raíz; un color a medida llega en línea
+   (`--md-tone` / `--md-ink`) y gana a estas reglas. */
+[data-md-tone="brand"]   { --md-tone: var(--color-brand-500); --md-ink: var(--color-brand-700); }
+.dark [data-md-tone="brand"] { --md-ink: var(--color-brand-300); }
+[data-md-tone="success"] { --md-tone: var(--color-success); --md-ink: var(--color-success-ink); }
+[data-md-tone="danger"]  { --md-tone: var(--color-danger);  --md-ink: var(--color-danger-ink); }
+[data-md-tone="warning"] { --md-tone: var(--color-warning); --md-ink: var(--color-warning-ink); }
+[data-md-tone="info"]    { --md-tone: var(--color-info);    --md-ink: var(--color-info-ink); }
+
+.md-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* Velo propio (no en la raíz) para que el cristal de la tarjeta no quede
+   anidado dentro de otro `backdrop-filter`. */
+.md-scrim {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(55% 45% at 50% 46%, color-mix(in srgb, var(--md-tone) 12%, transparent), transparent 72%),
+    var(--overlay-bg);
+  backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+  -webkit-backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+}
+
+/* ── Tarjeta ──────────────────────────────────────────────────────────── */
+.md-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  max-height: min(88vh, 720px);
+  flex-direction: column;
+  overflow: hidden;
+  margin: auto;
+  border-radius: 28px;
+  border: 1px solid color-mix(in srgb, var(--md-tone) 24%, var(--border));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--surface) 94%, transparent),
+    color-mix(in srgb, var(--surface) 86%, transparent));
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent),
+    0 28px 56px -24px color-mix(in srgb, var(--fg) 30%, transparent),
+    0 0 70px -28px color-mix(in srgb, var(--md-tone) 55%, transparent);
+}
+.dark .md-card {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--surface) 90%, transparent),
+    color-mix(in srgb, var(--surface) 80%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 32px 64px -24px rgb(0 0 0 / 0.7),
+    0 0 70px -28px color-mix(in srgb, var(--md-tone) 50%, transparent);
+}
+
+/* La luz del tono entra por arriba; en oscuro sube de intensidad. */
+.md-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in srgb, var(--md-tone) 24%, transparent), transparent 72%),
+    radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--md-tone) 7%, transparent), transparent 70%);
+}
+.dark .md-card::before {
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in srgb, var(--md-tone) 34%, transparent), transparent 72%),
+    radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--md-tone) 11%, transparent), transparent 70%);
+}
+/* Hairline luminoso en el borde superior. */
+.md-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent,
+    color-mix(in srgb, var(--md-tone) 70%, #ffffff), transparent);
+}
+.md-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--card-grain-tile);
+  background-size: 120px 120px;
+  opacity: var(--card-grain-alpha);
+  mix-blend-mode: var(--card-grain-blend);
+}
+
+/* ── Cabecera ─────────────────────────────────────────────────────────── */
+.md-orb-slot { display: grid; place-items: center; margin-bottom: 1.1rem; }
+.md-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+.md-title--start { font-size: 1.125rem; }
+.md-card[data-variant="danger"] .md-title--start { color: var(--md-ink); }
+.md-desc {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+.md-desc--center { max-width: 34ch; margin-top: 0.55rem; }
+
+/* Insignia de peligro (cabecera sin medallón). */
+.md-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--md-ink);
+  border-radius: var(--radius-btn, 0.875rem);
+  border: 1px solid color-mix(in srgb, var(--md-tone) 30%, transparent);
+  background: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 40%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--md-tone) 60%, transparent);
+}
+
+/* Cerrar: tinta del tono al pasar por encima. */
+.md-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  background: transparent;
+  transition:
+    background-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    border-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    color var(--motion-ui, 220ms) var(--ease-ui, ease);
+}
+.md-close:hover {
+  color: var(--md-ink);
+  background: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-tone) 26%, transparent);
+}
+.md-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--md-tone) 72%, transparent);
+  outline-offset: 2px;
+}
+
+/* ── Pie ──────────────────────────────────────────────────────────────── */
+.md-foot {
+  border-top: 1px solid color-mix(in srgb, var(--md-tone) 14%, var(--border));
+  background: color-mix(in srgb, var(--md-tone) 4%, transparent);
+}
+.md-card[data-variant="form"] .md-foot { background: color-mix(in srgb, var(--surface-2, var(--surface)) 60%, transparent); }
+
+/* ── Botones: utilidades del sistema + color del tono ─────────────────── */
+.md-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.md-btn--tone {
+  color: var(--md-ink);
+  background-color: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-tone) 30%, transparent);
+  --btn-contact: color-mix(in srgb, var(--md-tone) 14%, transparent);
+  --btn-lift: color-mix(in srgb, var(--md-tone) 32%, transparent);
+  --btn-hi-fill: color-mix(in srgb, var(--md-tone) 20%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--md-tone) 55%, transparent);
+}
+.md-btn--neutral { color: var(--fg); }
+
+/* ── Medallón: anillo y símbolo que se dibujan ────────────────────────── */
+.md-medal {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+}
+.md-halo,
+.md-disc { position: absolute; z-index: 0; border-radius: 50%; }
+.md-halo {
+  inset: -30%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--md-tone) 42%, transparent), transparent);
+  filter: blur(12px);
+  opacity: 0.55;
+  animation: ad-halo 1.6s ease-out 0.5s backwards;
+}
+.md-disc {
+  inset: 4px;
+  background:
+    radial-gradient(120% 120% at 30% 8%, color-mix(in srgb, var(--md-tone) 22%, transparent), color-mix(in srgb, var(--md-tone) 6%, transparent) 70%),
+    color-mix(in srgb, var(--md-tone) 8%, var(--surface));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
+    0 10px 24px -10px color-mix(in srgb, var(--md-tone) 60%, transparent);
+}
+.md-medal svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; }
+.md-track { stroke: color-mix(in srgb, var(--md-tone) 18%, transparent); stroke-width: 1.5; }
+.md-ring,
+.md-sym {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+}
+.md-ring {
+  stroke: var(--md-tone);
+  stroke-width: 2;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--md-tone) 70%, transparent));
+  animation: ad-draw 720ms var(--ease-premium) 140ms forwards;
+}
+/* Operación en curso: un arco que gira en vez de cerrarse. */
+.md-ring--spin {
+  stroke-dasharray: 0.28 0.72;
+  stroke-dashoffset: 0;
+  animation: md-spin 1s linear infinite;
+}
+.md-sym {
+  stroke: var(--md-ink);
+  stroke-width: 3;
+  animation: ad-draw 420ms var(--ease-premium) 760ms forwards;
+}
+.md-sym--2 { animation-delay: 900ms; }
+.md-dot {
+  fill: var(--md-ink);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ad-pop 380ms var(--ease-spring) 880ms forwards;
+}
+.md-dot--first { animation-delay: 760ms; }
+/* Icono propio (confirmaciones): aparece con el anillo ya casi cerrado. */
+.md-medal-icon {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--md-ink);
+  animation: ad-pop 380ms var(--ease-spring) 640ms backwards;
+}
+
+@keyframes md-spin { to { transform: rotate(270deg); } }
+
+/* Sin movimiento: medallón ya dibujado (las pausas no las anula la regla
+   global, por eso se fija aquí el estado final). */
+@media (prefers-reduced-motion: reduce) {
+  .md-halo,
+  .md-medal-icon { animation: none; }
+  .md-ring,
+  .md-sym { animation: none; stroke-dashoffset: 0; }
+  .md-ring--spin { stroke-dasharray: 1 2; }
+  .md-dot { animation: none; opacity: 1; }
+  .md-close,
+  .md-btn { transition: none; }
+}
+
+@media (max-width: 400px) {
+  .md-title { font-size: 1.2rem; }
+}

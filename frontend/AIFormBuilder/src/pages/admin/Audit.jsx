@@ -58,13 +58,12 @@ import {
 } from "../../components/admin/ListChrome.jsx";
 import { useRealtimeAudit } from "../../hooks/useRealtimeAudit.js";
 import { StatusModal } from "../../components/ui/Modal.tsx";
-import "../../components/ui/crystal.css";
 
 /* Los Prefijos agrupan la bitácora en lecturas de usuario y no son un adorno:
    "user." son cuentas, "entity." el catálogo de entidades, "access_url." los
    enlaces de acceso. Las acciones de sistema (auth.*) no se muestran en la
    vista principal para que la tabla sea legible de un vistazo. */
-const GROUPS = [
+const GROUP_DEF = [
   { key: "user", labelKey: "auditGroupAccounts", hint: "user.create, user.update, user.delete" },
   { key: "entity", labelKey: "auditGroupEntities", hint: "entity.create, entity.update…" },
   { key: "access_url", labelKey: "auditGroupAccessUrls", hint: "access_url.create, access_url.regenerate…" },
@@ -88,15 +87,10 @@ const fmtDate = (v) => {
 /** Auditoría de accesos y acciones administrativas (solo lectura). */
 
 /* Modal de inspección del detalle técnico (JSON completo) de una entrada de
-   bitácora. Diseño premium centrado: superficie de cristal, borde de luz
-   de marca, jerarquía clara y contenido fácil de interpretar. */
-function AuditDetailModal({ log, onClose }) {
-  const rt = useRoleT();
+   bitácora. Se abre al pulsar el botón «Detalle» de una fila. */
+function AuditDetailModal({ log, onClose, rt }) {
   const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" }, rt);
   const formatted = formatAction(log?.action || "", rt);
-  const actor = formatActor(log, rt);
-  const ipLabel = formatIP(log.ip, rt);
-  const shortId = `#${String(log._id ?? "").slice(0, 8).toUpperCase()}`;
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -111,127 +105,89 @@ function AuditDetailModal({ log, onClose }) {
   const copyJson = () => {
     if (!raw) return;
     navigator.clipboard.writeText(raw);
-    toast.success(rt("auditJsonCopied"));
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={rt("auditDialogLabel")} onClick={(e) => e.target === e.currentTarget && onClose()}>
-        {/* Fondo con resplandor suave de marca */}
-        <div
-          className="fixed inset-0 bg-black/45 backdrop-blur-md transition-opacity"
-          onClick={onClose}
-        />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={rt("auditDialogLabel")}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div
-        className="fixed inset-0 bg-[radial-gradient(60%_50%_at_50%_0%_color-mix(in_srgb,var(--color-brand-500)_8%_transparent,_transparent_60%))] opacity-0 transition-opacity duration-300 ease-out animate-[fade-in_300ms_ease-out]"
-        style={{ animationDelay: "60ms" }}
-        aria-hidden="true"
+        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
+        onClick={onClose}
       />
-      <div className="relative z-10 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-[slide-up_400ms_cubic-bezier(0.16,1,0.3,1)_both]">
-        {/* Header premium con ícono de acción */}
-        <div className="px-6 py-5 border-b border-[var(--border)] bg-surface-2/80 backdrop-blur flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-surface-2/60 border border-[var(--border)]/50">
-              <div className={cn("h-5 w-5 shrink-0", formatted.tone === "danger" ? "text-danger" : formatted.tone === "warning" ? "text-warning" : formatted.tone === "success" ? "text-success" : "text-brand-600 dark:text-brand-400")}>
-                {ACTION_ICONS[formatted.icon] || <ScrollText className="h-5 w-5" aria-hidden="true" />}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-ink leading-none">{rt("auditDetailTitle")}</h3>
-              <p className="text-[10px] text-ink-muted leading-none">{formatted.label}</p>
-            </div>
-          </div>
+      <div className="relative z-10 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border)] bg-surface-2/70 backdrop-blur">
+          <h3 className="text-sm font-semibold text-ink">{rt("auditDetailTitle")}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={rt("auditCloseDetail")}
-            className="w-10 h-10 rounded-2xl bg-surface-2/60 border border-[var(--border)] flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink transition-all duration-200"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-surface hover:text-ink transition"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* Ficha de identidad del registro */}
-          <div className="rounded-2xl border border-[var(--border)] bg-surface-2/60 backdrop-blur-sm p-5">
-            <div className="flex flex-wrap items-center gap-3 mb-3">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2.5 py-[3px] text-xs font-semibold text-ink-muted">
-                {shortId}
-              </span>
-              <span className="adm-mono text-xs text-muted truncate max-w-[220px]" title={log.action}>
-                {log.action || "-"}
-              </span>
-              <span className="ml-auto text-[10px] font-semibold text-ink-muted uppercase tracking-wider">
-                {fmtDate(log.createdAt)}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {actor.primary && (
-                <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditActor")}</p>
-                  <p className="text-sm font-medium text-ink">{actor.primary}</p>
-                  {actor.secondary && (
-                    <p className="mt-0.5 text-xs text-muted">{actor.secondary}</p>
-                  )}
-                </div>
-              )}
-              <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditIpLabel")}</p>
-                <p className="adm-mono text-sm text-muted">{ipLabel || "-"}</p>
-              </div>
-              <div className="rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{rt("auditType")}</p>
-                <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-[3px] text-xs font-semibold ${
-                  formatted.tone === "danger" ? "border-danger/20 bg-danger/5 text-danger dark:text-danger-400" :
-                  formatted.tone === "warning" ? "border-warning/20 bg-warning/5 text-warning dark:text-warning-400" :
-                  formatted.tone === "success" ? "border-success/20 bg-success/5 text-success dark:text-success-400" :
-                  "border-brand-500/20 bg-brand-500/5 text-brand-600 dark:text-brand-400"
-                }`}>
-                  {rt(`auditTone${formatted.tone[0].toUpperCase()}${formatted.tone.slice(1)}`)}
-                </span>
-              </div>
-            </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2.5 py-[3px] text-xs font-semibold text-ink-muted">
+              {formatted.label}
+            </span>
+            <span
+              className="adm-mono text-xs text-muted truncate max-w-[180px]"
+              title={log.action}
+            >
+              {log.action || "-"}
+            </span>
           </div>
-
-          {/* Resumen */}
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-2">{rt("auditSummary")}</p>
-            <div className="rounded-2xl border border-[var(--border)] bg-surface-2/60 backdrop-blur-sm p-4">
-              <p className="text-sm text-ink break-words leading-relaxed">{summary}</p>
-            </div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
+              {rt("auditSummary")}
+            </p>
+            <p className="text-sm text-ink break-words">{summary}</p>
           </div>
-
-          {/* Datos técnicos JSON */}
           {raw && (
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{rt("auditTechnicalData")}</p>
-                <button
-                  type="button"
-                  onClick={copyJson}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-2 text-xs font-semibold text-ink transition-all duration-200 hover:bg-brand-500/5 hover:text-brand-600 hover:border-brand-400/60 dark:hover:bg-brand-400/5 dark:hover:text-brand-400"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                  </svg>
-                  {rt("auditCopyJson")}
-                </button>
-              </div>
-              <div className="rounded-2xl border border-[var(--border)] bg-surface-2/40 backdrop-blur-sm overflow-hidden">
-                <pre className="adm-mono text-[10px] text-fg-muted select-text p-4 overflow-x-auto overflow-y-auto max-h-[40vh]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                {rt("auditTechnicalData")}
+              </p>
+              <div className="rounded-lg border border-[var(--border)] bg-surface-2 p-3 overflow-auto max-h-[30vh]">
+                <pre className="adm-mono text-[11px] text-fg-muted select-text">
                   <code>{raw}</code>
                 </pre>
               </div>
+              <button
+                type="button"
+                onClick={copyJson}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-3 py-2 text-xs font-semibold text-ink transition hover:bg-brand-500/10 hover:text-brand-600 dark:hover:bg-brand-400/10 dark:hover:text-brand-400"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                {rt("auditCopyJson")}
+              </button>
             </div>
           )}
         </div>
-
-        {/* Pie con botón cerrar */}
-        <div className="px-6 py-4 border-t border-[var(--border)] bg-surface-2/80 backdrop-blur flex justify-end gap-3">
+        <div className="px-5 py-3 border-t border-[var(--border)] bg-surface-2/70 backdrop-blur flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-surface-2 px-4 py-2.5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-surface hover:text-ink"
+            className="rounded-lg px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-surface transition"
           >
             {rt("auditClose")}
           </button>
@@ -240,6 +196,142 @@ function AuditDetailModal({ log, onClose }) {
     </div>
   );
 }
+
+/* ───────────────────────── Botones de acción de la bitácora ─────────────────────────
+   Dos cápsulas con la misma anatomía (chip de icono + etiqueta con subtítulo) para
+   que se lean como pareja, con carácter propio:
+   · Reconectar → borde de luz orbital, punto «en vivo» pulsante y destello.
+   · Purga      → velo de peligro que entra de izquierda a derecha, chip que se
+                  invierte a sólido y papelera que levanta la tapa.
+   El efecto vive en CSS propio (abajo) y no en utilidades de Tailwind: así no
+   depende de qué tokens/alfas tenga el tema. El color sale de --accent, que cada
+   botón toma de tus variables (--color-brand-500 / --color-danger) con fallback. */
+const AUDIT_BTN_CSS = `
+@property --aud-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes aud-orbit{to{--aud-angle:360deg}}
+@keyframes aud-ping{0%{transform:scale(1);opacity:.6}80%,100%{transform:scale(2.8);opacity:0}}
+@keyframes aud-spin{to{transform:rotate(360deg)}}
+@keyframes aud-bar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+
+/* El color de acento vive en el envoltorio para que lo compartan el aura
+   (detrás) y el botón (dentro). */
+.aud-wrap{--accent:var(--color-brand-500,#6366f1)}
+.aud-wrap.aud-danger{--accent:var(--color-danger,#ef4444)}
+
+/* Aura de luz: div absoluto con blur-xl que se revela al hover/foco del
+   envoltorio. Se apaga por completo cuando el botón está deshabilitado. */
+.aud-aura{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+.aud-wrap:has(.aud-btn:disabled) .aud-aura{opacity:0!important}
+
+/* Superficie de vidrio (bg-surface-2/70 + backdrop-blur-md + border transparent
+   vienen por clases de Tailwind). El borde visible lo pintan ::before/::after,
+   que cubren el área del borde con inset:-1px. El recorte (overflow) vive en
+   .aud-clip, no en el botón, para no cortar esos pseudo-elementos. */
+.aud-btn{
+  --aud-edge:color-mix(in srgb,var(--accent) 34%,var(--border,rgba(120,120,140,.35)));
+  position:relative;isolation:isolate;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  box-shadow:0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .15s ease-out,box-shadow .15s ease-out,opacity .15s ease-out;
+}
+.aud-clip{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+
+/* Borde de 1px: uno estático y otro orbital que aparece al hover/foco/ocupado */
+.aud-btn::before,.aud-btn::after{
+  content:"";position:absolute;inset:-1px;z-index:2;padding:1px;border-radius:inherit;pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+.aud-btn::before{background:var(--aud-edge);transition:opacity .15s ease-out}
+.aud-btn::after{
+  background:conic-gradient(from var(--aud-angle),transparent 0 52%,var(--accent) 80%,color-mix(in srgb,var(--accent) 35%,#fff) 100%);
+  opacity:0;transition:opacity .15s ease-out;animation:aud-orbit 2.6s linear infinite;
+}
+.aud-btn:not(:disabled):hover::after,.aud-btn:focus-visible::after,.aud-btn[aria-busy="true"]::after{opacity:1}
+.aud-btn.aud-danger:not(:disabled):hover::before,.aud-btn.aud-danger:focus-visible::before,.aud-btn.aud-danger[aria-busy="true"]::before{
+  background:color-mix(in srgb,var(--accent) 60%,transparent);
+}
+.aud-btn.aud-danger::after{display:none}
+
+.aud-btn:not(:disabled):hover{
+  transform:translateY(-1px);
+  box-shadow:0 12px 28px -12px color-mix(in srgb,var(--accent) 65%,transparent),0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+}
+.aud-btn:not(:disabled):active{transform:scale(.97)}
+
+/* Foco: anillo (ring-2, 30 % de opacidad) con ring-offset-1, sin outline */
+.aud-btn:focus-visible{
+  outline:none;
+  box-shadow:0 0 0 1px var(--color-surface,#fff),0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent),0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+}
+
+/* Deshabilitado: opacity-60, cursor-not-allowed, sin sombra ni aura.
+   «Ocupado» (aria-busy) también está deshabilitado pero muestra cursor de espera. */
+.aud-btn:disabled{opacity:.6;cursor:not-allowed;box-shadow:none;transform:none}
+.aud-btn[aria-busy="true"]{cursor:wait}
+
+.aud-chip,.aud-text{position:relative;z-index:1}
+.aud-chip{
+  display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;
+  color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 13%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 24%,transparent);
+  transition:background .15s ease-out,color .15s ease-out,box-shadow .15s ease-out;
+}
+.aud-btn:not(:disabled):hover .aud-chip,.aud-btn[aria-busy="true"] .aud-chip{
+  background:var(--accent);color:#fff;box-shadow:inset 0 0 0 1px transparent;
+}
+.aud-label{transition:color .15s ease-out}
+.aud-btn.aud-danger:not(:disabled):hover .aud-label{color:var(--accent)}
+
+.aud-sheen,.aud-wash,.aud-bar{position:absolute;pointer-events:none}
+.aud-sheen,.aud-wash{z-index:0}
+.aud-sheen{
+  top:0;bottom:0;left:-40%;width:40%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);
+  transform:skewX(-18deg);transition:transform .45s cubic-bezier(.23,1,.32,1);
+}
+.aud-btn:not(:disabled):hover .aud-sheen{transform:skewX(-18deg) translateX(430%)}
+.aud-wash{
+  inset:0;transform:scaleX(0);transform-origin:left;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 6%,transparent) 70%,transparent);
+  transition:transform .15s ease-out;
+}
+.aud-btn:not(:disabled):hover .aud-wash,.aud-btn[aria-busy="true"] .aud-wash{transform:scaleX(1)}
+
+/* Microanimaciones de iconos: refresh gira 90° y escala 110 %; papelera escala 110 % */
+.aud-rot,.aud-trash{transition:transform .15s ease-out}
+.aud-btn:not(:disabled):hover .aud-rot{transform:rotate(90deg) scale(1.1)}
+.aud-btn:not(:disabled):hover .aud-trash{transform:scale(1.1)}
+.aud-spin{animation:aud-spin .9s linear infinite}
+.aud-btn[aria-busy="true"] .aud-rot{transform:none;animation:aud-spin .8s linear infinite}
+
+.aud-live{
+  position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:999px;
+  background:var(--color-success,#22c55e);
+  box-shadow:0 0 0 2px var(--color-surface-2,#fff);
+}
+.aud-live::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;background:inherit;
+  animation:aud-ping 1.8s cubic-bezier(0,0,.2,1) infinite;
+}
+
+.aud-lid{transform-origin:4px 6px;transition:transform .15s ease-out}
+.aud-btn:not(:disabled):hover .aud-lid{transform:translateY(-1.5px) rotate(-16deg)}
+
+.aud-bar{
+  left:0;bottom:0;z-index:3;height:2px;width:40%;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  animation:aud-bar 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .aud-btn,.aud-btn *,.aud-btn::before,.aud-btn::after,.aud-aura{animation:none!important;transition:none!important}
+  .aud-btn:not(:disabled):hover,.aud-btn:not(:disabled):active{transform:none}
+}
+`;
 
 /* Envoltorio común: «relative group» + aura de luz (blur-xl) detrás del botón. */
 function AudGlow({ danger = false, children }) {
@@ -257,8 +349,7 @@ function AudGlow({ danger = false, children }) {
 const AUD_BTN_BASE =
   "aud-btn inline-flex h-10 items-center gap-2.5 rounded-[14px] border border-transparent bg-surface-2/70 backdrop-blur-md pl-1 pr-1 text-left sm:pr-4";
 
-function ReconnectButton({ onReconnect }) {
-  const rt = useRoleT();
+function ReconnectButton({ onReconnect, rt }) {
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
 
@@ -280,8 +371,8 @@ function ReconnectButton({ onReconnect }) {
         onClick={handleClick}
         disabled={busy}
         aria-busy={busy}
-        aria-label={rt("auditReconnect")}
-        title={rt("auditReconnect")}
+        aria-label={rt("auditReconnectTitle")}
+        title={rt("auditReconnectTitle")}
         className={AUD_BTN_BASE}
       >
         <span className="aud-clip" aria-hidden="true">
@@ -327,8 +418,7 @@ function TrashLidIcon({ className }) {
   );
 }
 
-function PurgeButton({ purging, onPurge, label }) {
-  const rt = useRoleT();
+function PurgeButton({ purging, onPurge, label, rt }) {
   return (
     <AudGlow danger>
       <button
@@ -407,13 +497,12 @@ export default function Audit() {
       const result = await adminApi.auditRetentionPurge();
       setAuditRetentionStatus(result);
       // Recargar logs después de purga
-      const actionPrefix = group ? group + "." : "";
-      const d = await adminApi.audit({ action: actionPrefix, limit: 200 });
+      const d = await adminApi.audit({ action: group ? `${group}.` : "", limit: 200 });
       setAllLogs(d.logs);
       const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
       setLogs(userLogs);
     } catch (err) {
-      notifyError(err, { title: rt("auditOperationFailed"), badge: rt("errorBadge") });
+      notifyError(err);
     } finally {
       setPurging(false);
     }
@@ -423,7 +512,7 @@ export default function Audit() {
   // al principio si coincide con el grupo actual (o no hay grupo) y no es acción de sistema.
   const handleAuditCreated = useCallback((newLog) => {
     if (isSystemAction(newLog.action)) return;
-    if (group && !String(newLog.action).startsWith(group + ".")) return;
+    if (group && !String(newLog.action).startsWith(`${group}.`)) return;
 
     setLogs((prev) => {
       // Evitar duplicados por _id
@@ -450,13 +539,13 @@ export default function Audit() {
   const load = () => {
     setLoading(true);
     adminApi
-      .audit({ action: group ? group + "." : "", limit: 200 })
+      .audit({ action: group ? `${group}.` : "", limit: 200 })
       .then((d) => {
         setAllLogs(d.logs);
         const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
         setLogs(userLogs);
       })
-      .catch((e) => notifyError(e, { title: rt("auditOperationFailed"), badge: rt("errorBadge") }))
+      .catch((e) => notifyError(e))
       .finally(() => setLoading(false));
   };
 
@@ -484,9 +573,8 @@ export default function Audit() {
     return list;
   }, [logs, sortBy]);
 
-  const groupLabel = GROUPS.find((g) => g.key === group)
-    ? rt(GROUPS.find((g) => g.key === group).labelKey)
-    : null;
+  const groupDef = GROUP_DEF.find((g) => g.key === group);
+  const groupLabel = groupDef ? rt(groupDef.labelKey) : null;
 
   const closeSpotlight = () => {
     setSpotlightOpen(false);
@@ -502,7 +590,7 @@ export default function Audit() {
     const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
     return {
       icon: <Icon />,
-      label: formatted.label,
+      label: `${formatted.verb} ${formatted.object}`,
       description: [actor.primary, actor.secondary, fmtDate(l.createdAt), formatIP(l.ip, rt)]
         .filter(Boolean)
         .join(" · ") || "-",
@@ -589,7 +677,7 @@ export default function Audit() {
                     onChange={(v) => setGroup(group === v ? "" : v)}
                     options={[
                       { id: "", label: rt("auditGroupAll") },
-                      ...GROUPS.map((g) => ({
+                      ...GROUP_DEF.map((g) => ({
                         id: g.key,
                         label: rt(g.labelKey),
                         hint: g.hint,
@@ -603,11 +691,13 @@ export default function Audit() {
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <ReconnectButton onReconnect={reconnect} />
+                  <style>{AUDIT_BTN_CSS}</style>
+                  <ReconnectButton onReconnect={reconnect} rt={rt} />
                   <PurgeButton
                     purging={purging}
                     onPurge={handleManualPurge}
                     label={rt("auditRetentionManualPurge")}
+                    rt={rt}
                   />
                 </div>
               </div>
@@ -631,7 +721,10 @@ export default function Audit() {
           onSort={setSortBy}
           density={density}
           onDensity={setDensity}
-          chips={[...(activeQuery ? [{ key: "search", label: rt("auditSearchChip", activeQuery), onClear: () => setQuery("") }] : []), ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : [])]}
+          chips={[
+            ...(activeQuery ? [{ key: "search", label: rt("auditSearchChip", activeQuery), onClear: () => setQuery("") }] : []),
+            ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : []),
+          ]}
           columns={[
             { icon: Terminal, label: rt("auditColumnAction") },
             { icon: UserRound, label: rt("auditColumnActor") },
@@ -641,7 +734,7 @@ export default function Audit() {
           colsClass={AUDIT_COLS}
           rows={filteredLogs}
           renderRow={(l, i, d) => (
-            <AuditRow key={l._id ?? i} log={l} index={i} density={d} onOpenDetail={setDetailLog} />
+            <AuditRow key={l._id ?? i} log={l} index={i} density={d} onOpenDetail={setDetailLog} rt={rt} />
           )}
           empty={{
             icon: ScrollText,
@@ -650,62 +743,62 @@ export default function Audit() {
           }}
         />
 
-        {/* Overlay AppleSpotlight: buscador tipo Spotlight (⌘K / Ctrl K) con
-            resultados locales sobre la bitácora y los grupos como acciones
-            rápidas. Lo escrito filtra la tabla en vivo; al elegir uno se
-            cierra con el filtro fijado y se hace scroll a su fila. */}
-        <AppleSpotlight
-          isOpen={spotlightOpen}
-          handleClose={closeSpotlight}
-          shortcuts={spotlightShortcuts}
-          results={spotlightResults}
-          value={query}
-          onQueryChange={setQuery}
-          placeholder={rt("auditSpotlightPlaceholder")}
-          ariaLabel={rt("auditSearchAria")}
-          emptyText={rt("auditSpotlightEmpty")}
-          emptySubText={rt("auditSpotlightEmptyHint")}
-          onSelect={(item) => {
-            closeSpotlight();
-            document
-              .getElementById((item.link || "").replace(/^#/, ""))
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
+      {/* Overlay AppleSpotlight: buscador tipo Spotlight (⌘K / Ctrl K) con
+          resultados locales sobre la bitácora y los grupos como acciones
+          rápidas. Lo escrito filtra la tabla en vivo; al elegir uno se
+          cierra con el filtro fijado y se hace scroll a su fila. */}
+      <AppleSpotlight
+        isOpen={spotlightOpen}
+        handleClose={closeSpotlight}
+        shortcuts={spotlightShortcuts}
+        results={spotlightResults}
+        value={query}
+        onQueryChange={setQuery}
+        placeholder={rt("auditSpotlightPlaceholder")}
+        ariaLabel={rt("auditSearchAria")}
+        emptyText={rt("auditSpotlightEmpty")}
+        emptySubText={rt("auditSpotlightEmptyHint")}
+        onSelect={(item) => {
+          closeSpotlight();
+          document
+            .getElementById((item.link || "").replace(/^#/, ""))
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
+
+      {detailLog && (
+        <AuditDetailModal log={detailLog} rt={rt} onClose={() => setDetailLog(null)} />
+      )}
+
+      {/* Modal de resumen periódico de auto-purga (cada 60 días) */}
+      {summaryModalOpen && auditRetentionStatus && (
+        <StatusModal
+          open={summaryModalOpen}
+          onClose={() => setSummaryModalOpen(false)}
+          tone="info"
+          title={rt("auditRetentionSummaryTitle")}
+          description={
+            <>
+              {rt("auditRetentionSummaryBody", {
+                lastRunDate: auditRetentionStatus.lastRun ? new Date(auditRetentionStatus.lastRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
+                deletedCount: auditRetentionStatus.lastRunCount,
+                windowDays: auditRetentionStatus.windowDays,
+                frequencyDays: auditRetentionStatus.frequencyDays,
+                nextRunDate: auditRetentionStatus.nextRun ? new Date(auditRetentionStatus.nextRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
+              })}
+            </>
+          }
+          size="md"
+          headerPt="pt-10"
+          actionText={rt("confirm")}
+          onAction={() => setSummaryModalOpen(false)}
+          orb={
+            <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
+              <ScrollText className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
+            </span>
+          }
         />
-
-        {detailLog && (
-          <AuditDetailModal log={detailLog} onClose={() => setDetailLog(null)} />
-        )}
-
-        {/* Modal de resumen periódico de auto-purga (cada 60 días) */}
-        {summaryModalOpen && auditRetentionStatus && (
-          <StatusModal
-            open={summaryModalOpen}
-            onClose={() => setSummaryModalOpen(false)}
-            tone="info"
-            title={rt("auditRetentionSummaryTitle")}
-            description={
-              <>
-                {rt("auditRetentionSummaryBody", {
-                  lastRunDate: auditRetentionStatus.lastRun ? new Date(auditRetentionStatus.lastRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
-                  deletedCount: auditRetentionStatus.lastRunCount,
-                  windowDays: auditRetentionStatus.windowDays,
-                  frequencyDays: auditRetentionStatus.frequencyDays,
-                  nextRunDate: auditRetentionStatus.nextRun ? new Date(auditRetentionStatus.nextRun).toLocaleDateString() : rt("auditRetentionNeverRun"),
-                })}
-              </>
-            }
-            size="md"
-            headerPt="pt-10"
-            actionText={rt("auditConfirm")}
-            onAction={() => setSummaryModalOpen(false)}
-            orb={
-              <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
-                <ScrollText className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
-              </span>
-            }
-          />
-        )}
+      )}
     </div>
   );
 }
@@ -716,8 +809,7 @@ export default function Audit() {
  * (nombre + rol), IP y detalle (oración humana sobre qué se hizo y a qué
  * cosa). Todo lo que no exista cae a "-".
  */
-function AuditRow({ log, index, density, onOpenDetail }) {
-  const rt = useRoleT();
+function AuditRow({ log, index, density, onOpenDetail, rt }) {
   const shortId = `#${String(log._id ?? index).slice(0, 6).toUpperCase()}`;
   const formatted = formatAction(log.action, rt);
   const actor = formatActor(log, rt);
@@ -733,11 +825,11 @@ function AuditRow({ log, index, density, onOpenDetail }) {
           <div className="min-w-0">
             <Pill
               tone={formatted.tone}
-              title={formatted.code || formatted.label}
+              title={formatted.code || `${formatted.verb} ${formatted.object}`}
             >
               {Icon}
               <span className="adm-mono truncate">
-                {formatted.label}
+                {formatted.verb} {formatted.object}
               </span>
             </Pill>
           </div>
