@@ -301,10 +301,11 @@ const AUDIT_BTN_CSS = `
 }
 .aud-btn:not(:disabled):hover .aud-wash,.aud-btn[aria-busy="true"] .aud-wash{transform:scaleX(1)}
 
-/* Microanimaciones de iconos: refresh gira 90° y escala 110 %; papelera escala 110 % */
-.aud-rot,.aud-trash{transition:transform .15s ease-out}
+/* Microanimaciones de iconos: refresh gira 90° y escala 110 %; papelera escala 110 %; escala pura (sin rotar) para otros iconos */
+.aud-rot,.aud-trash,.aud-scale{transition:transform .15s ease-out}
 .aud-btn:not(:disabled):hover .aud-rot{transform:rotate(90deg) scale(1.1)}
 .aud-btn:not(:disabled):hover .aud-trash{transform:scale(1.1)}
+.aud-btn:not(:disabled):hover .aud-scale{transform:scale(1.1)}
 .aud-spin{animation:aud-spin .9s linear infinite}
 .aud-btn[aria-busy="true"] .aud-rot{transform:none;animation:aud-spin .8s linear infinite}
 
@@ -865,7 +866,7 @@ function AuditRow({ log, index, density, onOpenDetail, rt }) {
                   <span className="aud-sheen" />
                 </span>
                 <span className="aud-chip">
-                  <File className="aud-rot h-3 w-3 shrink-0" aria-hidden="true" />
+                  <File className="aud-scale h-3 w-3 shrink-0" aria-hidden="true" />
                 </span>
                 <span className="aud-text hidden flex-col items-start leading-none sm:flex">
                   <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">
