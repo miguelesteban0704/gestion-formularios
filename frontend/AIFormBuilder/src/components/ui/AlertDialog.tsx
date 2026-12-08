@@ -215,7 +215,7 @@ export function AlertDialog() {
     <div
       ref={rootRef}
       className="ad-root"
-      data-ad-tone={(top ?? alerts[alerts.length - 1]).type}
+      data-ad-tone={top?.type ?? alerts[alerts.length - 1]?.type ?? "info"}
       data-closing={top ? undefined : "true"}
     >
       <div className="ad-scrim" aria-hidden="true" onClick={() => topId && requestClose(topId)} />

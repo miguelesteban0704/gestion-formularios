@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
+  Braces,
   Building2,
   Building,
+  Check,
+  ChevronDown,
+  Clock,
+  Copy,
   Eye,
   File,
   Files,
@@ -10,6 +15,7 @@ import {
   FolderMinus,
   FolderPlus,
   Globe,
+  Hash,
   Link,
   Link2,
   LayoutGrid,
@@ -19,6 +25,7 @@ import {
   ScrollText,
   ShieldAlert,
   Settings,
+  Target,
   Terminal,
   User,
   UserPlus,
@@ -29,6 +36,7 @@ import {
 } from "lucide-react";
 import { adminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { cn } from "../../lib/utils.js";
@@ -88,242 +96,227 @@ const fmtDate = (v) => {
 /** Auditoría de accesos y acciones administrativas (solo lectura). */
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════════
-   Modal de detalle de auditoría — diseño premium/premium glassmorphism.
+   Modal de detalle de auditoría — «Cristal tintado».
    ═════════════════════════════════════════════════════════════════════════════════════════════════ */
 const DETAIL_MODAL_CSS = `
-@property --adm-detail-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
-@keyframes adm-detail-orbit{to{--adm-detail-angle:360deg}}
-@keyframes adm-detail-fade-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@keyframes adm-detail-ping{0%{transform:scale(1);opacity:.7}70%,100%{transform:scale(3);opacity:0}}
+/* Tono de la acción (formatAction.tone): lo declara la raíz y lo heredan todas las piezas.
+   --adt-tone tiñe luces y bordes; --adt-ink va en glifos y textos (AA en claro y oscuro). */
+.adt-root{--adt-tone:var(--fg-muted);--adt-ink:var(--fg)}
+.adt-root[data-tone="green"]{--adt-tone:var(--color-success);--adt-ink:var(--color-success-ink)}
+.adt-root[data-tone="amber"]{--adt-tone:var(--color-warning);--adt-ink:var(--color-warning-ink)}
+.adt-root[data-tone="rose"]{--adt-tone:var(--color-danger);--adt-ink:var(--color-danger-ink)}
+.adt-root[data-tone="brand"]{--adt-tone:var(--color-brand-500);--adt-ink:var(--color-brand-700)}
+.dark .adt-root[data-tone="brand"]{--adt-ink:var(--color-brand-300)}
 
-/* Overlay: fondo profundo con degradado sutil y blur fuerte */
-.adm-dl-backdrop{
-  position:fixed;inset:0;z-index:9999;
-  display:flex;align-items:center;justify-content:center;
-  overflow:hidden;
-  touch-action:none;
-  background:radial-gradient(1200px 800px at 50% -10%,color-mix(in srgb,var(--color-brand-500,#6366f1) 12%,transparent 60%),color-mix(in srgb,var(--color-danger,#ef4444) 8%,transparent));
-  backdrop-filter:blur(24px) saturate(180%);
-  -webkit-backdrop-filter:blur(24px) saturate(180%);
-  animation:adm-detail-fade-in .45s cubic-bezier(.23,1,.32,1) both;
+.adt-root{position:fixed;inset:0;z-index:var(--z-modal,60);display:flex;overflow-y:auto;padding:1rem}
+
+/* Velo propio (no en la raíz): así el cristal del panel no queda anidado en otro backdrop-filter. */
+.adt-scrim{
+  position:fixed;inset:0;
+  background:radial-gradient(60% 50% at 50% 40%,color-mix(in srgb,var(--adt-tone) 14%,transparent),transparent 72%),var(--overlay-bg);
+  backdrop-filter:blur(var(--overlay-blur,16px)) saturate(1.3);-webkit-backdrop-filter:blur(var(--overlay-blur,16px)) saturate(1.3);
+  transition:opacity .18s ease;animation:adt-fade .26s var(--ease-premium) backwards;
 }
+.adt-root.is-leaving .adt-scrim{opacity:0}
 
-/* Contenedor principal: glassmorphism con borde de luz orbital */
-.adm-dl-panel{
-  position:relative;z-index:10000;
-  width:min(700px,92vw);max-height:88vh;
-  background:color-mix(in srgb,var(--color-surface-2,#fff) 78%,transparent);
-  backdrop-filter:blur(28px) saturate(200%);
-  -webkit-backdrop-filter:blur(28px) saturate(200%);
-  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 60%,transparent);
-  border-radius:20px;
-  box-shadow:0 24px 48px -12px rgba(15,23,42,.35),0 0 0 1px color-mix(in srgb,var(--color-brand-500,#6366f1) 20%,transparent);
-  animation:adm-detail-fade-in .5s cubic-bezier(.23,1,.32,1) both;
-  overflow:hidden;
+/* ── Panel ───────────────────────────────────────────────────────────── */
+.adt-panel{
+  position:relative;z-index:1;isolation:isolate;overflow:hidden;
   display:flex;flex-direction:column;
+  width:100%;max-width:46rem;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);margin:auto;
+  border-radius:28px;
+  border:1px solid color-mix(in srgb,var(--adt-tone) 24%,var(--border));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,transparent),color-mix(in srgb,var(--surface) 86%,transparent));
+  backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb,#ffffff 70%,transparent),
+    0 1px 2px color-mix(in srgb,var(--fg) 8%,transparent),
+    0 32px 64px -28px color-mix(in srgb,var(--fg) 34%,transparent),
+    0 0 80px -32px color-mix(in srgb,var(--adt-tone) 55%,transparent);
+  animation:adt-in .44s var(--ease-premium) backwards;
+}
+.dark .adt-panel{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 90%,transparent),color-mix(in srgb,var(--surface) 80%,transparent));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .07),0 1px 2px rgb(0 0 0 / .4),0 36px 72px -28px rgb(0 0 0 / .75),0 0 80px -32px color-mix(in srgb,var(--adt-tone) 50%,transparent);
+}
+.adt-root.is-leaving .adt-panel{animation:adt-out .18s cubic-bezier(.4,0,1,1) forwards}
+
+/* Luz del tono por la esquina del medallón + filo luminoso superior + grano. */
+.adt-panel::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(36rem 15rem at 12% -4rem,color-mix(in srgb,var(--adt-tone) 26%,transparent),transparent 70%);
+}
+.dark .adt-panel::before{background:radial-gradient(36rem 15rem at 12% -4rem,color-mix(in srgb,var(--adt-tone) 36%,transparent),transparent 70%)}
+.adt-panel::after{
+  content:"";position:absolute;top:0;left:12%;right:12%;height:1px;z-index:3;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--adt-tone) 70%,#ffffff),transparent);
+}
+.adt-grain{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:var(--card-grain-tile);background-size:120px 120px;
+  opacity:var(--card-grain-alpha);mix-blend-mode:var(--card-grain-blend);
 }
 
-/* Borde orbital decorativo */
-.adm-dl-panel::before{
-  content:"";position:absolute;inset:-1px;z-index:0;padding:1px;border-radius:inherit;pointer-events:none;
-  background:conic-gradient(from var(--adm-detail-angle),transparent 0 45%,color-mix(in srgb,var(--color-brand-500,#6366f1) 70%,#fff) 100%);
-  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude;
-  opacity:0;transition:opacity .3s ease;animation:adm-detail-orbit 3s linear infinite;
+/* ── Cabecera ────────────────────────────────────────────────────────── */
+.adt-head{position:relative;display:flex;align-items:center;gap:1.1rem;padding:1.5rem 4rem 1.25rem 1.5rem}
+.adt-titles{min-width:0}
+.adt-title{margin:0;font-size:1.3rem;line-height:1.2;font-weight:700;letter-spacing:-.025em;color:var(--fg);text-wrap:balance;overflow-wrap:anywhere}
+.adt-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem;margin-top:.55rem}
+.adt-code{
+  font-family:var(--font-mono);font-size:.72rem;line-height:1.3;padding:.2rem .55rem;border-radius:8px;overflow-wrap:anywhere;
+  color:var(--adt-ink);background:color-mix(in srgb,var(--adt-tone) 10%,transparent);border:1px solid color-mix(in srgb,var(--adt-tone) 30%,transparent);
 }
-.adm-dl-panel:hover::before{opacity:.6}
+.adt-when{font-size:.78rem;color:var(--fg-muted);font-variant-numeric:tabular-nums}
 
-/* Header */
-.adm-dl-header{
-  position:relative;z-index:2;
-  display:flex;flex-direction:column;gap:1rem;
-  padding:1.25rem 1.5rem 1rem;
-  border-bottom:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
+/* Medallón: el anillo se dibuja y el icono de la acción entra con rebote. */
+.adt-medal{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:4.25rem;height:4.25rem}
+.adt-halo,.adt-disc{position:absolute;z-index:0;border-radius:50%}
+.adt-halo{
+  inset:-30%;background:radial-gradient(closest-side,color-mix(in srgb,var(--adt-tone) 42%,transparent),transparent);
+  filter:blur(12px);opacity:.55;animation:adt-halo 1.6s ease-out .4s backwards;
 }
+.adt-disc{
+  inset:5.5%;
+  background:radial-gradient(120% 120% at 30% 8%,color-mix(in srgb,var(--adt-tone) 22%,transparent),color-mix(in srgb,var(--adt-tone) 6%,transparent) 70%),color-mix(in srgb,var(--adt-tone) 8%,var(--surface));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#ffffff 55%,transparent),0 10px 24px -10px color-mix(in srgb,var(--adt-tone) 60%,transparent);
+}
+.adt-medal svg{position:absolute;inset:0;z-index:1;width:100%;height:100%;overflow:visible}
+.adt-track{fill:none;stroke:color-mix(in srgb,var(--adt-tone) 18%,transparent);stroke-width:1.5}
+.adt-ring{
+  fill:none;stroke:var(--adt-tone);stroke-width:2;stroke-linecap:round;
+  stroke-dasharray:1 2;stroke-dashoffset:1.2;transform:rotate(-90deg);transform-box:fill-box;transform-origin:center;
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--adt-tone) 70%,transparent));
+  animation:adt-draw 720ms var(--ease-premium) 140ms forwards;
+}
+.adt-medal-icon{position:relative;z-index:2;display:grid;place-items:center;color:var(--adt-ink);animation:adt-pop 420ms var(--ease-spring) 520ms backwards}
+.adt-medal-icon svg{position:static;width:1.5rem;height:1.5rem}
 
-.adm-dl-top{
-  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+.adt-close{
+  position:absolute;top:1rem;right:1rem;z-index:4;display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;
+  color:color-mix(in srgb,var(--fg) 50%,transparent);
+  transition:transform 280ms cubic-bezier(.22,1,.36,1),background-color .2s ease,color .2s ease;
 }
+.adt-close:hover{background:color-mix(in srgb,var(--adt-tone) 16%,transparent);color:var(--fg)}
 
-.adm-dl-left{
-  display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;
+/* ── Cuerpo: cuadrícula bento ────────────────────────────────────────── */
+.adt-body{position:relative;flex:1;min-height:0;overflow-y:auto;padding:0 1.5rem 1.25rem;border-top:1px solid color-mix(in srgb,var(--adt-tone) 14%,var(--border));overscroll-behavior:contain}
+.adt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding-top:1.1rem}
+.adt-card{
+  position:relative;min-width:0;padding:.95rem 1.05rem;border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--border) 85%,transparent);
+  background:color-mix(in srgb,var(--surface) 58%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#ffffff 45%,transparent);
+  animation:adt-card-in .42s var(--ease-premium) backwards;animation-delay:calc(140ms + var(--i,0) * 45ms);
 }
-
-.adm-dl-badge{
-  display:inline-flex;align-items:center;gap:.5rem;
-  padding:.35rem .85rem;border-radius:999px;
-  font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
-  border:1px solid color-mix(in srgb,currentColor 35%,transparent);
-  background:color-mix(in srgb,currentColor 10%,transparent);
-  color:currentColor;
-}
-
-.adm-dl-date{
-  font-size:.72rem;color:color-mix(in srgb,var(--fg-muted,#64748b) 80%,transparent);
-  font-variant-numeric:tabular-nums;
-}
-
-/* Título de la acción */
-.adm-dl-title-row{
-  display:flex;align-items:center;gap:.85rem;
-}
-.adm-dl-title-icon{
-  width:34px;height:34px;border-radius:10px;
-  display:grid;place-items:center;
-  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 15%,transparent);
-  color:var(--color-brand-500,#6366f1);
-  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 30%,transparent);
-}
-.adm-dl-title-icon.muted{background:color-mix(in srgb,var(--fg-muted,#64748b) 12%,transparent);color:var(--fg-muted,#64748b);border-color:color-mix(in srgb,var(--fg-muted,#64748b) 25%,transparent)}
-.adm-dl-title{
-  font-size:1.05rem;font-weight:700;color:var(--ink,#0f172a);letter-spacing:-.01em;
-}
-.adm-dl-code{
-  font-family:var(--font-mono);font-size:.72rem;color:color-mix(in srgb,var(--fg-muted,#64748b) 90%,transparent);
-  padding:.15rem .5rem;border-radius:6px;background:color-mix(in srgb,var(--fg-muted,#64748b) 8%,transparent);
-  border:1px solid color-mix(in srgb,var(--fg-muted,#64748b) 20%,transparent);
+.dark .adt-card{box-shadow:inset 0 1px 0 rgb(255 255 255 / .05)}
+.adt-card--wide{grid-column:1/-1}
+.adt-card--lead{
+  border-color:color-mix(in srgb,var(--adt-tone) 26%,var(--border));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--adt-tone) 9%,transparent),color-mix(in srgb,var(--adt-tone) 3%,transparent)),color-mix(in srgb,var(--surface) 58%,transparent);
 }
 
-/* Cuerpo */
-.adm-dl-body{
-  position:relative;z-index:2;
-  padding:1.25rem 1.5rem 1rem;
-  overflow-y-auto;max-height:calc(88vh - 140px);
-  flex:1;
+.adt-label{display:flex;align-items:center;gap:.5rem;margin:0 0 .65rem;font-size:.75rem;font-weight:600;color:var(--fg-muted)}
+.adt-label-icon{display:grid;place-items:center;flex:none;width:1.5rem;height:1.5rem;border-radius:8px;color:var(--adt-ink);background:color-mix(in srgb,var(--adt-tone) 12%,transparent)}
+.adt-label-icon svg{width:.85rem;height:.85rem}
+.adt-label-end{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem}
+
+.adt-lead{margin:0;font-size:1rem;line-height:1.6;font-weight:500;color:var(--fg);text-wrap:pretty;overflow-wrap:anywhere}
+.adt-val{margin:0;font-size:.9rem;line-height:1.4;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
+.adt-sub{margin:.15rem 0 0;font-size:.78rem;line-height:1.4;color:var(--fg-muted);overflow-wrap:anywhere}
+.adt-mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.adt-row{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem}
+.adt-row>*:first-child{min-width:0}
+.adt-actor{display:flex;align-items:center;gap:.8rem}
+.adt-avatar{
+  flex:none;display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:14px;font-size:.85rem;font-weight:800;letter-spacing:-.02em;
+  color:var(--adt-ink);background:color-mix(in srgb,var(--adt-tone) 13%,transparent);border:1px solid color-mix(in srgb,var(--adt-tone) 30%,transparent);
+}
+.adt-sys{
+  display:inline-block;margin-top:.45rem;padding:.12rem .55rem;border-radius:999px;font-size:.7rem;font-weight:600;
+  color:var(--fg-muted);border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 4%,transparent);
 }
 
-/* Tarjetas de información */
-.adm-dl-card{
-  position:relative;z-index:2;
-  display:flex;flex-direction:column;gap:.75rem;
-  padding:1rem 1.25rem;border-radius:14px;
-  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
-  background:color-mix(in srgb,var(--color-surface-2,#fff) 55%,transparent);
-  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+.adt-copy{
+  display:grid;place-items:center;flex:none;width:1.75rem;height:1.75rem;border-radius:9px;
+  color:var(--fg-muted);border:1px solid transparent;
+  transition:transform 280ms cubic-bezier(.22,1,.36,1),background-color .2s ease,color .2s ease,border-color .2s ease;
 }
-.adm-dl-card:hover{
-  transform:translateY(-1px);
-  border-color:color-mix(in srgb,var(--color-brand-500,#6366f1) 35%,transparent);
-  box-shadow:0 10px 24px -8px rgba(15,23,42,.12);
-}
-.adm-dl-card.accent{border-left:3px solid var(--color-brand-500,#6366f1);}
+.adt-copy svg{width:.9rem;height:.9rem}
+.adt-copy:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent);border-color:var(--border)}
+.adt-copy[data-done="true"]{color:var(--color-success-ink);background:color-mix(in srgb,var(--color-success) 12%,transparent);border-color:color-mix(in srgb,var(--color-success) 32%,transparent)}
 
-.adm-dl-card-head{
-  display:flex;align-items:center;gap:.6rem;
-}
-.adm-dl-card-icon{
-  width:26px;height:26px;border-radius:8px;
-  display:grid;place-items:center;
-  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 12%,transparent);
-  color:var(--color-brand-500,#6366f1);
-  font-size:.85rem;
-}
-.adm-dl-card-label{
-  font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
-  color:color-mix(in srgb,var(--fg-muted,#64748b) 85%,transparent);
-}
+/* Campos del detalle (clave / valor) */
+.adt-kv{display:grid;margin:0}
+.adt-kv-row{display:grid;grid-template-columns:minmax(6.5rem,11rem) minmax(0,1fr);gap:.2rem 1rem;padding:.55rem 0;border-top:1px solid color-mix(in srgb,var(--border) 75%,transparent)}
+.adt-kv-row:first-child{border-top:0;padding-top:0}
+.adt-kv dt{padding-top:.12rem;font-family:var(--font-mono);font-size:.72rem;color:var(--fg-muted);overflow-wrap:anywhere}
+.adt-kv dd{margin:0;font-size:.85rem;line-height:1.5;color:var(--fg);overflow-wrap:anywhere}
+.adt-nil{color:var(--fg-muted)}
+.adt-bool{display:inline-flex;align-items:center;gap:.45rem;font-weight:600}
+.adt-bool::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--color-success);box-shadow:0 0 6px color-mix(in srgb,var(--color-success) 70%,transparent)}
+.adt-bool[data-v="false"]::before{background:var(--fg-muted);box-shadow:none}
 
-.adm-dl-card-body{
-  display:flex;flex-direction:column;gap:.35rem;
-}
+/* JSON */
+.adt-tabs{display:inline-flex;padding:3px;border-radius:12px;border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.adt-tab{padding:.28rem .7rem;border-radius:9px;font-size:.74rem;font-weight:600;color:var(--fg-muted);transition:background-color .2s ease,color .2s ease,transform 280ms cubic-bezier(.22,1,.36,1)}
+.adt-tab[aria-pressed="true"]{color:var(--fg);background:var(--surface);box-shadow:0 1px 2px color-mix(in srgb,var(--fg) 14%,transparent)}
+.adt-jsonwrap{position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 3.5%,var(--surface))}
+.dark .adt-jsonwrap{background:color-mix(in srgb,#000000 30%,var(--surface))}
+.adt-json{margin:0;padding:.9rem 1rem;font-family:var(--font-mono);font-size:.74rem;line-height:1.6;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
+.adt-jsonwrap[data-collapsed="true"] .adt-json{max-height:11rem;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.adt-jsonwrap[data-collapsed="false"] .adt-json{max-height:min(24rem,45vh);overflow:auto}
+.adt-json .key{color:var(--color-brand-700);font-weight:600}
+.dark .adt-json .key{color:var(--color-brand-300)}
+.adt-json .str{color:var(--color-success-ink)}
+.adt-json .num{color:var(--color-warning-ink)}
+.adt-json .bool{color:var(--color-danger-ink)}
+.adt-json .null,.adt-json .punct{color:var(--fg-muted)}
+.adt-more{display:flex;align-items:center;justify-content:center;gap:.4rem;width:100%;padding:.5rem;border-top:1px solid var(--border);font-size:.75rem;font-weight:600;color:var(--fg-muted);transition:color .2s ease,background-color .2s ease}
+.adt-more:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.adt-more svg{width:.85rem;height:.85rem;transition:transform .3s var(--ease-spring)}
+.adt-jsonwrap[data-collapsed="false"] .adt-more svg{transform:rotate(180deg)}
 
-.adm-dl-value{
-  font-size:.88rem;color:var(--ink,#0f172a);font-weight:600;line-height:1.5;
-  overflow-wrap:break-word;word-break:break-word;
+/* ── Pie ─────────────────────────────────────────────────────────────── */
+.adt-foot{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.9rem 1.5rem 1.1rem;
+  border-top:1px solid color-mix(in srgb,var(--adt-tone) 14%,var(--border));
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--adt-tone) 5%,transparent));
 }
-.adm-dl-value.muted{color:color-mix(in srgb,var(--fg,#334155) 75%,transparent);font-weight:500;}
-.adm-dl-value small{
-  font-size:.78rem;font-weight:500;color:color-mix(in srgb,var(--fg-muted,#64748b) 70%,transparent);display:block;margin-top:.15rem;
-}
-
-.adm-dl-avatar{
-  width:32px;height:32px;border-radius:10px;
-  display:grid;place-items:center;
-  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 15%,transparent);
-  color:var(--color-brand-500,#6366f1);
-  font-weight:800;font-size:.85rem;letter-spacing:-.02em;
-  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 30%,transparent);
-  flex-shrink:0;
-}
-
-/* Resumen con acento lateral */
-.adm-dl-summary-text{
-  font-size:.9rem;color:var(--ink,#0f172a);line-height:1.6;
-  background:color-mix(in srgb,var(--color-brand-500,#6366f1) 6%,transparent);
-  padding:.75rem 1rem;border-radius:10px;
-  border:1px solid color-mix(in srgb,var(--color-brand-500,#6366f1) 20%,transparent);
-  overflow-wrap:break-word;word-break:break-word;
+.adt-hint{display:inline-flex;align-items:center;gap:.45rem;font-size:.75rem;color:var(--fg-muted)}
+.adt-kbd{padding:.1rem .4rem;border-radius:6px;font-family:var(--font-mono);font-size:.68rem;border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.adt-btn{
+  color:var(--adt-ink);
+  background-color:color-mix(in srgb,var(--adt-tone) 12%,transparent);border-color:color-mix(in srgb,var(--adt-tone) 30%,transparent);
+  --btn-contact:color-mix(in srgb,var(--adt-tone) 14%,transparent);--btn-lift:color-mix(in srgb,var(--adt-tone) 32%,transparent);
+  --btn-hi-fill:color-mix(in srgb,var(--adt-tone) 20%,transparent);--btn-hi-border:color-mix(in srgb,var(--adt-tone) 55%,transparent);
 }
 
-/* JSON viewer */
-.adm-dl-json-wrap{
-  position:relative;border-radius:10px;border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
-  background:color-mix(in srgb,var(--color-surface-2,#fff) 45%,transparent);overflow:hidden;
-}
-.adm-dl-json{
-  font-family:var(--font-mono);font-size:.72rem;line-height:1.55;color:var(--fg,#334155);
-  overflow:auto;max-height:34vh;padding:1rem;
-}
-.adm-dl-json .key{color:var(--color-brand-500,#6366f1);font-weight:600;}
-.adm-dl-json .str{color:color-mix(in srgb,var(--color-success,#22c55e) 85%,transparent);}
-.adm-dl-json .num{color:color-mix(in srgb,var(--color-amber,#f59e0b) 85%,transparent);}
-.adm-dl-json .bool{color:color-mix(in srgb,var(--color-rose,#f43f5e) 85%,transparent);}
-.adm-dl-json .null{color:color-mix(in srgb,var(--fg-muted,#64748b) 70%,transparent);}
-.adm-dl-json .punct{color:color-mix(in srgb,var(--fg-muted,#64748b) 50%,transparent);}
+.adt-close:focus-visible,.adt-copy:focus-visible,.adt-tab:focus-visible,.adt-more:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.adt-body::-webkit-scrollbar{width:6px}
+.adt-body::-webkit-scrollbar-thumb,.adt-json::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg-muted) 30%,transparent);border-radius:3px}
 
-/* Botones */
-.adm-dl-btn-close{
-  width:36px;height:36px;border-radius:10px;
-  display:grid;place-items:center;
-  background:color-mix(in srgb,var(--fg-muted,#64748b) 10%,transparent);
-  color:var(--fg,#334155);
-  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
-  transition:transform .15s ease,background .15s ease,border-color .15s ease;
-}
-.adm-dl-btn-close:hover{background:color-mix(in srgb,var(--fg-muted,#64748b) 20%,transparent);border-color:color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 70%,transparent);transform:scale(.96)}
+@keyframes adt-fade{from{opacity:0}}
+@keyframes adt-in{from{opacity:0;transform:translateY(16px) scale(var(--motion-enter-scale,.96))}}
+@keyframes adt-out{to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes adt-card-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes adt-draw{to{stroke-dashoffset:0}}
+@keyframes adt-pop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+@keyframes adt-halo{0%{opacity:0;transform:scale(.8)}45%{opacity:.95;transform:scale(1.1)}100%{opacity:.55;transform:scale(1)}}
 
-.adm-dl-btn-primary{
-  display:inline-flex;align-items:center;justify-content:center;gap:.55rem;
-  padding:.75rem 1.5rem;border-radius:12px;
-  background:var(--color-brand-500,#6366f1);color:#fff;
-  font-size:.85rem;font-weight:700;letter-spacing:-.01em;
-  border:none;box-shadow:0 10px 20px -6px color-mix(in srgb,var(--color-brand-500,#6366f1) 45%,transparent);
-  transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
-}
-.adm-dl-btn-primary:hover{transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 14px 26px -8px color-mix(in srgb,var(--color-brand-500,#6366f1) 55%,transparent)}
-.adm-dl-btn-primary:active{transform:scale(.98)}
-
-.adm-dl-btn-copy{
-  display:inline-flex;align-items:center;gap:.55rem;
-  padding:.6rem 1rem;border-radius:10px;
-  border:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 50%,transparent);
-  background:color-mix(in srgb,var(--color-surface-2,#fff) 60%,transparent);
-  color:var(--fg,#334155);font-size:.8rem;font-weight:600;
-  transition:all .15s ease;
-}
-.adm-dl-btn-copy:hover{border-color:color-mix(in srgb,var(--color-brand-500,#6366f1) 50%,transparent);background:color-mix(in srgb,var(--color-brand-500,#6366f1) 8%,transparent);color:var(--color-brand-600,#4f46e5)}
-
-/* Footer */
-.adm-dl-footer{
-  position:relative;z-index:2;
-  display:flex;align-items:center;justify-content:flex-end;gap:.75rem;
-  padding:1rem 1.5rem 1.25rem;
-  border-top:1px solid color-mix(in srgb,var(--border,rgba(120,120,140,.35)) 40%,transparent);
-  background:color-mix(in srgb,var(--color-surface-2,#fff) 40%,transparent);
-  backdrop-filter:blur(20px);
-  -webkit-backdrop-filter:blur(20px);
-}
-
-/* Barra de scroll sutil */
-.adm-dl-body::-webkit-scrollbar{width:6px}
-.adm-dl-body::-webkit-scrollbar-track{background:transparent}
-.adm-dl-body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg-muted,#64748b) 25%,transparent);border-radius:3px}
-.adm-dl-body::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--fg-muted,#64748b) 45%,transparent)}
-
+/* Sin movimiento: todo aparece ya asentado (las pausas de animation-delay no las anula la regla global). */
 @media (prefers-reduced-motion:reduce){
-  .adm-dl-backdrop,.adm-dl-panel,.adm-dl-btn-close,.adm-dl-btn-primary,.adm-dl-btn-copy,.adm-dl-card{animation:none!important;transition:none!important}
-  .adm-dl-panel::before{animation:none!important;opacity:0!important}
+  .adt-scrim,.adt-panel,.adt-card,.adt-halo,.adt-medal-icon{animation:none}
+  .adt-ring{animation:none;stroke-dashoffset:0}
+  .adt-root.is-leaving .adt-panel{animation:none;opacity:0}
+}
+@media (max-width:560px){
+  .adt-grid{grid-template-columns:minmax(0,1fr)}
+  .adt-head{padding:1.25rem 3.5rem 1rem 1.1rem;gap:.85rem}
+  .adt-body{padding-inline:1.1rem}
+  .adt-foot{padding-inline:1.1rem}
+  .adt-hint{display:none}
+  .adt-kv-row{grid-template-columns:minmax(0,1fr)}
+  .adt-medal{width:3.5rem;height:3.5rem}
 }
 `;
 
@@ -358,157 +351,433 @@ function renderJson(value, indent=0){
   return `<span class="null">${escHtml(String(value))}</span>`;
 }
 
-/* Modal de inspección del detalle técnico (JSON completo) de una entrada de bitácora. Diseño premium. */
-function AuditDetailModal({ log, onClose, rt }) {
-  const { summary, raw } = formatDetail(log || { details: {}, action: "", entityType: "", entityId: "" }, rt);
-  const formatted = formatAction(log?.action || "", rt);
-  const actor = formatActor(log || {}, rt);
-  const ipLabel = formatIP(log?.ip || "", rt);
-  const dateStr = log?.createdAt ? new Date(log.createdAt).toLocaleString() : "-";
+/* ─── Ayudantes del modal de detalle ─────────────────────────────────────── */
 
-  const toneColors = {
-    green: "var(--color-success,#22c55e)",
-    amber: "var(--color-warning,#f59e0b)",
-    rose: "var(--color-danger,#ef4444)",
-    brand: "var(--color-brand-500,#6366f1)",
-    muted: "var(--fg-muted,#64748b)",
-  };
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const ADT_TONES = ["green", "amber", "rose", "brand", "muted"];
+
+/** Aplana el detalle (objeto anidado) en filas clave/valor legibles. Máx. 3 niveles y 80 filas. */
+function flattenDetails(value, prefix = "", depth = 0, out = []) {
+  if (out.length >= 80) return out;
+  if (value !== null && typeof value === "object") {
+    const isArr = Array.isArray(value);
+    if (isArr && value.every((v) => v === null || typeof v !== "object")) {
+      if (prefix) out.push({ path: prefix, value: value.length ? value.map((v) => String(v)).join(", ") : "[]" });
+      return out;
+    }
+    if (depth >= 3) {
+      if (prefix) out.push({ path: prefix, value: JSON.stringify(value) });
+      return out;
+    }
+    const entries = isArr ? value.map((v, i) => [String(i), v]) : Object.entries(value);
+    if (!entries.length) {
+      if (prefix) out.push({ path: prefix, value: isArr ? "[]" : "{}" });
+      return out;
+    }
+    for (const [k, v] of entries) {
+      const path = isArr ? `${prefix}[${k}]` : prefix ? `${prefix}.${k}` : k;
+      flattenDetails(v, path, depth + 1, out);
+    }
+    return out;
+  }
+  if (prefix) out.push({ path: prefix, value });
+  return out;
+}
+
+function FieldValue({ value, isEs }) {
+  if (value === null || value === undefined || value === "") return <span className="adt-nil">—</span>;
+  if (typeof value === "boolean") {
+    return (
+      <span className="adt-bool" data-v={String(value)}>
+        {value ? (isEs ? "Sí" : "Yes") : "No"}
+      </span>
+    );
+  }
+  if (typeof value === "number") return <span className="adt-mono">{value}</span>;
+  const s = String(value);
+  if (ISO_DATE_RE.test(s)) {
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return <span title={s}>{d.toLocaleString(isEs ? "es" : "en")}</span>;
+  }
+  return <>{s}</>;
+}
+
+function CopyBtn({ done, onClick, label }) {
+  return (
+    <button type="button" className="adt-copy" data-done={done ? "true" : undefined} onClick={onClick} aria-label={label} title={label}>
+      {done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** Texto relativo («hace 3 horas») para la fecha del registro. */
+function relativeTime(date, locale) {
+  const diff = (date.getTime() - Date.now()) / 1000;
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (abs < 60) return rtf.format(Math.round(diff), "second");
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
+  if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
+  if (abs < 2592000) return rtf.format(Math.round(diff / 86400), "day");
+  if (abs < 31536000) return rtf.format(Math.round(diff / 2592000), "month");
+  return rtf.format(Math.round(diff / 31536000), "year");
+}
+
+/* Modal de detalle de una entrada de bitácora — «Cristal tintado».
+   Cuadrícula con todo el registro: resumen, actor, IP, fecha, ID, objeto
+   afectado, campos del detalle y JSON (del detalle o del registro completo).
+   El tono sale de la acción (formatAction.tone); el medallón dibuja su anillo
+   alrededor del icono de la acción. Los estilos son DETAIL_MODAL_CSS (arriba). */
+function AuditDetailModal({ log, onClose, rt }) {
+  const { language } = useLanguage();
+  const isEs = language !== "en";
+  const L = (es, en) => (isEs ? es : en);
+  const locale = isEs ? "es" : "en";
+
+  const uid = useId();
+  const titleId = `${uid}-title`;
+  const leadId = `${uid}-lead`;
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const closeTimer = useRef(null);
+  const copyTimer = useRef(null);
+
+  const [leaving, setLeaving] = useState(false);
+  const [copied, setCopied] = useState(null);
+
+  const safeLog = log || {};
+  const { summary, raw } = formatDetail(
+    log || { details: {}, action: "", entityType: "", entityId: "" },
+    rt
+  );
+  const formatted = formatAction(safeLog.action || "", rt);
+  const actor = formatActor(safeLog, rt);
+  const ipLabel = formatIP(safeLog.ip || "", rt);
+  const system = isSystemAction(safeLog.action || "");
+
+  const created = useMemo(() => {
+    const d = safeLog.createdAt ? new Date(safeLog.createdAt) : null;
+    return d && !Number.isNaN(d.getTime()) ? d : null;
+  }, [safeLog.createdAt]);
+  const fullDate = created
+    ? created.toLocaleString(locale, { dateStyle: "long", timeStyle: "medium" })
+    : "-";
+  const relDate = useMemo(() => (created ? relativeTime(created, locale) : ""), [created, locale]);
+
+  // El detalle llega como texto JSON: se parsea sin que un valor raro rompa el modal.
+  const details = useMemo(() => {
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }, [raw]);
+  const fields = useMemo(() => flattenDetails(details), [details]);
+
+  const [jsonView, setJsonView] = useState(raw ? "details" : "record");
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const shown = jsonView === "record" || details === null ? safeLog : details;
+  const shownText = useMemo(
+    () => (jsonView === "record" || details === null ? JSON.stringify(safeLog, null, 2) : JSON.stringify(details, null, 2)),
+    [jsonView, details, safeLog]
+  );
+  const jsonHtml = useMemo(() => renderJson(shown), [shown]);
+  const collapsible = shownText.split("\n").length > 10;
+
+  const tone = ADT_TONES.includes(formatted.tone) ? formatted.tone : "muted";
+  const Icon = ACTION_ICONS[formatted.icon] ?? ACTION_ICONS.ScrollText;
+  const recordId = String(safeLog._id ?? "");
+  const initials =
+    (actor.primary || "?")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "?";
 
   useEffect(() => {
-    // Bloquear scroll del body mientras el modal está abierto
+    onCloseRef.current = onClose;
+  });
+
+  // Salida animada: se desmonta cuando termina la animación (180 ms).
+  const requestClose = useCallback(() => {
+    if (closeTimer.current) return;
+    setLeaving(true);
+    closeTimer.current = setTimeout(() => onCloseRef.current?.(), 180);
+  }, []);
+
+  // Foco en «Cerrar», trampa de foco, Escape, scroll de fondo bloqueado y foco devuelto al cerrar.
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+    closeRef.current?.focus({ preventScroll: true });
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        requestClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusables = panelRef.current?.querySelectorAll("button:not(:disabled)");
+      if (!focusables?.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.body.style.overflow = previousOverflow;
+      clearTimeout(closeTimer.current);
+      clearTimeout(copyTimer.current);
+      previouslyFocused?.focus?.();
     };
-  }, [onClose]);
+  }, [requestClose]);
 
-  if (!log) return null;
-
-  const copyJson = () => {
-    if (!raw) return;
-    navigator.clipboard.writeText(raw);
-    toast.success(rt("auditJsonCopied"));
+  const copy = async (text, key, message) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(null), 1600);
+      toast.success(message ?? L("Copiado", "Copied"));
+    } catch {
+      toast.error(L("No se pudo copiar", "Couldn't copy"));
+    }
   };
 
-  const initials = (actor.primary || "?")
-    .split(" ")
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  if (!log || typeof document === "undefined") return null;
 
   return createPortal(
     <>
       <style>{DETAIL_MODAL_CSS}</style>
-      <div
-        className="adm-dl-backdrop"
-        role="dialog"
-        aria-modal="true"
-        aria-label={rt("auditDialogLabel")}
-        onClick={(e) => e.target === e.currentTarget && onClose()}
-      >
-        <div className="adm-dl-panel">
-          <div className="adm-dl-header">
-            <div className="adm-dl-top">
-              <div className="adm-dl-left">
-                <span
-                  className="adm-dl-badge"
-                  style={{ color: toneColors[formatted.tone] ?? toneColors.muted, borderColor: "currentColor" }}
-                >
-                  {formatted.label}
+      <div className={`adt-root${leaving ? " is-leaving" : ""}`} data-tone={tone}>
+        <div className="adt-scrim" aria-hidden="true" onClick={requestClose} />
+
+        <div
+          ref={panelRef}
+          className="adt-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={summary ? leadId : undefined}
+        >
+          <span className="adt-grain" aria-hidden="true" />
+
+          <header className="adt-head">
+            <span className="adt-medal" aria-hidden="true">
+              <span className="adt-halo" />
+              <span className="adt-disc" />
+              <svg viewBox="0 0 72 72" fill="none">
+                <circle className="adt-track" cx="36" cy="36" r="32" />
+                <circle className="adt-ring" cx="36" cy="36" r="32" pathLength={1} />
+              </svg>
+              <span className="adt-medal-icon">{Icon}</span>
+            </span>
+
+            <div className="adt-titles">
+              <h2 id={titleId} className="adt-title">
+                {formatted.label}
+              </h2>
+              <div className="adt-meta">
+                <span className="adt-code" title={safeLog.action}>
+                  {safeLog.action || "-"}
                 </span>
-                <span className="adm-dl-date">{dateStr}</span>
+                {relDate && <span className="adt-when">{relDate}</span>}
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={rt("auditCloseDetail")}
-                className="adm-dl-btn-close"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
             </div>
 
-            <div className="adm-dl-title-row">
-              <div className={`adm-dl-title-icon ${formatted.tone === "muted" ? "muted" : ""}`} aria-hidden="true">
-                {(ACTION_ICONS[formatted.icon] ?? <ScrollText className="h-4 w-4" aria-hidden="true" />)}
-              </div>
-              <div>
-                <div className="adm-dl-title">{formatted.label}</div>
-                <div className="adm-dl-code" title={log.action}>{log.action || "-"}</div>
-              </div>
+            <button type="button" onClick={requestClose} aria-label={rt("auditCloseDetail")} className="adt-close">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="adt-body">
+            <div className="adt-grid">
+              {/* Resumen */}
+              <section className="adt-card adt-card--wide adt-card--lead" style={{ "--i": 0 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><ScrollText aria-hidden="true" /></span>
+                  {rt("auditSummary")}
+                </h3>
+                <p id={leadId} className="adt-lead">{summary || "-"}</p>
+              </section>
+
+              {/* Actor */}
+              <section className="adt-card" style={{ "--i": 1 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><UserRound aria-hidden="true" /></span>
+                  {rt("auditActor")}
+                </h3>
+                <div className="adt-actor">
+                  <span className="adt-avatar" aria-hidden="true">{initials}</span>
+                  <div className="min-w-0">
+                    <p className="adt-val">{actor.primary || rt("auditUnknownActor")}</p>
+                    {actor.secondary && <p className="adt-sub">{actor.secondary}</p>}
+                    {actor.entity && <p className="adt-sub">{actor.entity}</p>}
+                  </div>
+                </div>
+                {system && <span className="adt-sys">{L("Acción de sistema", "System action")}</span>}
+              </section>
+
+              {/* IP */}
+              <section className="adt-card" style={{ "--i": 2 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><Globe aria-hidden="true" /></span>
+                  {rt("auditIpLabel")}
+                </h3>
+                <div className="adt-row">
+                  <p className="adt-val adt-mono">{ipLabel || rt("auditIpNotRegistered")}</p>
+                  {safeLog.ip && (
+                    <CopyBtn
+                      done={copied === "ip"}
+                      onClick={() => copy(String(safeLog.ip), "ip")}
+                      label={L("Copiar IP", "Copy IP")}
+                    />
+                  )}
+                </div>
+              </section>
+
+              {/* Fecha y hora */}
+              <section className="adt-card" style={{ "--i": 3 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><Clock aria-hidden="true" /></span>
+                  {L("Fecha y hora", "Date & time")}
+                </h3>
+                <p className="adt-val">{fullDate}</p>
+                {relDate && <p className="adt-sub">{relDate}</p>}
+              </section>
+
+              {/* ID del registro */}
+              <section className="adt-card" style={{ "--i": 4 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><Hash aria-hidden="true" /></span>
+                  {L("ID del registro", "Record ID")}
+                </h3>
+                <div className="adt-row">
+                  <p className="adt-val adt-mono">{recordId || "-"}</p>
+                  {recordId && (
+                    <CopyBtn
+                      done={copied === "id"}
+                      onClick={() => copy(recordId, "id")}
+                      label={L("Copiar ID del registro", "Copy record ID")}
+                    />
+                  )}
+                </div>
+              </section>
+
+              {/* Objeto afectado */}
+              {(safeLog.entityType || safeLog.entityId) && (
+                <section className="adt-card adt-card--wide" style={{ "--i": 5 }}>
+                  <h3 className="adt-label">
+                    <span className="adt-label-icon"><Target aria-hidden="true" /></span>
+                    {L("Objeto afectado", "Affected object")}
+                  </h3>
+                  <dl className="adt-kv">
+                    {safeLog.entityType && (
+                      <div className="adt-kv-row">
+                        <dt>{L("tipo", "type")}</dt>
+                        <dd>{String(safeLog.entityType)}</dd>
+                      </div>
+                    )}
+                    {safeLog.entityId && (
+                      <div className="adt-kv-row">
+                        <dt>id</dt>
+                        <dd className="adt-row">
+                          <span className="adt-mono">{String(safeLog.entityId)}</span>
+                          <CopyBtn
+                            done={copied === "entity"}
+                            onClick={() => copy(String(safeLog.entityId), "entity")}
+                            label={L("Copiar ID del objeto", "Copy object ID")}
+                          />
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+              )}
+
+              {/* Campos del detalle */}
+              {fields.length > 0 && (
+                <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
+                  <h3 className="adt-label">
+                    <span className="adt-label-icon"><Files aria-hidden="true" /></span>
+                    {L("Campos del detalle", "Detail fields")}
+                    <span className="adt-label-end adt-mono">{fields.length}</span>
+                  </h3>
+                  <dl className="adt-kv">
+                    {fields.map((f) => (
+                      <div className="adt-kv-row" key={f.path}>
+                        <dt>{f.path}</dt>
+                        <dd><FieldValue value={f.value} isEs={isEs} /></dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+
+              {/* JSON técnico */}
+              <section className="adt-card adt-card--wide" style={{ "--i": 7 }}>
+                <h3 className="adt-label">
+                  <span className="adt-label-icon"><Braces aria-hidden="true" /></span>
+                  {rt("auditTechnicalData")}
+                  <span className="adt-label-end">
+                    {raw && (
+                      <span className="adt-tabs" role="group" aria-label={rt("auditTechnicalData")}>
+                        <button type="button" className="adt-tab" aria-pressed={jsonView === "details"} onClick={() => setJsonView("details")}>
+                          {L("Detalle", "Details")}
+                        </button>
+                        <button type="button" className="adt-tab" aria-pressed={jsonView === "record"} onClick={() => setJsonView("record")}>
+                          {L("Registro completo", "Full record")}
+                        </button>
+                      </span>
+                    )}
+                    <CopyBtn
+                      done={copied === "json"}
+                      onClick={() => copy(shownText, "json", rt("auditJsonCopied"))}
+                      label={rt("auditCopyJson")}
+                    />
+                  </span>
+                </h3>
+                <div className="adt-jsonwrap" data-collapsed={collapsible && !jsonOpen ? "true" : "false"}>
+                  <pre className="adt-json" dangerouslySetInnerHTML={{ __html: jsonHtml }} />
+                  {collapsible && (
+                    <button type="button" className="adt-more" aria-expanded={jsonOpen} onClick={() => setJsonOpen((v) => !v)}>
+                      {jsonOpen ? L("Contraer", "Collapse") : L("Ver todo", "Show all")}
+                      <ChevronDown aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </section>
             </div>
           </div>
 
-          <div className="adm-dl-body">
-            {/* Actor */}
-            <div className="adm-dl-card">
-              <div className="adm-dl-card-head">
-                <div className="adm-dl-card-icon"><UserRound className="h-4 w-4" aria-hidden="true" /></div>
-                <span className="adm-dl-card-label">{rt("auditActor")}</span>
-              </div>
-              <div className="adm-dl-card-body" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-                <div className="adm-dl-avatar">{initials}</div>
-                <div>
-                  <div className="adm-dl-value">{actor.primary || rt("auditUnknownActor")}</div>
-                  {actor.secondary && <div className="adm-dl-value muted">{actor.secondary}</div>}
-                  {actor.entity && <div className="adm-dl-value muted"><small>{actor.entity}</small></div>}
-                </div>
-              </div>
-            </div>
-
-            {/* IP */}
-            <div className="adm-dl-card">
-              <div className="adm-dl-card-head">
-                <div className="adm-dl-card-icon"><Globe className="h-4 w-4" aria-hidden="true" /></div>
-                <span className="adm-dl-card-label">{rt("auditIpLabel")}</span>
-              </div>
-              <div className="adm-dl-card-body">
-                <div className="adm-dl-value">{ipLabel || rt("auditIpNotRegistered")}</div>
-              </div>
-            </div>
-
-            {/* Resumen */}
-            <div className="adm-dl-card accent">
-              <div className="adm-dl-card-head">
-                <div className="adm-dl-card-icon"><ScrollText className="h-4 w-4" aria-hidden="true" /></div>
-                <span className="adm-dl-card-label">{rt("auditSummary")}</span>
-              </div>
-              <div className="adm-dl-card-body">
-                <div className="adm-dl-summary-text">{summary}</div>
-              </div>
-            </div>
-
-            {/* Datos técnicos */}
-            {raw && (
-              <div className="adm-dl-card">
-                <div className="adm-dl-card-head" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="adm-dl-card-label">{rt("auditTechnicalData")}</span>
-                  <button type="button" onClick={copyJson} className="adm-dl-btn-copy" title={rt("auditCopyJson")}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                    </svg>
-                    {rt("auditCopyJson")}
-                  </button>
-                </div>
-                <div className="adm-dl-json-wrap">
-                  <pre className="adm-dl-json" dangerouslySetInnerHTML={{ __html: renderJson(JSON.parse(raw)) }} />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="adm-dl-footer">
-            <button type="button" onClick={onClose} className="adm-dl-btn-primary">
+          <footer className="adt-foot">
+            <span className="adt-hint">
+              <kbd className="adt-kbd">Esc</kbd>
+              {L("para cerrar", "to close")}
+            </span>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={requestClose}
+              className="adt-btn btn-subtle btn-relief btn-hi btn-press btn-focus inline-flex items-center justify-center rounded-[14px] border px-6 py-2.5 text-sm font-semibold"
+            >
               {rt("auditClose")}
             </button>
-          </div>
+          </footer>
         </div>
       </div>
     </>,
