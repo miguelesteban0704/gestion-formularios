@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, Check, Fingerprint, Lock, ShieldCheck, Timer } from "lucide-react";
+import { Check, Fingerprint, Lock, ShieldCheck, Timer } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { Logo } from "../Logo.jsx";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher.jsx";
@@ -41,9 +41,9 @@ export function SuperAdminStage({ eyebrow, title, subtitle, role, children, foot
   const roleLabel = t(roleKey);
 
   const checks = [
-    { key: "verified", Icon: ShieldCheck, label: t("verifiedPortal") || (language === "es" ? "Portal verificado" : "Verified portal") },
-    { key: "tls", Icon: Lock, label: t("tlsEncryption") || (language === "es" ? "Cifrado TLS" : "TLS encryption") },
-    { key: "expiry", Icon: Timer, label: t("sessionExpiry") || (language === "es" ? "Sesión con expiración" : "Session expiry") },
+    { key: "verified", Icon: ShieldCheck, label: t("authVerifiedPortal") },
+    { key: "tls", Icon: Lock, label: t("authTlsEncryption") },
+    { key: "expiry", Icon: Timer, label: t("authSessionExpiry") },
   ];
 
   // El foco de luz se mueve escribiendo variables CSS directamente en el nodo:
@@ -152,7 +152,7 @@ export function SuperAdminStage({ eyebrow, title, subtitle, role, children, foot
                   <div className="sa-skel h-[46px] w-full" />
                   <div className="sa-skel h-[44px] w-full rounded-[20px]" />
                   <p className="pt-1 text-center text-xs text-muted">
-                    {language === "es" ? "Verificando acceso…" : "Verifying access…"}
+                    {t("accessVerifying")}
                   </p>
                 </div>
               ) : (
@@ -172,37 +172,174 @@ export function SuperAdminStage({ eyebrow, title, subtitle, role, children, foot
   );
 }
 
+/* ── Validación de campos vacíos ─────────────────────────────────────────── */
+
+// Usuario/correo: el espacio en blanco cuenta como vacío. Contraseña: solo si no hay caracteres.
+const isBlank = (value, isPassword) =>
+  isPassword ? String(value ?? "").length === 0 : String(value ?? "").trim().length === 0;
+
+const isBlankInput = (el) => isBlank(el.value, el.dataset.saKind === "password");
+
+// Sacudida breve cuando se intenta enviar con campos vacíos (Web Animations API: sin estado extra).
+function shakeElement(el) {
+  if (!el || typeof el.animate !== "function") return;
+  el.animate(
+    [
+      { transform: "translateX(0)" },
+      { transform: "translateX(-6px)" },
+      { transform: "translateX(5px)" },
+      { transform: "translateX(-3px)" },
+      { transform: "translateX(2px)" },
+      { transform: "translateX(0)" },
+    ],
+    { duration: 380, easing: "cubic-bezier(.36,.07,.19,.97)" }
+  );
+}
+
+/** Insignia de estado: disco esmeralda con check que se dibuja, o disco rojo con «!». */
+function StatusBadge({ state }) {
+  return (
+    <span className={`sa-status sa-status--${state}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <circle className="sa-st-disc" cx="12" cy="12" r="11" />
+        {state === "valid" ? (
+          <path className="sa-st-mark" d="M7.2 12.6l3.2 3.1 6.4-7" pathLength="1" />
+        ) : (
+          <>
+            <path className="sa-st-mark" d="M12 6.8v6" pathLength="1" />
+            <circle className="sa-st-dot" cx="12" cy="16.6" r="1.2" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function AlertGlyph() {
+  return (
+    <svg
+      className="sa-err-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 7.6v5.1" />
+      <path d="M12 16.3h.01" />
+    </svg>
+  );
+}
+
 /**
  * Campo propio del portal: cápsula de icono que se enciende con el foco,
- * toggle de contraseña y error inline con `role="alert"` +
- * `aria-invalid`/`aria-describedby`. No reutiliza AuthField para no tocar el
- * aspecto de /a/:slug.
+ * toggle de contraseña y validación visual.
+ *
+ * Validación (por defecto `required`, desactivable con `required={false}`):
+ *  - Vacío tras salir del campo o al intentar enviar → rojo + mensaje inline
+ *    (`role="alert"`, `aria-invalid`, `aria-describedby`).
+ *  - Con contenido → verde con check animado.
+ *  - Al enviar el <form> con algún campo vacío se cancela el envío, se marcan
+ *    todos los vacíos, se enfoca el primero y el `onSubmit` del padre no se ejecuta.
+ * Las props `error` (p. ej. credenciales incorrectas del servidor) y `valid`
+ * siguen mandando sobre la validación interna.
+ *
+ * No reutiliza AuthField para no tocar el aspecto de /a/:slug.
  */
-export function SaField({ label, icon: Icon, type = "text", error, valid, className, placeholder, ...props }) {
+export function SaField({
+  label,
+  icon: Icon,
+  type = "text",
+  error,
+  valid,
+  className,
+  placeholder,
+  required = true,
+  requiredMessage,
+  value,
+  onChange,
+  onBlur,
+  ...props
+}) {
+  const { language, t } = useLanguage();
+  const reduce = useReducedMotion();
   const [visible, setVisible] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [draft, setDraft] = useState(() => String(props.defaultValue ?? ""));
   const id = useId();
   const errId = `${id}-err`;
+  const fieldRef = useRef(null);
+  const inputRef = useRef(null);
   const isPassword = type === "password";
   const hasIcon = Boolean(Icon);
-  const isValid = valid && !error;
+
+  // Controlado (value del padre) o no controlado (lo seguimos con `draft`).
+  const current = value !== undefined ? String(value ?? "") : draft;
+  const blank = isBlank(current, isPassword);
+
+  const es = language === "es";
+  const requiredText =
+    requiredMessage ||
+    (typeof label === "string" && label.trim()
+      ? es
+        ? `El campo «${label}» es obligatorio.`
+        : `“${label}” is required.`
+      : es
+      ? "Este campo no puede estar vacío."
+      : "This field can't be empty.");
+
+  const message = error || (required && touched && blank ? requiredText : null);
+  const state = message ? "invalid" : valid || (required && !blank) ? "valid" : "idle";
+
+  // Intento de envío: marca los vacíos, enfoca el primero y frena el onSubmit del padre.
+  useEffect(() => {
+    const input = inputRef.current;
+    const form = input?.form;
+    if (!form || !required) return undefined;
+    const guard = (event) => {
+      if (!isBlankInput(input)) return;
+      setTouched(true);
+      event.preventDefault();
+      event.stopPropagation();
+      const firstBlank = [...form.querySelectorAll("[data-sa-required]")].find(isBlankInput);
+      if (firstBlank === input) input.focus();
+      if (!reduce) shakeElement(fieldRef.current);
+    };
+    form.addEventListener("submit", guard, true);
+    return () => form.removeEventListener("submit", guard, true);
+  }, [required, reduce]);
+
+  const handleChange = (event) => {
+    if (value === undefined) setDraft(event.target.value);
+    onChange?.(event);
+  };
+
+  const handleBlur = (event) => {
+    setTouched(true);
+    onBlur?.(event);
+  };
 
   // Placeholders por defecto según el tipo
   const defaultPlaceholder = isPassword
     ? "••••••••"
     : type === "email"
-    ? "correo@ejemplo.com"
-    : "Escribe aquí...";
+    ? t("accessExampleEmail")
+    : t("accessWriteHere");
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("sa-group space-y-1.5", state !== "idle" && `sa-group--${state}`, className)}>
       <label htmlFor={id} className="sa-label">
         {label}
       </label>
       <span
+        ref={fieldRef}
         className={cn(
           "sa-field relative block",
-          isValid && "sa-field--valid",
-          error && "sa-field--invalid"
+          isPassword && "sa-field--pw",
+          state === "valid" && "sa-field--valid",
+          state === "invalid" && "sa-field--invalid"
         )}
       >
         {hasIcon && (
@@ -212,27 +349,35 @@ export function SaField({ label, icon: Icon, type = "text", error, valid, classN
         )}
         <input
           id={id}
+          ref={inputRef}
           type={isPassword && visible ? "text" : type}
           {...props}
+          value={value}
+          onChange={handleChange}
+          onBlur={handleBlur}
           placeholder={placeholder || defaultPlaceholder}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errId : undefined}
+          aria-required={required || undefined}
+          aria-invalid={state === "invalid" ? true : undefined}
+          aria-describedby={state === "invalid" ? errId : undefined}
+          data-sa-kind={isPassword ? "password" : "text"}
+          data-sa-required={required ? "true" : undefined}
           className={cn(
             "sa-input py-3",
-            hasIcon ? "pl-12 pr-3" : "px-3.5",
-            isPassword && "pr-12"
+            hasIcon ? "pl-12" : "pl-3.5",
+            isPassword ? "pr-[4.75rem]" : "pr-11"
           )}
         />
+        {state !== "idle" && <StatusBadge key={state} state={state} />}
         {isPassword && (
           <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
             <PasswordToggle visible={visible} onToggle={() => setVisible((v) => !v)} />
           </span>
         )}
       </span>
-      {error && (
+      {state === "invalid" && (
         <p id={errId} role="alert" tabIndex={-1} className="sa-err">
-          <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>{error}</span>
+          <AlertGlyph />
+          <span>{message}</span>
         </p>
       )}
     </div>

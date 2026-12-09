@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Mail, KeyRound, UserRound, UserPlus, AlertCircle, UserCheck, ArrowLeft, ScrollText, ShieldAlert } from "lucide-react";
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
+import { useRoleT } from "../lib/roleI18n.js";
 import { homePathForRole } from "../lib/roles.js";
 import { rememberAccessDoor } from "../lib/accessDoor.js";
 import { AuthCard, AuthField } from "../components/auth/AuthCard.jsx";
@@ -16,7 +17,7 @@ import { accessLoginPath } from "../lib/routes.js";
 import { StatusModal } from "../components/ui/Modal.tsx";
 
 /** Loader de respaldo por si falla PageLoader. */
-function FallbackLoader() {
+function FallbackLoader({ t }) {
   return (
     <div
       className="flex flex-col items-center justify-center gap-3 py-24"
@@ -25,7 +26,7 @@ function FallbackLoader() {
       aria-busy="true"
     >
       <div className="h-10 w-10 animate-spin rounded-full border-3 border-brand-500 border-t-transparent" />
-      <p className="text-sm text-muted">Cargando…</p>
+      <p className="text-sm text-muted">{t("accessLoading")}</p>
     </div>
   );
 }
@@ -35,7 +36,7 @@ function notifyAuthSceneSubmit(submitting) {
 }
 
 /**
- * Puerta de administración por entidad y rol: `/a/:slug?ctx=...`.
+ * Puerta de administraciÃ³n por entidad y rol: `/a/:slug?ctx=...`.
  * Resuelve el contexto (entidad + rol precargados) y pide credenciales
  * locales. El slug aleatorio + el sello cifrado ya se validaron en el backend.
  */
@@ -43,7 +44,7 @@ export default function AccessLogin() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { language, t } = useLanguage();
-  const rt = t;
+  const rt = useRoleT();
   const { loginLocal, restoreWithToken } = useAuth();
   const [ctx, setCtx] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -55,13 +56,11 @@ export default function AccessLogin() {
   const [registration, setRegistration] = useState({ name: "", email: "", username: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const isSpanish = language === "es";
-
   const registrationAvailable = ctx?.registrationAvailable;
   // Estado para el email esperado del usuario asociado a esta URL de acceso
   const [expectedRecoveryEmail, setExpectedRecoveryEmail] = useState("");
 
-  // Estados para alertas de retención de bitácora (solo super_admin)
+  // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
   const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
   const [auditRetentionStatus, setAuditRetentionStatus] = useState(null);
@@ -116,12 +115,12 @@ export default function AccessLogin() {
       setAuditRetentionStatus(data);
       // Alerta 1: SIEMPRE mostrar modal con conteo actual de registros al entrar super_admin
       setAuditCountModalOpen(true);
-      // Alerta 2: Modal de auto-purga si YA se ejecutó alguna vez (mostrar última ejecución)
+      // Alerta 2: Modal de auto-purga si YA se ejecutÃ³ alguna vez (mostrar Ãºltima ejecuciÃ³n)
       if (data?.lastRun && data.lastRunCount > 0) {
         setAuditAutoPurgeModalOpen(true);
       }
     } catch (err) {
-      console.error("[AccessLogin] Error cargando retención de bitácora:", err);
+      console.error("[AccessLogin] Error cargando retenciÃ³n de bitÃ¡cora:", err);
     } finally {
       setAuditLoading(false);
     }
@@ -142,7 +141,7 @@ export default function AccessLogin() {
         t,
       });
 
-      // Si es super_admin, cargar estado de retención y mostrar alertas
+      // Si es super_admin, cargar estado de retenciÃ³n y mostrar alertas
       if (user?.role === "super_admin") {
         await loadAuditRetentionStatus();
       }
@@ -174,7 +173,7 @@ export default function AccessLogin() {
       });
       const user = await restoreWithToken(account.token);
       rememberAccessDoor((user || account.user)?.role, slug);
-      toast.success(isSpanish ? "Cuenta creada" : "Account created");
+      toast.success(t("accessAccountCreated"));
       const entitySlug = ctx?.entity?.code;
       navigate(homePathForRole(user || account.user, language, entitySlug), { replace: true });
     } catch (err) {
@@ -192,11 +191,7 @@ export default function AccessLogin() {
     notifyAuthSceneSubmit(true);
     try {
       await localAuthApi.reset(resetToken, password);
-      toast.success(
-        isSpanish
-          ? "Contraseña actualizada. Ya puedes iniciar sesión."
-          : "Password updated. You can sign in now.",
-      );
+      toast.success(t("accessPasswordUpdated"));
       setPassword("");
       setMode("login");
     } catch (err) {
@@ -215,13 +210,13 @@ export default function AccessLogin() {
     document.getElementById(nextMode === "login" ? "entity-login-tab" : "entity-register-tab")?.focus();
   };
 
-  if (status === "loading") return <FallbackLoader />;
+  if (status === "loading") return <FallbackLoader t={t} />;
   if (status === "invalid") {
     return (
       <AuthCard
-        eyebrow={language === "es" ? "Acceso" : "Access"}
-        title="URL de acceso no válida"
-        subtitle="Pide a tu administrador un enlace vigente."
+        eyebrow={t("accessPortalEyebrow")}
+        title={t("accessInvalidUrlTitle")}
+        subtitle={t("accessInvalidUrlSubtitle")}
         footer={<Link to="/" className="transition hover:text-fg">{rt("backToSite")}</Link>}
       >
         <div />
@@ -231,33 +226,29 @@ export default function AccessLogin() {
   if (status !== "ready") {
     return (
       <AuthCard
-        eyebrow={language === "es" ? "Acceso" : "Access"}
-        title="Error inesperado"
-        subtitle="No se pudo cargar la página de acceso. Recarga o contacta al administrador."
+        eyebrow={t("accessPortalEyebrow")}
+        title={t("accessUnexpectedErrorTitle")}
+        subtitle={t("accessUnexpectedErrorBody")}
         footer={<Link to="/" className="transition hover:text-fg">{rt("backToSite")}</Link>}
       >
         <div className="flex items-center gap-2 text-sm text-warning" role="alert">
           <AlertCircle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-          Estado: {status}
+          {t("accessStatusLabel")}: {status}
         </div>
       </AuthCard>
     );
   }
 
-  /* Restablecimiento por token: el enlace del correo de recuperación trae
-     el token, así que esta pantalla pide la contraseña nueva y su repetición.
+  /* Restablecimiento por token: el enlace del correo de recuperaciÃ³n trae
+     el token, asÃ­ que esta pantalla pide la contraseÃ±a nueva y su repeticiÃ³n.
      Al guardar, localReset devuelve la puerta vigente del usuario y lo lleva
-     allí a iniciar sesión. */
+     allÃ­ a iniciar sesiÃ³n. */
   if (mode === "reset" && resetToken) {
     return (
       <AuthCard
-        eyebrow={isSpanish ? "Acceso" : "Access"}
-        title={isSpanish ? "Establecer contraseña" : "Set password"}
-        subtitle={
-          isSpanish
-            ? "Elige una contraseña nueva para tu cuenta."
-            : "Choose a new password for your account."
-        }
+        eyebrow={t("accessPortalEyebrow")}
+        title={t("accessSetPasswordTitle")}
+        subtitle={t("accessSetPasswordSubtitle")}
         entity={ctx?.entity}
         role={ctx?.role}
         footer={
@@ -268,7 +259,7 @@ export default function AccessLogin() {
               onClick={() => setMode("login")}
               className="text-sm text-muted transition hover:text-fg"
             >
-              {isSpanish ? "Volver al login" : "Back to sign in"}
+              {t("accessBackToLogin")}
             </button>
           </div>
         }
@@ -282,7 +273,7 @@ export default function AccessLogin() {
           fallbackLabel={(
             <>
               <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-              {isSpanish ? "Volver al acceso" : "Back to access"}
+              {t("accessBackToAccess")}
             </>
           )}
           fallbackAction={() => {
@@ -297,10 +288,8 @@ export default function AccessLogin() {
     <>
     <AuthCard
       eyebrow={language === "es" ? "Acceso" : "Access"}
-      title={mode === "register" ? (isSpanish ? "Crear cuenta" : "Create account") : rt("loginWithAccount")}
-      subtitle={mode === "register"
-        ? (isSpanish ? "Tu entidad y tu rol quedan asociados a este enlace." : "Your entity and role are bound to this link.")
-        : undefined}
+      title={mode === "register" ? t("accessCreateAccount") : rt("loginWithAccount")}
+      subtitle={mode === "register" ? t("accessRegisterSubtitle") : undefined}
       entity={ctx?.entity}
       role={ctx?.role}
       footer={<Link to="/" className="transition hover:text-fg">{rt("backToSite")}</Link>}
@@ -323,7 +312,7 @@ export default function AccessLogin() {
         </div>
       )}
       {registrationAvailable && mode !== "reset" && (
-        <div role="tablist" aria-label={isSpanish ? "Acceso a la entidad" : "Entity access"} className="mb-5 grid grid-cols-2 rounded-xl border border-[var(--border)] bg-surface-2/70 p-1">
+        <div role="tablist" aria-label={t("accessEntityAccessAria")} className="mb-5 grid grid-cols-2 rounded-xl border border-[var(--border)] bg-surface-2/70 p-1">
           <button
             type="button"
             role="tab"
@@ -335,7 +324,7 @@ export default function AccessLogin() {
             onKeyDown={handleTabKeyDown}
             className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${mode === "login" ? "bg-surface text-fg shadow-soft" : "text-muted hover:text-fg"}`}
           >
-            {isSpanish ? "Iniciar sesión" : "Sign in"}
+            {t("accessSignInTab")}
           </button>
           <button
             type="button"
@@ -348,7 +337,7 @@ export default function AccessLogin() {
             onKeyDown={handleTabKeyDown}
             className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${mode === "register" ? "bg-surface text-fg shadow-soft" : "text-muted hover:text-fg"}`}
           >
-            {isSpanish ? "Registrarse" : "Register"}
+            {t("accessRegisterTab")}
           </button>
         </div>
       )}
@@ -358,9 +347,9 @@ export default function AccessLogin() {
         aria-labelledby={registrationAvailable ? (mode === "register" ? "entity-register-tab" : "entity-login-tab") : undefined}
       >
         {mode === "register" && registrationAvailable ? (
-          <form onSubmit={submitRegistration} className="space-y-3">
+          <form noValidate onSubmit={submitRegistration} className="space-y-3">
             <AuthField
-              label={isSpanish ? "Nombre completo" : "Full name"}
+              label={t("accessFullName")}
               icon={UserRound}
               name="name"
               value={registration.name}
@@ -369,10 +358,10 @@ export default function AccessLogin() {
               minLength={2}
               maxLength={120}
               autoComplete="name"
-              placeholder="Juan Pérez"
+              placeholder={t("accessFullNamePlaceholder")}
             />
             <AuthField
-              label={isSpanish ? "Correo electrónico" : "Email address"}
+              label={t("accessEmailLabel")}
               icon={Mail}
               type="email"
               name="email"
@@ -381,10 +370,10 @@ export default function AccessLogin() {
               required
               maxLength={160}
               autoComplete="email"
-              placeholder="correo@ejemplo.com"
+              placeholder={t("accessExampleEmail")}
             />
             <AuthField
-              label={isSpanish ? "Usuario (opcional)" : "Username (optional)"}
+              label={t("accessUsernameOptional")}
               icon={UserPlus}
               name="username"
               value={registration.username}
@@ -393,7 +382,7 @@ export default function AccessLogin() {
               maxLength={40}
               pattern="[a-z0-9._\\-]+"
               autoComplete="username"
-              placeholder="juanperez"
+              placeholder={t("accessUsernamePlaceholder")}
             />
             <AuthField
               label={rt("password")}
@@ -410,12 +399,12 @@ export default function AccessLogin() {
             />
             <Button type="submit" loading={busy} className="w-full justify-center">
               <UserPlus className="h-4 w-4" strokeWidth={1.5} />
-              {isSpanish ? "Crear cuenta" : "Create account"}
+              {t("accessCreateAccount")}
             </Button>
           </form>
         ) : (
-          <form onSubmit={submit} className="space-y-3">
-            <AuthField label={rt("emailOrUser")} icon={Mail} name="username" data-auth-email="true" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" type="text" placeholder={isSpanish ? "usuario@ejemplo.com" : "user@example.com"} />
+          <form noValidate onSubmit={submit} className="space-y-3">
+            <AuthField label={rt("emailOrUser")} icon={Mail} name="username" data-auth-email="true" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" type="text" placeholder={t("accessIdentifierPlaceholder")} />
             <AuthField label={rt("password")} icon={KeyRound} name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" placeholder="••••••••" />
             <Button type="submit" loading={busy} className="w-full justify-center">
               <KeyRound className="h-4 w-4" strokeWidth={1.5} /> {rt("signIn")}
@@ -444,7 +433,7 @@ export default function AccessLogin() {
       expectedEmail={expectedRecoveryEmail}
     />
 
-    {/* Alerta 1: Modal de conteo de registros en la bitácora */}
+    {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}
     {auditCountModalOpen && (
       <StatusModal
         open={auditCountModalOpen}
@@ -458,12 +447,12 @@ export default function AccessLogin() {
               frequencyDays: auditRetentionStatus.frequencyDays,
               windowDays: auditRetentionStatus.windowDays,
             })}
-            {!auditRetentionStatus && (isSpanish ? "Cargando..." : "Loading...")}
+            {!auditRetentionStatus && t("accessLoading")}
           </>
         }
         size="md"
         headerPt="pt-10"
-        actionText={isSpanish ? "Entendido" : "Understood"}
+        actionText={t("authUnderstood")}
         onAction={() => setAuditCountModalOpen(false)}
         orb={
           <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
@@ -493,7 +482,7 @@ export default function AccessLogin() {
         }
         size="md"
         headerPt="pt-10"
-        actionText={isSpanish ? "Entendido" : "Understood"}
+        actionText={t("authUnderstood")}
         onAction={() => setAuditAutoPurgeModalOpen(false)}
         orb={
           <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-warning)" }} aria-hidden="true">

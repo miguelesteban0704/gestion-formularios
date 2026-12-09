@@ -1,5 +1,26 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Login entidad/formularios: misma validación visual que SuperAdmin (sin burbuja nativa)
+
+**Objetivo (petición del usuario):** aplicar en las páginas de login del gestor de entidad y del gestor de formularios (`/a/:slug`, `AuthCard`) el mismo sistema de validación que ya funciona en `SuperAdminStage`: icono verde al escribir, rojo al dejar vacío, azul de marca al enfocar, insignia de estado y mensaje inline — sin la validación por defecto del navegador.
+
+**Causa raíz:** `AuthField` pasaba `required` como atributo nativo al `<input>` y los formularios no eran `noValidate` (el registro además usa `type=email`/`pattern`/`minLength`): el navegador mostraba su burbuja y bloqueaba el submit antes de que corriera el `onSubmit` de React. Además `AuthField` no tenía estado `touched`/válido/inválido ni insignia, y no existían reglas CSS `.ac-field-box--valid`/`--invalid`.
+
+**Cambios (frontend, 5 archivos):**
+- `src/components/auth/AuthCard.jsx` — `AuthField` espejo de `SaField`: props `error`, `valid`, `className`, `required`, `requiredMessage`, `value`, `onChange`, `onBlur`; `required` solo como `aria-required` + `data-ac-required` (nunca atributo nativo, igual que `SaField`); guarda de submit en captura que marca los vacíos, enfoca el primero, sacude el campo (respeta `prefers-reduced-motion`) y frena el `onSubmit` del padre; insignia `AcStatusBadge` y mensaje `role="alert"`; placeholders por defecto vía `t()`. `required` vale `false` por defecto para no romper el campo de usuario opcional del registro.
+- `src/index.css` — bloque nuevo al final (tras las reglas `.sa-*`): variables `--ac-ok`/`--ac-bad` en `.auth-stage` (+ variante dark), icono verde/rojo con SVG blanco también al enfocar, anillo y resplandor en `.ac-field-box` con `border-radius: 16px` y sin outline (apaga el punteado de foco de la variante «form» en los estados), insignia, `.ac-err`, autofill y movimiento reducido. Además la pastilla del icono (sobre/e «envelope» y llave) pasa a circular (`border-radius: 50%`) en ambos roles, gestor de formularios incluido (antes solo «entity» era redondo).
+- `src/pages/AccessLogin.jsx` — `noValidate` en los formularios de login y registro.
+- `src/pages/LocalLogin.jsx` — `noValidate` en login y «¿Olvidaste tu contraseña?» (paridad con SuperAdmin).
+- `src/components/auth/SetPasswordForm.jsx` — `noValidate` (formulario compartido, también dentro de `AuthCard`).
+
+**Contrato de datos intacto:** sin cambios de backend, endpoints, persistencia ni lógica de autenticación; `AuthField` conserva su API previa (`label`/`icon`/`type`/`placeholder`/resto al `<input>`) y los campos sin `required` siguen siendo opcionales.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores
+- `npm run build` → exit 0 (reglas `ac-*` presentes en el CSS compilado)
+- `oxlint` en los archivos tocados → 0 errores (solo warnings preexistentes)
+- `qa:brand` → TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente)
+
 ### 2026-12-01 — Bandeja de entidades: integrar textos al LanguageContext
 
 **Objetivo (petición del usuario):** en la página de entidades del super_admin (`/panel-gestion/entidades`), varios textos estaban hardcodeados y no se traducían al cambiar de idioma: el título y subtítulo de la página, las tarjetas de resumen (Entidades, Categorías en uso, Inactivas), el placeholder del buscador, la opción por defecto del select de categorías («Todas las categorías»), y el contador del resumen («entidades en el catálogo»).

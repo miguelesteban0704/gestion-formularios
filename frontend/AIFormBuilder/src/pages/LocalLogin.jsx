@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Mail, KeyRound, ArrowLeft, Send, Check, ScrollText, ShieldAlert } from "lucide-react";
@@ -6,6 +6,7 @@ import { z } from "zod";
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
+import { useRoleT } from "../lib/roleI18n.js";
 import { homePathForRole } from "../lib/roles.js";
 import { LOGIN_PORTAL_SLUG } from "../lib/routes.js";
 import { SuperAdminStage, SaField } from "../components/auth/SuperAdminStage.jsx";
@@ -17,15 +18,15 @@ import NotFound from "./NotFound.jsx";
 import { useOfflineGuard } from "../lib/connectivity.js";
 
 /**
- * Portal oculto del super_admin: URL fija, el nombre del sitio en español
- * ("Formularios con IA") + la marca `loginadmin`. No se enlaza desde ningún
+ * Portal oculto del super_admin: URL fija, el nombre del sitio en espaÃ±ol
+ * ("Formularios con IA") + la marca `loginadmin`. No se enlaza desde ningÃºn
  * sitio; el backend valida el slug y un fallo cae al 404 como cualquier
- * página que no existe.
+ * pÃ¡gina que no existe.
  *
- * El slug se declara en `lib/routes.js`, que es la única fuente: quien lo
- * necesita además de esta página es `AuthContext` (vuelve a esta puerta al
- * cerrar la sesión del super_admin) y el contexto no puede importar ESTA
- * página sin crear un ciclo. El espejo del servidor es `LOGIN_PORTAL_SLUG`
+ * El slug se declara en `lib/routes.js`, que es la Ãºnica fuente: quien lo
+ * necesita ademÃ¡s de esta pÃ¡gina es `AuthContext` (vuelve a esta puerta al
+ * cerrar la sesiÃ³n del super_admin) y el contexto no puede importar ESTA
+ * pÃ¡gina sin crear un ciclo. El espejo del servidor es `LOGIN_PORTAL_SLUG`
  * de `utils/bootstrap.js`.
  */
 export { LOGIN_PORTAL_SLUG };
@@ -36,7 +37,7 @@ const BTN_PREMIUM =
 export default function LocalLogin() {
   const navigate = useNavigate();
   const { language, t } = useLanguage();
-  const rt = t;
+  const rt = useRoleT();
   const { loginLocal } = useAuth();
   const params = new URLSearchParams(window.location.search);
   const resetToken = params.get("token");
@@ -57,7 +58,7 @@ export default function LocalLogin() {
   const [superAdminEmail, setSuperAdminEmail] = useState("");
   const [offlineError, setOfflineError] = useState(null);
 
-  // Estados para alertas de retención de bitácora (solo super_admin)
+  // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
   const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
   const [auditRetentionStatus, setAuditRetentionStatus] = useState(null);
@@ -69,16 +70,16 @@ export default function LocalLogin() {
 
   /* El portal solo existe si el backend reconoce el slug fijo.
    *
-   * CON un token de activación el sondeo NO se hace: esta página es la puerta
-   * de «establecer contraseña» que llega por correo, y el token ya identifica la
-   * cuenta. Si el sondeo se usara como puerta, un fallo puntual —backend caído,
-   * red, TLS, CORS— le enseñaría al usuario un «página no encontrada» sin salida
+   * CON un token de activaciÃ³n el sondeo NO se hace: esta pÃ¡gina es la puerta
+   * de "establecer contraseña" que llega por correo, y el token ya identifica la
+   * cuenta. Si el sondeo se usara como puerta, un fallo puntual â€”backend caÃ­do,
+   * red, TLS, CORS) le enseñaría al usuario una "página no encontrada" sin salida
    * ni reintento, justo cuando acaba de hacer clic en su correo. El token
-   * caducado o inválido lo rechaza el envío, con un mensaje claro.
+   * caducado o invÃ¡lido lo rechaza el envÃ­o, con un mensaje claro.
    *
-   * SIN token el sondeo sí manda: es lo que mantiene oculta la puerta del
-   * super_admin, así que un fallo de red no puede revelarla. Se reintenta una
-   * vez para que un blip aislado no le oculte la puerta a quien sí la conoce. */
+   * SIN token el sondeo sÃ­ manda: es lo que mantiene oculta la puerta del
+   * super_admin, asÃ­ que un fallo de red no puede revelarla. Se reintenta una
+   * vez para que un blip aislado no le oculte la puerta a quien sÃ­ la conoce. */
   useEffect(() => {
     if (resetToken) {
       setPortalOk(true);
@@ -89,7 +90,7 @@ export default function LocalLogin() {
     setChecking(true);
 
     /* El portal del super_admin es FIJO. El login va a /formularios-con-ia-loginadmin,
-     * nunca a una URL dinámica generada por azar. La página LocalLogin ya no
+     * nunca a una URL dinÃ¡mica generada por azar. La pÃ¡gina LocalLogin ya no
      * redirige; solo verifica y muestra el formulario. */
     accessApi
       .getLoginPortalSlug()
@@ -100,8 +101,8 @@ export default function LocalLogin() {
           setPortalOk(true);
           setChecking(false);
         } else {
-          // Si no coincide, algo está mal con el backend: mostrar error
-          // pero NO redirigir a URL dinámica (el usuario pidió fijo).
+          // Si no coincide, algo estÃ¡ mal con el backend: mostrar error
+          // pero NO redirigir a URL dinÃ¡mica (el usuario pidiÃ³ fijo).
           console.error("Portal slug mismatch:", slugFromServer, "expected:", LOGIN_PORTAL_SLUG);
           setPortalOk(false);
           setChecking(false);
@@ -110,8 +111,8 @@ export default function LocalLogin() {
       .catch((err) => {
         if (!cancelado) {
           console.error("Portal check failed:", err);
-          // Si el backend está caído, asumimos que el portal está bien
-          // porque es fijo: mostramos la página (no redirigimos a /a/*).
+          // Si el backend estÃ¡ caÃ­do, asumimos que el portal estÃ¡ bien
+          // porque es fijo: mostramos la pÃ¡gina (no redirigimos a /a/*).
           setPortalOk(true);
           setChecking(false);
         }
@@ -122,10 +123,10 @@ export default function LocalLogin() {
     };
   }, [resetToken]);
 
-  /* Carga el correo del Super Admin desde el backend (endpoint público) para
-     validar la recuperación de acceso. Solo se pide una vez que el portal está
-     confirmado. Si no está configurado o falla la petición, no se bloquea el
-     envío (se asume que no hay restricción de correo esperado). */
+  /* Carga el correo del Super Admin desde el backend (endpoint pÃºblico) para
+     validar la recuperaciÃ³n de acceso. Solo se pide una vez que el portal estÃ¡
+     confirmado. Si no estÃ¡ configurado o falla la peticiÃ³n, no se bloquea el
+     envÃ­o (se asume que no hay restricciÃ³n de correo esperado). */
   useEffect(() => {
     if (!portalOk) return;
     let cancelado = false;
@@ -143,18 +144,18 @@ export default function LocalLogin() {
   }, [portalOk]);
 
   /* Los errores de submit solo se muestran como toast (alerta de dialogo),
-   * nunca como banner dentro de la tarjeta de autenticación. */
+   * nunca como banner dentro de la tarjeta de autenticaciÃ³n. */
 
   const submitLogin = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
       const user = await loginLocal(identifier, password, { slug: LOGIN_PORTAL_SLUG, ctx: ctxParam });
-      /* El acceso se avisa con la insignia del rol: es el evento más raro y
-         de más consecuencia del sitio —habilita gestión de cuentas,
-         entidades, URLs y formularios— así que lleva su propio icono, la
-         etiqueta del rol y dice por dónde entró. Vale para los tres roles
-         de gestión; el resto (legacy) conserva el toast de siempre. */
+      /* El acceso se avisa con la insignia del rol: es el evento mÃ¡s raro y
+         de mÃ¡s consecuencia del sitio â€”habilita gestiÃ³n de cuentas,
+         entidades, URLs y formulariosâ€” asÃ­ que lleva su propio icono, la
+         etiqueta del rol y dice por dÃ³nde entrÃ³. Vale para los tres roles
+         de gestiÃ³n; el resto (legacy) conserva el toast de siempre. */
       if (user?.role) {
         notifyAuthAlert({
           name: user?.name,
@@ -164,7 +165,7 @@ export default function LocalLogin() {
           t,
         });
 
-        // Si es super_admin, cargar estado de retención y mostrar alertas
+        // Si es super_admin, cargar estado de retenciÃ³n y mostrar alertas
         if (user?.role === "super_admin") {
           await loadAuditRetentionStatus();
         }
@@ -190,12 +191,12 @@ export default function LocalLogin() {
       setAuditRetentionStatus(data);
       // Alerta 1: SIEMPRE mostrar modal con conteo actual de registros al entrar super_admin
       setAuditCountModalOpen(true);
-      // Alerta 2: Modal de auto-purga si YA se ejecutó alguna vez (mostrar última ejecución)
+      // Alerta 2: Modal de auto-purga si YA se ejecutÃ³ alguna vez (mostrar Ãºltima ejecuciÃ³n)
       if (data?.lastRun && data.lastRunCount > 0) {
         setAuditAutoPurgeModalOpen(true);
       }
     } catch (err) {
-      console.error("[LocalLogin] Error cargando retención de bitácora:", err);
+      console.error("[LocalLogin] Error cargando retenciÃ³n de bitÃ¡cora:", err);
     } finally {
       setAuditLoading(false);
     }
@@ -205,18 +206,18 @@ export default function LocalLogin() {
     setMode(next);
   };
 
-  /* Schema de validación de correo para el modo forgot (doble refinado):
-   * 1. Formato de email obligatorio y válido
-   * 2. Validación simplificada para SuperAdmin (sin expectedEmail del backend) */
+  /* Schema de validaciÃ³n de correo para el modo forgot (doble refinado):
+   * 1. Formato de email obligatorio y vÃ¡lido
+   * 2. ValidaciÃ³n simplificada para SuperAdmin (sin expectedEmail del backend) */
   const emailSchema = z
     .string()
-    .min(1, isSpanish ? "Correo obligatorio" : "Email required")
+    .min(1, t("recoveryEmailRequired"))
     .refine(
       (value) => {
         // Validate email format
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
       },
-      isSpanish ? "Introduce una dirección de correo válida" : "Introduce a valid email address"
+      t("recoveryEmailInvalid")
     )
     .refine(
       (value) => {
@@ -224,7 +225,7 @@ export default function LocalLogin() {
         // asi que solo validamos el formato. El segundo refine siempre pasa.
         return true;
       },
-      isSpanish ? "Introduce una dirección de correo válida" : "Introduce a valid email address"
+      t("recoveryEmailInvalid")
     );
 
   const validateEmail = (valueToValidate) => {
@@ -235,7 +236,7 @@ export default function LocalLogin() {
   };
 
   /* Validez del email en tiempo real (formato).
-     Se calcula en el render para desbloquear el botón en cuanto el usuario escribe
+     Se calcula en el render para desbloquear el botÃ³n en cuanto el usuario escribe
      el correo correcto, sin depender de emailTouched. */
   const isEmailValid = emailSchema.safeParse(email).success;
 
@@ -249,28 +250,28 @@ export default function LocalLogin() {
   };
 
   /* El error de formato solo se muestra una vez el usuario sale del campo
-     (blur) o al enviar, no mientras está escribiendo el dominio. */
+     (blur) o al enviar, no mientras estÃ¡ escribiendo el dominio. */
   const handleEmailBlur = () => {
     setEmailTouched(true);
     validateEmail(email);
   };
 
-  /* `onChange` también se dispara al pegar (paste) en React, así que la
-     validación es instantánea tanto al escribir como al pegar. */
+  /* `onChange` tambiÃ©n se dispara al pegar (paste) en React, asÃ­ que la
+     validaciÃ³n es instantÃ¡nea tanto al escribir como al pegar. */
   const handleEmailPaste = () => {
     setEmailTouched(true);
     validateEmail(email);
   };
 
-  /* Cierra el modal premium de recuperación y pasa al modo restablecer
-     contraseña para que el usuario escriba el código recibido. */
+  /* Cierra el modal premium de recuperaciÃ³n y pasa al modo restablecer
+     contraseÃ±a para que el usuario escriba el cÃ³digo recibido. */
   const handleForgotAccept = () => {
     setForgotModalOpen(false);
     setMailed(true);
     setMode("reset");
   };
 
-  /* Cierra el modal de error de recuperación y deja que el usuario corrija
+  /* Cierra el modal de error de recuperaciÃ³n y deja que el usuario corrija
      el correo sin salir del modo "Recuperar acceso". */
   const handleForgotErrorClose = () => {
     setForgotErrorOpen(false);
@@ -284,25 +285,25 @@ export default function LocalLogin() {
     e.preventDefault();
     setBusy(true);
     try {
-      /* Solo el correo del Super Admin puede solicitar un código de
-         recuperación en esta puerta. El backend nunca revela si una
-         dirección existe (no enumera), así que la pertenencia al Super
-         Admin se comprueba aquí contra el correo configurado en el
+      /* Solo el correo del Super Admin puede solicitar un cÃ³digo de
+         recuperaciÃ³n en esta puerta. El backend nunca revela si una
+         direcciÃ³n existe (no enumera), asÃ­ que la pertenencia al Super
+         Admin se comprueba aquÃ­ contra el correo configurado en el
          backend (SUPER_ADMIN_EMAIL, expuesto por
          GET /auth/local/super-admin-email). Si no coincide, se muestra
-         el modal de error premium en lugar de enviar la petición. */
+         el modal de error premium en lugar de enviar la peticiÃ³n. */
       const expectedEmail = (superAdminEmail || "").trim().toLowerCase();
       const inputEmail = email.trim().toLowerCase();
       if (expectedEmail && inputEmail !== expectedEmail) {
         setForgotErrorOpen(true);
         return;
       }
-      /* Verificar conectividad antes de enviar el correo de recuperación. */
+      /* Verificar conectividad antes de enviar el correo de recuperaciÃ³n. */
       await guard("forgot");
       /* `localAuthApi.forgot` responde igual exista o no el correo: nunca
-         revela si una dirección está registrada (seguridad).
-         El interceptor de api.js ya no dispara alertas de diagnóstico para
-         esta llamada (__noMailDialogs); aquí mostramos el modal premium. */
+         revela si una direcciÃ³n estÃ¡ registrada (seguridad).
+         El interceptor de api.js ya no dispara alertas de diagnÃ³stico para
+         esta llamada (__noMailDialogs); aquÃ­ mostramos el modal premium. */
       await localAuthApi.forgot(email);
       setForgotModalOpen(true);
     } catch (err) {
@@ -322,7 +323,7 @@ export default function LocalLogin() {
   if (checking) {
     return (
       <SuperAdminStage
-        eyebrow={language === "es" ? "Acceso" : "Access"}
+        eyebrow={t("accessPortalEyebrow")}
         title={rt("loginWithAccount")}
         role="super_admin"
         verifying
@@ -334,35 +335,13 @@ export default function LocalLogin() {
   if (mode === "reset") {
     return (
       <SuperAdminStage
-        eyebrow={language === "es" ? "Acceso" : "Access"}
-        title={
-          resetToken
-            ? language === "es"
-              ? "Establecer contraseña"
-              : "Set password"
-            : language === "es"
-              ? "Restablecer contraseña"
-              : "Reset password"
-        }
-        subtitle={
-          resetToken
-            ? language === "es"
-              ? "Elige una contraseña nueva para tu cuenta."
-              : "Choose a new password for your account."
-            : language === "es"
-              ? "Introduce el código que recibiste y elige una contraseña nueva."
-              : "Enter the code you received and choose a new password."
-        }
+        eyebrow={t("accessPortalEyebrow")}
+        title={resetToken ? t("accessSetPasswordTitle") : t("recoveryResetTitle")}
+        subtitle={resetToken ? t("accessSetPasswordSubtitle") : t("recoveryResetSubtitle")}
       >
         {devCode && (
           <p className="sa-chip mb-3 self-start text-xs">
-            {mailed
-              ? language === "es"
-                ? "Dev: el correo se envió de verdad; el código se rellena aquí para no depender de la bandeja."
-                : "Dev: the email was really sent; the code is pre-filled here so you don't need the inbox."
-              : language === "es"
-                ? "Demo sin correo: el código se generó aquí y ya está rellenado."
-                : "Demo without email: the code was generated here and pre-filled."}
+            {mailed ? t("accessDevCodeSent") : t("accessDevCodeDemo")}
           </p>
         )}
         {/* El formulario es el compartido con `/activar` y `/a/:slug`. */}
@@ -379,7 +358,7 @@ export default function LocalLogin() {
           fallbackLabel={(
             <>
               <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-              {language === "es" ? "Volver al login" : "Back to login"}
+              {t("accessBackToLogin")}
             </>
           )}
           fallbackAction={() => goMode("login")}
@@ -392,17 +371,13 @@ export default function LocalLogin() {
     return (
       <>
         <SuperAdminStage
-          eyebrow={language === "es" ? "Acceso" : "Access"}
-          title="Recuperar acceso"
-          subtitle={
-            language === "es"
-              ? "Te enviamos un código de recuperación a tu correo."
-              : "We sent a recovery code to your email."
-          }
+          eyebrow={t("accessPortalEyebrow")}
+          title={t("accessRecoverTitle")}
+          subtitle={t("accessRecoverSubtitle")}
         >
-          <form onSubmit={submitForgot} className="space-y-3">
+          <form noValidate onSubmit={submitForgot} className="space-y-3">
             <SaField
-              label={isSpanish ? "Correo electrónico" : "Email"}
+              label={t("accessEmailLabel")}
               icon={Mail}
               type="text"
               value={email}
@@ -415,7 +390,7 @@ export default function LocalLogin() {
               touched={emailTouched}
             />
             <Button type="submit" loading={busy} disabled={busy || !isEmailValid} className={BTN_PREMIUM}>
-              <Send className="h-4 w-4" strokeWidth={1.5} /> {language === "es" ? "Enviar código" : "Send code"}
+              <Send className="h-4 w-4" strokeWidth={1.5} /> {t("accessSendCode")}
             </Button>
             <button type="button" onClick={() => goMode("login")} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted transition hover:text-fg">
               <ArrowLeft className="h-4 w-4" strokeWidth={1.5} /> {rt("signIn")}
@@ -429,12 +404,8 @@ export default function LocalLogin() {
             size="sm"
             aura="var(--color-brand-500)"
             headerPt="pt-10"
-            title={isSpanish ? "Código enviado" : "Code sent"}
-            description={
-              isSpanish
-                ? "Se envió un código de recuperación a tu correo. Revisa tu bandeja de entrada."
-                : "A recovery code has been sent to your email. Check your inbox."
-            }
+            title={t("accessCodeSentTitle")}
+            description={t("accessCodeSentBody")}
             orb={
               <span
                 className="cr-orb cr-orb-lg text-white"
@@ -451,14 +422,14 @@ export default function LocalLogin() {
                   onClick={handleForgotAccept}
                   className="cr-btn cr-btn-neutral min-w-[96px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2"
                 >
-                  {isSpanish ? "Cerrar" : "Close"}
+                  {t("authClose")}
                 </button>
                 <button
                   type="button"
                   onClick={handleForgotAccept}
                   className="cr-btn min-w-[108px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 bg-brand-500 text-black hover:bg-brand-400 active:bg-brand-600 shadow-glow transform-gpu transition-all"
                 >
-                  {isSpanish ? "Aceptar" : "Accept"}
+                  {t("authAccept")}
                 </button>
               </>
             }
@@ -485,7 +456,7 @@ export default function LocalLogin() {
           />
         )}
 
-        {/* Alerta 1: Modal de conteo de registros en la bitácora */}
+        {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}
         {auditCountModalOpen && (
           <StatusModal
             open={auditCountModalOpen}
@@ -499,12 +470,12 @@ export default function LocalLogin() {
                   frequencyDays: auditRetentionStatus.frequencyDays,
                   windowDays: auditRetentionStatus.windowDays,
                 })}
-                {!auditRetentionStatus && (isSpanish ? "Cargando..." : "Loading...")}
+                {!auditRetentionStatus && t("accessLoading")}
               </>
             }
             size="md"
             headerPt="pt-10"
-            actionText={isSpanish ? "Entendido" : "Understood"}
+            actionText={t("authUnderstood")}
             onAction={() => setAuditCountModalOpen(false)}
             orb={
               <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-info)" }} aria-hidden="true">
@@ -534,7 +505,7 @@ export default function LocalLogin() {
             }
             size="md"
             headerPt="pt-10"
-            actionText={isSpanish ? "Entendido" : "Understood"}
+            actionText={t("authUnderstood")}
             onAction={() => setAuditAutoPurgeModalOpen(false)}
             orb={
               <span className="cr-orb cr-orb-lg text-white" style={{ "--cr-orb": "var(--color-warning)" }} aria-hidden="true">
@@ -549,7 +520,7 @@ export default function LocalLogin() {
 
   return (
     <SuperAdminStage
-      eyebrow={language === "es" ? "Acceso" : "Access"}
+      eyebrow={t("accessPortalEyebrow")}
       title={rt("loginWithAccount")}
       role="super_admin"
       footer={
@@ -560,7 +531,7 @@ export default function LocalLogin() {
         </>
       }
     >
-      <form onSubmit={submitLogin} className="space-y-3">
+      <form noValidate onSubmit={submitLogin} className="space-y-3">
         <SaField
           label={rt("emailOrUser")}
           icon={Mail}
@@ -569,7 +540,7 @@ export default function LocalLogin() {
           required
           autoComplete="username"
           type="text"
-          placeholder={isSpanish ? "usuario@ejemplo.com" : "user@example.com"}
+          placeholder={t("accessIdentifierPlaceholder")}
         />
         <SaField
           label={rt("password")}
@@ -588,3 +559,4 @@ export default function LocalLogin() {
     </SuperAdminStage>
   );
 }
+

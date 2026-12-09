@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils.js";
 import { Logo } from "../Logo.jsx";
 import { PasswordToggle } from "../ui/PasswordToggle.jsx";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { useReducedMotion } from "framer-motion";
 import { Building2, Lock, UserRound } from "lucide-react";
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -23,7 +24,8 @@ import { Building2, Lock, UserRound } from "lucide-react";
      IA). Medallón de documento, zona de suelta punteada al enfocar un campo.
 
    Contrato intacto: mismas props `{ eyebrow, title, subtitle, role, entity,
-   children, footer }` y `AuthField` con la misma API; `AccessLogin` no cambia.
+   children, footer }` y `AuthField` con la misma API (más la validación
+   visual de SaField). `AccessLogin` solo marca sus <form> como `noValidate`.
    Todo el estilo vive en `index.css` (clases `auth-*` y `ac-*`).
    ──────────────────────────────────────────────────────────────────────── */
 
@@ -386,38 +388,222 @@ export function AuthCard({ eyebrow, title, subtitle, role, entity, children, foo
   );
 }
 
-/* Campo del formulario. Misma API que antes (label · icon · type ·
-   placeholder · resto al <input>). El icono vive en una pastilla que se
-   ilumina al enfocar y una línea de haz barre la base. */
-export function AuthField({ label, icon: Icon, type = "text", placeholder, ...props }) {
+/* ── Validación de campos vacíos (espejo de SaField) ─────────────────── */
+
+// Usuario/correo: el espacio en blanco cuenta como vacío. Contraseña: solo si no hay caracteres.
+const isBlank = (value, isPasswordFlag) =>
+  isPasswordFlag ? String(value ?? "").length === 0 : String(value ?? "").trim().length === 0;
+
+const isBlankInput = (el) => isBlank(el.value, el.dataset.acKind === "password");
+
+// Sacudida breve cuando se intenta enviar con campos vacíos (Web Animations API: sin estado extra).
+function shakeElement(el) {
+  if (!el || typeof el.animate !== "function") return;
+  el.animate(
+    [
+      { transform: "translateX(0)" },
+      { transform: "translateX(-6px)" },
+      { transform: "translateX(5px)" },
+      { transform: "translateX(-3px)" },
+      { transform: "translateX(2px)" },
+      { transform: "translateX(0)" },
+    ],
+    { duration: 380, easing: "cubic-bezier(.36,.07,.19,.97)" }
+  );
+}
+
+/** Insignia de estado: disco esmeralda con check que se dibuja, o disco rojo con «!». */
+function AcStatusBadge({ state }) {
+  return (
+    <span className={`ac-status ac-status--${state}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <circle className="ac-st-disc" cx="12" cy="12" r="11" />
+        {state === "valid" ? (
+          <path className="ac-st-mark" d="M7.2 12.6l3.2 3.1 6.4-7" pathLength="1" />
+        ) : (
+          <>
+            <path className="ac-st-mark" d="M12 6.8v6" pathLength="1" />
+            <circle className="ac-st-dot" cx="12" cy="16.6" r="1.2" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function AcAlertGlyph() {
+  return (
+    <svg
+      className="ac-err-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 7.6v5.1" />
+      <path d="M12 16.3h.01" />
+    </svg>
+  );
+}
+
+/**
+ * Campo del formulario. Misma API que antes (label · icon · type ·
+ * placeholder · resto al <input>), más la validación visual de SaField:
+ * el icono vive en una pastilla que se ilumina al enfocar y una línea de
+ * haz barre la base.
+ *
+ * Validación (solo con `required`; por defecto es opcional para no romper
+ * los campos sin `required` del padre, p. ej. el usuario opcional del
+ * registro):
+ *  - Vacío tras salir del campo o al intentar enviar → rojo + mensaje inline
+ *    (`role="alert"`, `aria-invalid`, `aria-describedby`).
+ *  - Con contenido → verde con check animado.
+ *  - Al enviar el <form> con algún campo vacío se cancela el envío, se marcan
+ *    todos los vacíos, se enfoca el primero y el `onSubmit` del padre no se ejecuta.
+ *
+ * `required` NO se pasa como atributo nativo del <input> (solo
+ * `aria-required`), igual que SaField: así el navegador no muestra su burbuja
+ * de validación por defecto. Los formularios que montan AuthField deben ser
+ * `noValidate` para que `type=email`/`pattern`/`minLength` tampoco la disparen.
+ * Las props `error` (p. ej. credenciales incorrectas) y `valid` siguen
+ * mandando sobre la validación interna.
+ */
+export function AuthField({
+  label,
+  icon: Icon,
+  type = "text",
+  error,
+  valid,
+  className,
+  placeholder,
+  required = false,
+  requiredMessage,
+  value,
+  onChange,
+  onBlur,
+  ...props
+}) {
+  const { language, t } = useLanguage();
+  const reduce = useReducedMotion();
   const [visible, setVisible] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [draft, setDraft] = useState(() => String(props.defaultValue ?? ""));
+  const id = useId();
+  const errId = `${id}-err`;
+  const fieldRef = useRef(null);
+  const inputRef = useRef(null);
   const isPassword = type === "password";
+  const hasIcon = Boolean(Icon);
+
+  // Controlado (value del padre) o no controlado (lo seguimos con `draft`).
+  const current = value !== undefined ? String(value ?? "") : draft;
+  const blank = isBlank(current, isPassword);
+
+  const es = language === "es";
+  const requiredText =
+    requiredMessage ||
+    (typeof label === "string" && label.trim()
+      ? es
+        ? `El campo «${label}» es obligatorio.`
+        : `“${label}” is required.`
+      : es
+      ? "Este campo no puede estar vacío."
+      : "This field can't be empty.");
+
+  const message = error || (required && touched && blank ? requiredText : null);
+  const state = message ? "invalid" : valid || (required && !blank) ? "valid" : "idle";
+
+  // Intento de envío: marca los vacíos, enfoca el primero y frena el onSubmit del padre.
+  useEffect(() => {
+    const input = inputRef.current;
+    const form = input?.form;
+    if (!form || !required) return undefined;
+    const guard = (event) => {
+      if (!isBlankInput(input)) return;
+      setTouched(true);
+      event.preventDefault();
+      event.stopPropagation();
+      const firstBlank = [...form.querySelectorAll("[data-ac-required]")].find(isBlankInput);
+      if (firstBlank === input) input.focus();
+      if (!reduce) shakeElement(fieldRef.current);
+    };
+    form.addEventListener("submit", guard, true);
+    return () => form.removeEventListener("submit", guard, true);
+  }, [required, reduce]);
+
+  const handleChange = (event) => {
+    if (value === undefined) setDraft(event.target.value);
+    onChange?.(event);
+  };
+
+  const handleBlur = (event) => {
+    setTouched(true);
+    onBlur?.(event);
+  };
 
   // Placeholders por defecto según el tipo
-  const defaultPlaceholder = isPassword ? "••••••••" : type === "email" ? "correo@ejemplo.com" : "Escribe aquí...";
+  const defaultPlaceholder = isPassword
+    ? "••••••••"
+    : type === "email"
+    ? t("accessExampleEmail")
+    : t("accessWriteHere");
 
   return (
-    <label className="ac-field">
-      <span className="ac-field-label">{label}</span>
-      <span className="ac-field-box">
-        {Icon && (
+    <div className={cn("ac-group", state !== "idle" && `ac-group--${state}`, className)}>
+      <label htmlFor={id} className="ac-field-label">
+        {label}
+      </label>
+      <span
+        ref={fieldRef}
+        className={cn(
+          "ac-field-box relative block",
+          isPassword && "ac-field-box--pw",
+          state === "valid" && "ac-field-box--valid",
+          state === "invalid" && "ac-field-box--invalid"
+        )}
+      >
+        {hasIcon && (
           <span className="ac-field-icon" aria-hidden="true">
             <Icon className="h-4 w-4" strokeWidth={1.7} />
           </span>
         )}
         <input
+          id={id}
+          ref={inputRef}
           type={isPassword && visible ? "text" : type}
           {...props}
+          value={value}
+          onChange={handleChange}
+          onBlur={handleBlur}
           placeholder={placeholder || defaultPlaceholder}
-          className={cn("auth-input py-3", Icon ? "pl-12 pr-3" : "px-4", isPassword && "pr-14")}
+          aria-required={required || undefined}
+          aria-invalid={state === "invalid" ? true : undefined}
+          aria-describedby={state === "invalid" ? errId : undefined}
+          data-ac-kind={isPassword ? "password" : "text"}
+          data-ac-required={required ? "true" : undefined}
+          className={cn(
+            "auth-input py-3",
+            hasIcon ? "pl-12" : "pl-4",
+            isPassword ? "pr-[4.75rem]" : "pr-11"
+          )}
         />
         <span className="ac-field-beam" aria-hidden="true" />
+        {state !== "idle" && <AcStatusBadge key={state} state={state} />}
         {isPassword && (
           <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center">
             <PasswordToggle visible={visible} onToggle={() => setVisible((v) => !v)} />
           </span>
         )}
       </span>
-    </label>
+      {state === "invalid" && (
+        <p id={errId} role="alert" tabIndex={-1} className="ac-err">
+          <AcAlertGlyph />
+          <span>{message}</span>
+        </p>
+      )}
+    </div>
   );
 }

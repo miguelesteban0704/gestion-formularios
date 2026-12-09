@@ -85,9 +85,7 @@ export default function SetPasswordForm({
     setBusy(true);
     try {
       const data = await localAuthApi.reset((token || code).trim(), password);
-      toast.success(
-        es ? "Contraseña actualizada" : "Password updated",
-      );
+      toast.success(t("accessPasswordSaved"));
       setPassword("");
       setConfirmPassword("");
       setCode("");
@@ -100,7 +98,7 @@ export default function SetPasswordForm({
          error debajo del campo de código, no como toast. */
       setCodeError(
         err?.message ||
-          (es ? "Código inválido o caducado." : "Invalid or expired code."),
+          t("recoveryCodeInvalid"),
       );
     } finally {
       setBusy(false);
@@ -108,10 +106,10 @@ export default function SetPasswordForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form noValidate onSubmit={submit} className="space-y-3">
       {requireCode && (
         <SaField
-          label={es ? "Código de recuperación" : "Recovery code"}
+          label={t("authRecoveryCodeLabel")}
           icon={codeOk && code.trim().length === 6 ? Check : Hash}
           valid={codeOk && code.trim().length === 6 && !codeError}
           value={code}
@@ -150,7 +148,7 @@ export default function SetPasswordForm({
       />
       <Button type="submit" loading={busy} disabled={!ready} className={BTN_PREMIUM}>
         <KeyRound className="h-4 w-4" strokeWidth={1.5} />
-        {es ? "Guardar contraseña" : "Save password"}
+        {t("authSavePassword")}
       </Button>
       {fallbackLabel && (
         <button type="button" onClick={fallbackAction} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted transition hover:text-fg">

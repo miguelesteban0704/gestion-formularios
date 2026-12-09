@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import "./password-toggle.css";
 
 /**
@@ -26,15 +27,18 @@ export function PasswordToggle({
   onToggle,
   disabled,
   className,
-  showLabel = "Mostrar contraseña",
-  hideLabel = "Ocultar contraseña",
+  showLabel,
+  hideLabel,
 }) {
+  const { t } = useLanguage();
+  const resolvedShow = showLabel || t("authShowPassword");
+  const resolvedHide = hideLabel || t("authHidePassword");
   return (
     <button
       type="button"
       disabled={disabled}
       aria-pressed={visible ? "true" : "false"}
-      aria-label={visible ? hideLabel : showLabel}
+      aria-label={visible ? resolvedHide : resolvedShow}
       onClick={onToggle}
       onMouseDown={(event) => event.preventDefault()}
       className={cn("ui-pwd", className)}

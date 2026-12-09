@@ -184,7 +184,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
   }, [code, t]);
 
   const validatePassword = useCallback((value = password, confirmValue = confirmPassword) => {
-    const result = /^.{8,}$/.test(value) ? "" : "La contraseña debe tener mínimo 8 caracteres";
+    const result = /^.{8,}$/.test(value) ? "" : t("recoveryPasswordShort");
     setPasswordError(result);
     if (!result && confirmValue) validateConfirm(confirmValue, value);
     return result.success;
@@ -316,7 +316,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Cerrar"
+                  aria-label={t("authClose")}
                   className="absolute right-3 top-3 h-8 w-8 rounded-full bg-white/50 dark:bg-slate-800/50 flex items-center justify-center text-muted hover:text-fg hover:bg-white/70 dark:hover:bg-slate-800/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -345,7 +345,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                       type="email"
                       placeholder={t("recoveryEmailPlaceholder")}
                       autoComplete="email"
-                      successText={es ? "Válido" : "Valid"}
+                      successText={t("authValid")}
                     />
 
                     <Button
@@ -381,7 +381,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                         onClick={() => setOfflineError(null)}
                         className="mt-2 text-xs underline hover:no-underline"
                       >
-                        {es ? "Cerrar" : "Close"}
+                        {t("authClose")}
                       </button>
                     </div>
                   )}
@@ -438,7 +438,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                     setAwaitingCode(false);
                     setEmailSent(null);
                   }}
-                  aria-label="Volver"
+                  aria-label={t("authBack")}
                   className="absolute right-3 top-3 h-8 w-8 rounded-full bg-white/50 dark:bg-slate-800/50 flex items-center justify-center text-muted hover:text-fg hover:bg-white/70 dark:hover:bg-slate-800/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -469,7 +469,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                       autoComplete="one-time-code"
                       minLength={6}
                       showSuccess={code.length === 6 && !codeError}
-                      successText={es ? "Válido" : "Valid"}
+                      successText={t("authValid")}
                     />
 
                     <Field
@@ -486,7 +486,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                       autoComplete="new-password"
                       minLength={8}
                       showSuccess={password.length >= 8 && !passwordError}
-                      successText={es ? "Válido" : "Valid"}
+                      successText={t("authValid")}
                     />
 
                     <Field
@@ -503,7 +503,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                       autoComplete="new-password"
                       minLength={8}
                       showSuccess={confirmPassword === password && confirmPassword.length > 0 && !confirmError}
-                      successText={es ? "Válido" : "Valid"}
+                      successText={t("authValid")}
                     />
 
                     <Button
@@ -518,7 +518,7 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                         <Loader2 className="h-4 w-4" data-btn-spinner aria-hidden="true" />
                       )}
                       <KeyRound className="h-4 w-4" strokeWidth={1.5} />
-                      {es ? "Guardar contraseña" : "Save password"}
+                      {t("authSavePassword")}
                     </Button>
 
                     <button
