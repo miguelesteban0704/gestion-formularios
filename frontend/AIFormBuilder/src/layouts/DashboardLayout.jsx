@@ -173,7 +173,10 @@ function RailItem({ to, label, icon: Icon }) {
         <>
           <span
             className={cn(
-              "grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-all",
+              // Sin `color` en la transición: al activarse, el icono debe salir
+              // blanco al instante, no interpolar desde el negro del hover
+              // (con `transition-all` se veía negro → blanco al cambiar de página).
+              "grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-[box-shadow,background-color] duration-200 ease-out",
               isActive
                 ? "bg-brand-gradient text-on-brand-gradient shadow-soft"
                 : "text-ink-muted group-hover/rail:text-ink"
@@ -256,7 +259,9 @@ function MobileDrawer({ open, onClose, onCreate }) {
               onClick={onClose}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-[20px] px-3 py-2.5 text-sm font-medium transition-colors animated-underline",
+                  // Igual que el rail: el color del icono/texto cambia al instante
+                  // al activar (sin interpolar desde el negro del hover).
+                  "flex items-center gap-3 rounded-[20px] px-3 py-2.5 text-sm font-medium transition-[background-color,box-shadow] animated-underline",
                   isActive
                     ? "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200"
                     : "text-ink-muted hover:bg-surface-2 hover:text-ink"
