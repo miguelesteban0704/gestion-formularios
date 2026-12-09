@@ -1,5 +1,91 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Formularios publicados: la celda de Título muestra su ficha (ID en píldora + línea de tiempo creado→modificado)
+
+**Objetivo (petición del usuario):** en la misma tabla, rediseñar con acabado moderno y premium la información bajo el nombre del formulario —el `#ID`, «Creado 30 nov 2026 · alejandro» y «Modificado hace 1 semana · alejandro»— para que se entienda de un vistazo.
+
+**Base verificada:** eran dos líneas sueltas con puntos sueltos, sin jerarquía: el ID en mono plano, las etiquetas mezcladas con los valores y los dos «alejandro» sin distinguir de qué fecha era cada autor. La misma información, mejor compuesta, es otra lectura.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/components/admin/PublicFormCard.jsx` — la celda de Título es ahora una ficha de identidad: (1) el `#ID` corto en una píldora del sistema (`card-pill`, cristal teñido con `--card-accent` de la tarjeta, como las insignias del panel) con la mono del panel (`adm-mono`); (2) una línea de tiempo vertical creado→modificado —hilo en degradado del acento, punto sólido con halo en el origen y punto hueco con el borde del acento en la última edición— con la etiqueta alineada en ambos eventos (`CREADO`/`MODIFICADO`, fija a `4.75rem`), la fecha en fuerte (`30 nov 2026` absoluta; «hace 1 semana» relativa con `TimeAgo` en texto plano tabular, sin la píldora sólida de `TimeBadge` que rompía la calma de la fila) y el autor con avatar de iniciales. El título completo va en `title` (se truncaba sin pista). Misma información, mismas condiciones de aparición (autor solo si existe), en las dos densidades porque va en el `inner` compartido.
+- `src/components/admin/admin.css` — utilidad nueva `adm-avatar`: círculo de cristal teñido con `--card-accent` (en densidad conectada cae al acento de marca por defecto), misma receta de contraste que `card-pill`.
+- `qa/public-stats-visibility-header.test.js` — una prueba más: la píldora del ID, el degradado de la línea de tiempo, ambos autores con avatar, ambas fechas presentes y `TimeBadge` fuera de esta celda, más la utilidad `adm-avatar` teñida del acento.
+
+**Alcance:** solo la celda de Título de esta tabla. `EntityForms` conserva el formato anterior de dos líneas (es otra página y otra petición, si se quiere se unifica igual). Sin cambios de datos ni de rejilla.
+
+**Verificación:** pruebas dirigidas del núcleo 20/20 y `form-card-colors` 4/4 · `tsc` 0 · `oxlint` en `PublicFormCard.jsx` 0 · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 110/114: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
+### 2026-12-09 — Formularios publicados: menos aire entre Usuario y Entidad, más aire entre Visibilidad y Rendimiento
+
+**Objetivo (petición del usuario):** en la tabla de Formularios publicados (`PublicStats`), achicar el espacio entre las columnas Usuario y Entidad, y aumentar el espacio entre Visibilidad y Rendimiento.
+
+**Base verificada:** el «espacio» entre dos columnas no es el `gap-x-5` uniforme de la rejilla, sino el resto de celda tras el contenido alineado a la izquierda (la pastilla de usuario y el badge de visibilidad). Se ajusta moviendo fracciones en la única constante de rejilla `PUBLISHED_COLS`, que comparten cabecera y filas, sin tocar gaps ni geometría de las demás columnas.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/components/admin/PublicFormCard.jsx` — en `PUBLISHED_COLS`, Usuario pasa de `0.90fr` a `0.72fr` (su pastilla se trunca si el nombre es largo: `OwnerPill` ya lleva `max-w-full` + `truncate`, así que el recorte es limpio) y Visibilidad de `0.60fr` a `0.78fr` (su badge, alineado a la izquierda, deja más resto de celda antes de Rendimiento). Los `0.18fr` se transfieren de una a otra: el total sigue en `5.25fr`, así que Título, Entidad, Rendimiento y Estadísticas conservan exactamente su ancho. La rejilla queda `1.25 / 0.72 / 0.90 / 0.78 / 0.95 / 0.65`.
+- `qa/public-stats-visibility-header.test.js` — una prueba más: fija las seis fracciones, el total `5.25fr` intacto, Usuario más estrecha que Entidad y Visibilidad más ancha que el `0.60fr` anterior.
+
+**Alcance:** solo la rejilla de esta tabla; la densidad compacta («b») y el modo móvil (sin rejilla `lg`) no se tocan. Sin cambios de contenido, orden ni etiquetas.
+
+**Verificación:** `node --test qa/public-stats-visibility-header.test.js qa/public-stats-count.test.js qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js` 18/18 · `tsc` 0 · `oxlint` en `PublicFormCard.jsx` 0 · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 109/113: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
+### 2026-12-09 — Formularios publicados: el encabezado «Acciones» pasa a «Estadísticas», con el icono de estadísticas
+
+**Objetivo (petición del usuario):** en la misma tabla de Formularios publicados (`PublicStats`), cambiar el nombre del encabezado de la última columna de «Acciones» a «Estadísticas» y ponerle el icono de Estadística.
+
+**Base verificada:** esa columna no contiene acciones genéricas: su único contenido es el botón que abre las estadísticas del formulario (solo en filas públicas), y ese botón ya lleva el icono de estadísticas del producto (`BarChart3`) con la etiqueta `insights` («Estadísticas» / «Insights»). El encabezado pasa a repetir exactamente ese par icono+etiqueta, el mismo que usa la navegación de estadísticas en todo el panel.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/pages/admin/PublicStats.jsx` — la última columna pasa de `{ icon: Activity, label: t("actions") }` a `{ icon: BarChart3, label: t("insights") }`: se lee «Estadísticas» en español (clave i18n existente, sin inventar otra) y el encabezado hace juego con el botón de cada fila. Se retira el import de `Activity`, que solo usaba este encabezado; `BarChart3` ya estaba importado (lo usa el `SummaryBar` de resultados).
+- `src/components/admin/PublicFormCard.jsx` — solo el comentario de la rejilla: «Título | Usuario | Entidad | Visibilidad | Rendimiento | Estadísticas». `PUBLISHED_COLS` no cambia de geometría.
+- `qa/public-stats-visibility-header.test.js` — una prueba más: el encabezado final es `BarChart3` + `t("insights")`, fuera `t("actions")` y fuera `Activity` del archivo, con la etiqueta en ambos idiomas.
+
+**Alcance:** solo el encabezado de esta tabla. Otras tablas (Usuarios, Entidades, Accesos) conservan su «Acciones», porque allí sí hay varias acciones por fila. Sin cambios de datos, botón ni geometría.
+
+**Verificación:** `node --test qa/public-stats-visibility-header.test.js qa/public-stats-count.test.js qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js` 17/17 · `tsc` 0 · `oxlint` en `PublicStats.jsx` y `PublicFormCard.jsx`: 0 errores (3 warnings preexistentes) · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 108/112: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
+### 2026-12-09 — Formularios publicados: el encabezado «Rendimiento» lleva el folio con barras de Lucide
+
+**Objetivo (petición del usuario):** en la misma tabla de Formularios publicados (`PublicStats`), cambiar el icono del encabezado de «Rendimiento» por otro similar que refleje mejor lo que se muestra en la columna: las cantidades de respuestas y de vistas **de cada formulario**.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/admin/PublicStats.jsx` — el encabezado de Rendimiento pasa de `{ icon: ChartColumnIncreasing, … }` a `{ icon: FileChartColumn, label: t("performance") }`: similar al anterior (conserva las barras de cantidades de la familia actual de Lucide) pero ahora dentro de la hoja del formulario, que es lo que se está contando fila a fila —respuestas (`ClipboardCheck`) y vistas (`Eye`) en los `MetricTile` de cada fila—. El gráfico suelto quedaba genérico; el folio lo ata al formulario. Se retira el import de `ChartColumnIncreasing` (solo lo usaba este encabezado) y entra `FileChartColumn` del mismo set de Lucide, en el mismo trazo que el resto de encabezados. `BarChart3` se conserva en el archivo porque aún lo usa el `SummaryBar` de resultados y el botón de estadísticas de cada fila, que no son el encabezado.
+- `qa/public-stats-visibility-header.test.js` — la prueba de Rendimiento pasa a fijar `FileChartColumn` (importado del mismo set) y la ausencia de ambos encabezados de gráfico suelto (`BarChart3` / `ChartColumnIncreasing`).
+
+**Alcance:** solo el encabezado de esta tabla, como en el paso anterior. El «Rendimiento» de `EntityForms` conserva `BarChart3`. Sin cambios de datos, tiles ni geometría.
+
+**Verificación:** `node --test qa/public-stats-visibility-header.test.js qa/public-stats-count.test.js qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js` 16/16 · `tsc` 0 · `oxlint` en `PublicStats.jsx`: 0 errores (3 warnings preexistentes) · `build` 0 (avisos preexistentes; el export existe en la versión instalada) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 107/111: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
+### 2026-12-09 — Formularios publicados: el encabezado «Rendimiento» lleva las barras ascendentes de Lucide
+
+**Objetivo (petición del usuario):** en la misma tabla de Formularios publicados (`PublicStats`), que el encabezado de «Rendimiento» lleve un icono moderno más relacionado con lo que muestra la columna: las cantidades de respuestas y de vistas de cada formulario.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/admin/PublicStats.jsx` — el encabezado de Rendimiento pasa de `{ icon: BarChart3, … }` a `{ icon: ChartColumnIncreasing, label: t("performance") }`: las barras ascendentes de la nomenclatura actual de Lucide, el icono de «cantidades», en la misma familia de trazo que el resto de encabezados. La columna enseña dos conteos por formulario —respuestas (`ClipboardCheck`) y vistas (`Eye`) en los `MetricTile` de cada fila— y las barras lo dicen de un vistazo, mejor que el pictograma genérico de gráfico. `BarChart3` se conserva en el archivo porque aún lo usa el `SummaryBar` de resultados, que no es un encabezado de columna.
+- `qa/public-stats-visibility-header.test.js` — una prueba más: el encabezado de Rendimiento es `ChartColumnIncreasing` (importado del mismo set de Lucide) y ya no `BarChart3`.
+
+**Alcance:** solo el encabezado de esta tabla. El «Rendimiento» de `EntityForms` conserva `BarChart3` (es otra petición, si se quiere se unifica igual). Sin cambios de datos, tiles ni geometría.
+
+**Verificación:** `node --test qa/public-stats-visibility-header.test.js qa/public-stats-count.test.js qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js` 16/16 · `tsc` 0 · `oxlint` en `PublicStats.jsx`: 0 errores (3 warnings preexistentes) · `build` 0 (avisos preexistentes; el export existe en la versión instalada) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 107/111: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
+### 2026-12-09 — Formularios publicados: el encabezado «Estado» pasa a «Visibilidad», con el ojo de Lucide
+
+**Objetivo (petición del usuario):** en la página y tabla de Formularios publicados (`PublicStats`, super_admin), cambiar el encabezado de la cuarta columna de «Estado» a «Visibilidad» y darle un icono moderno relacionado con lo que muestra la columna.
+
+**Base verificada:** la cuarta columna no enseña el estado de publicación (`draft/published` —en esta página todo está publicado—) sino el badge de visibilidad (`CategoryBadge`: Público / enlace / requiere autenticación), así que «Estado» era el rótulo equivocado. El encabezado llevaba además un icono dinámico según el filtro activo (candado/eslabón/puerta), el único SVG a mano alzada entre encabezados Lucide (Título, Usuario, Entidad, Rendimiento, Acciones).
+
+**Cambios (solo frontend, 4 archivos):**
+- `src/pages/admin/PublicStats.jsx` — la columna pasa a `{ icon: Eye, label: t("visibility") }`: el ojo de Lucide, el icono de «ver», fijo y en la misma familia de trazo que el resto de encabezados. El filtro activo ya se lee en el `Segmented` y en su chip, sin necesidad de repetirlo en el icono. Se actualiza también el comentario de la página, que describía la búsqueda del overlay sobre el «estado».
+- `src/contexts/LanguageContext.jsx` — clave nueva `visibility` en ambos idiomas (`"Visibilidad"` / `"Visibility"`, junto a `status`): la etiqueta sale del sistema i18n como las demás columnas, no de un texto suelto. `status` se conserva para sus otros usos.
+- `src/components/admin/PublicFormCard.jsx` — solo comentarios: la rejilla pasa a «Título | Usuario | Entidad | Visibilidad | Rendimiento | Acciones» y la columna 4 se describe como visibilidad. `PUBLISHED_COLS` no cambia de geometría.
+- `qa/public-stats-visibility-header.test.js` (nuevo) — fija el encabezado (`Eye` + `t("visibility")`, fuera `t("status")`) y la clave en los dos idiomas.
+
+**Alcance:** la misma corrección ya existía en `EntityForms` (su encabezado decía «Visibilidad» con el icono dinámico); no se toca, para no mezclar dos peticiones. El icono de `Eye` ya estaba importado en la página (tile de vistas), así que no entra ninguna dependencia nueva. Sin cambios de datos, filtros ni geometría de la tabla.
+
+**Contrato intacto:** misma columna, mismo badge por fila y mismos filtros; solo cambian el rótulo y el icono del encabezado. Sin cambios de backend ni de persistencia.
+
+**Verificación:** `node --test qa/public-stats-visibility-header.test.js qa/public-stats-count.test.js qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js` 15/15 · `tsc` 0 · `oxlint` en los 3 archivos tocados: 0 errores (warnings preexistentes) · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 106/110: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
 ### 2026-12-09 — Badge de Visibilidad (`.cat-badge`): fuera la caja negra `.cat-tip`; el mismo texto, en el cristal del sistema
 
 **Objetivo (petición del usuario):** sustituir el tooltip con fondo negro que aparece al pasar por encima del badge de Visibilidad de los formularios (`.cat-badge`) por el tooltip cristal moderno de las estadísticas, con el mismo texto dentro.

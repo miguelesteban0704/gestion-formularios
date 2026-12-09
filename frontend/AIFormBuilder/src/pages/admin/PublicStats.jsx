@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
 import {
-  Activity,
   AlertCircle,
   BarChart3,
   Building2,
   Eye,
+  FileChartColumn,
   FolderOpen,
   LayoutGrid,
   Link2,
@@ -41,7 +41,7 @@ import { formatNumber } from "@/shared/skills";
 /**
  * Formularios publicados en solo lectura, SOLO estadísticas: overlay
  * `AppleSpotlight` (⌘K/Ctrl K) que busca en toda la información de la
- * tabla —título, usuario, entidad, estado, ID y métricas— y al elegir
+ * tabla —título, usuario, entidad, visibilidad, ID y métricas— y al elegir
  * una tarjeta hace scroll hasta ella; filtro por entidad y filtro de
  * visibilidad (Todos / Público / Privado).
  * No hay descargar, copiar enlace, responder, editar ni abrir el formulario:
@@ -394,15 +394,25 @@ export default function PublicStats() {
           { icon: Type, label: t("title") },
           { icon: UserRound, label: t("user") },
           { icon: Building2, label: t("entity") },
-          /* Icono de Estado dinámico: candado cuando el filtro activo es
-             "Requiere autenticación", eslabón para "Privado" y puerta abierta para
-             "Público" y "Todos". */
-          { icon: visibility === "private" ? Lock : visibility === "unlisted" ? Link2 : DoorOpenIcon, label: t("status") },
-          { icon: BarChart3, label: t("performance") },
-          /* Acciones: de momento una sola, abrir las estadísticas del
-             formulario, y solo en las filas públicas (la celda de un
-             privado sale vacía: `canSeeStats` veta al super_admin). */
-          { icon: Activity, label: t("actions") },
+          /* Visibilidad (antes «Estado»): la columna enseña el badge de
+             visibilidad de cada formulario (público / enlace / requiere
+             autenticación), así que el encabezado lleva el ojo de Lucide, el
+             icono de "ver". Es fijo: el filtro activo ya se lee en el
+             Segmented y en su chip, no hace falta repetirlo en el icono. */
+          { icon: Eye, label: t("visibility") },
+          /* Rendimiento: la columna enseña dos cantidades por formulario —
+             respuestas y vistas (los tiles de cada fila)—, así que el
+             encabezado lleva el folio con barras de Lucide
+             (`FileChartColumn`): las mismas barras de cantidades, ahora
+             dentro de la hoja del formulario cuyos conteos se muestran. */
+          { icon: FileChartColumn, label: t("performance") },
+          /* Estadísticas (antes «Acciones»): la columna solo contiene el
+             botón que abre las estadísticas del formulario —y solo en las
+             filas públicas (la celda de un privado sale vacía:
+             `canSeeStats` veta al super_admin)—, así que el encabezado lleva
+             el icono y la etiqueta de ese mismo botón (`BarChart3` +
+             `insights`, «Estadísticas»). */
+          { icon: BarChart3, label: t("insights") },
         ]}
         colsClass={PUBLISHED_COLS}
         rows={filteredForms}

@@ -4,7 +4,7 @@ import { Card } from "../ui/Card.jsx";
 import { Button } from "../ui/Button.jsx";
 import { CategoryBadge } from "../ui/CategoryBadge.jsx";
 import { cn } from "@/shared/skills";
-import { TimeBadge } from "../ui/TimeBadge.jsx";
+import { TimeAgo } from "../ui/TimeAgo.jsx";
 import { accents } from "@/shared/styles/tokens";
 import { formCardAccent } from "../../lib/formCardAccent.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -12,12 +12,16 @@ import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
 import "./admin.css";
 
-// Rejilla de las 6 columnas (Título | Usuario | Entidad | Estado |
-// Rendimiento | Acciones). Es una sola constante porque la comparten la
+// Rejilla de las 6 columnas (Título | Usuario | Entidad | Visibilidad |
+// Rendimiento | Estadísticas). Es una sola constante porque la comparten la
 // cabecera de PublicStats y cada fila: si cambia un lado, cambian los dos y
 // la alineación no se rompe.
+// Reparto a propósito: Usuario va acortada (0.72fr, era 0.90fr) para que la
+// pastilla del usuario quede pegada a la de Entidad, y Visibilidad ensanchada
+// (0.78fr, era 0.60fr) para dar aire entre su badge y Rendimiento. El total
+// sigue siendo 5.25fr, así que el resto de columnas no cambia de ancho.
 export const PUBLISHED_COLS =
-  "lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.90fr)_minmax(0,0.90fr)_minmax(0,0.60fr)_minmax(0,0.95fr)_minmax(0,0.65fr)]";
+  "lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.72fr)_minmax(0,0.90fr)_minmax(0,0.78fr)_minmax(0,0.95fr)_minmax(0,0.65fr)]";
 
 // Paleta de acentos alternada por posición, la misma del FormCard. El color
 // de la tarjeta lo decide `formCardAccent` por estado y origen; esta paleta
@@ -72,6 +76,31 @@ function OwnerPill({ name, label }) {
     >
       <UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
       <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+function initialsOf(name) {
+  return (
+    String(name || "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "–"
+  );
+}
+
+/* Autor de un evento (creado/modificado) con su avatar de iniciales. El
+   nombre se trunca en la columna estrecha; el título completo va en `title`. */
+function AuthorCredit({ name }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={name}>
+      <span aria-hidden="true" className="adm-avatar">
+        {initialsOf(name)}
+      </span>
+      <span className="truncate font-medium text-ink-muted">{name}</span>
     </span>
   );
 }
@@ -131,34 +160,74 @@ export function PublicFormCard({
 
   const inner = (
     <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", PUBLISHED_COLS)}>
-      {/* Columna 1: título, id y fechas */}
+      {/* Columna 1: título y su ficha de identidad. El ID va en una píldora
+          del acento de la tarjeta (`card-pill`) y las fechas forman una
+          línea de tiempo creado→modificado: hilo vertical del acento, punto
+          sólido en el origen y hueco en la última edición, etiqueta alineada,
+          fecha en fuerte y autor con avatar de iniciales. Antes eran dos
+          líneas sueltas separadas por puntos donde había que adivinar qué
+          alejandro era de cada fecha. */}
       <div className="min-w-0 basis-full lg:basis-auto">
-        <h3 className="truncate text-[16px] font-semibold tracking-[-0.012em] text-ink">
+        <h3 className="truncate text-[16px] font-semibold tracking-[-0.012em] text-ink" title={form.title}>
           {form.title}
         </h3>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-ink-muted">
-          <span className="adm-mono" aria-hidden="true">{shortId}</span>
-          {DOT}
-          <span>
-            {rt("created")} {createdDate}
-          </span>
-          {form.ownerName && (
-            <>
-              {DOT}
-              <span className="truncate" title={form.ownerName}>{form.ownerName}</span>
-            </>
-          )}
-        </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-ink-muted">
-          <span>
-            {rt("updated")} <TimeBadge date={form.updatedAt} />
-          </span>
-          {form.updatedByName && (
-            <>
-              {DOT}
-              <span className="truncate" title={form.updatedByName}>{form.updatedByName}</span>
-            </>
-          )}
+        <span className="card-pill adm-mono mt-2 tracking-[0.06em]" aria-hidden="true">
+          {shortId}
+        </span>
+        <div className="relative mt-2.5 space-y-1.5">
+          <span
+            aria-hidden="true"
+            className="absolute bottom-[7px] left-[3px] top-[7px] w-px"
+            style={{
+              backgroundImage:
+                "linear-gradient(180deg, color-mix(in srgb, var(--card-accent) 65%, transparent), color-mix(in srgb, var(--card-accent) 22%, transparent))",
+            }}
+          />
+          <div className="relative flex items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="card-accent-fill mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full"
+              style={{
+                boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
+              }}
+            />
+            <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
+              <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
+                {rt("created")}
+              </span>
+              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{createdDate}</span>
+              {form.ownerName && (
+                <>
+                  {DOT}
+                  <AuthorCredit name={form.ownerName} />
+                </>
+              )}
+            </p>
+          </div>
+          <div className="relative flex items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-surface"
+              style={{
+                border: "1.5px solid var(--card-accent)",
+                boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
+              }}
+            />
+            <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
+              <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
+                {rt("updated")}
+              </span>
+              <span className="whitespace-nowrap font-semibold text-ink">
+                <TimeAgo date={form.updatedAt} />
+              </span>
+              {form.updatedByName && (
+                <>
+                  {DOT}
+                  <AuthorCredit name={form.updatedByName} />
+                </>
+              )}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -178,7 +247,7 @@ export function PublicFormCard({
         </span>
       </div>
 
-      {/* Columna 4: estado (público / privado / restringido) */}
+      {/* Columna 4: visibilidad (público / enlace / requiere autenticación) */}
       <div className="self-center">
         <CategoryBadge type={form.visibility} className="shrink-0" />
       </div>

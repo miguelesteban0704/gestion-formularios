@@ -548,6 +548,26 @@
   letter-spacing: -0.01em;
 }
 
+/* Avatar de autor con iniciales: círculo de cristal teñido con
+   `--card-accent` (el color de la tarjeta o el de marca por defecto en la
+   densidad conectada), misma receta de contraste que `card-pill`. */
+@utility adm-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 24%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent) 13%, transparent);
+  color: color-mix(in srgb, var(--card-accent) 78%, var(--fg));
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 0 color-mix(in srgb, #ffffff 45%, transparent);
+}
+
 /* ── Live search bar (premium) ──────────────────────────────────────────
     Anatomía base del campo de búsqueda premium, compartida por
     `LiveSearchBar` (campo simple) y `PremiumSearchBar` (con panel): la
