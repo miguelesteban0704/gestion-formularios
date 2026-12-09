@@ -1,5 +1,21 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Rail del panel: el icono activo sale blanco al instante (sin flash negro→blanco)
+
+**Objetivo (petición del usuario):** en el dashboard del super_admin, al hacer clic en otro icono del menú lateral izquierdo, el icono se ponía primero negro y después blanco (el blanco es el estado correcto). Arreglarlo y que aplique a todas las páginas con ese menú.
+
+**Causa raíz:** la pastilla del icono de `RailItem` llevaba `transition-all`. Con el ratón encima, el icono inactivo ya está en `text-ink` (negro); al activarse, el `color` interpolaba durante ~150–200 ms hasta `text-on-brand-gradient` (blanco con el acento del super_admin), y ese fundido era el flash negro→blanco. No había ninguna regla global `:active` que pintara de negro.
+
+**Cambio (frontend, 1 archivo):**
+- `src/layouts/DashboardLayout.jsx` — la pastilla del icono pasa de `transition-all` a `transition-[box-shadow,background-color] duration-200`: el `color` cambia al instante al activar/desactivar (y en hover), y solo se funden la sombra y el fondo. El drawer móvil (`MobileDrawer`), que es el mismo menú en pantallas pequeñas, deja `transition-colors` por `transition-[background-color,box-shadow]` con el mismo criterio. Como el rail vive en `DashboardLayout`, el arreglo cubre todas las páginas del panel y todos los roles (super_admin, entity_admin, form_creator).
+
+**Contrato de datos intacto:** sin cambios de rutas, navegación ni lógica; solo la propiedad CSS que se transiciona en el icono del menú.
+
+**Verificación:**
+- `npx tsc --noEmit` → 0 errores
+- `npm run build` → exit 0 (en el CSS compilado: `transition-property:box-shadow,background-color` para el rail y `background-color,box-shadow` para el drawer, sin `color`)
+- `oxlint src/layouts/DashboardLayout.jsx` → 0 errores
+
 ### 2026-12-09 — Login entidad/formularios: misma validación visual que SuperAdmin (sin burbuja nativa)
 
 **Objetivo (petición del usuario):** aplicar en las páginas de login del gestor de entidad y del gestor de formularios (`/a/:slug`, `AuthCard`) el mismo sistema de validación que ya funciona en `SuperAdminStage`: icono verde al escribir, rojo al dejar vacío, azul de marca al enfocar, insignia de estado y mensaje inline — sin la validación por defecto del navegador.
