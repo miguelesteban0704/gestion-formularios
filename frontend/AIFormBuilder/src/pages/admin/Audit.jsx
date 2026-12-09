@@ -825,9 +825,10 @@ const AUDIT_BTN_CSS = `
 .aud-wrap{--accent:var(--color-brand-500,#6366f1)}
 .aud-wrap.aud-danger{--accent:var(--color-danger,#ef4444)}
 
-/* Aura de luz: div absoluto con blur-xl que se revela al hover/foco del
-   envoltorio. Se apaga por completo cuando el botón está deshabilitado. */
-.aud-aura{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+/* Aura de luz: div absoluto con blur-lg que se revela al hover/foco del
+   envoltorio, muy tenue (15 %) para que no lea como una segunda sombra.
+   Se apaga por completo cuando el botón está deshabilitado. */
+.aud-aura{background:color-mix(in srgb,var(--accent) 15%,transparent)}
 .aud-wrap:has(.aud-btn:disabled) .aud-aura{opacity:0!important}
 
 /* Superficie de vidrio (bg-surface-2/70 + backdrop-blur-md + border transparent
@@ -838,7 +839,9 @@ const AUDIT_BTN_CSS = `
   --aud-edge:color-mix(in srgb,var(--accent) 34%,var(--border,rgba(120,120,140,.35)));
   position:relative;isolation:isolate;cursor:pointer;
   -webkit-tap-highlight-color:transparent;
-  box-shadow:0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+  /* Sombra contenida: contacto de 1 px al 4 % y filo superior suave; la
+     elevación la cuentan el borde orbital y el chip, no un halo grande. */
+  box-shadow:0 1px 1px rgba(15,23,42,.04),inset 0 1px 0 rgba(255,255,255,.22);
   transition:transform .15s ease-out,box-shadow .15s ease-out,opacity .15s ease-out;
 }
 .aud-clip{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none}
@@ -864,14 +867,16 @@ const AUDIT_BTN_CSS = `
 
 .aud-btn:not(:disabled):hover{
   transform:translateY(-1px);
-  box-shadow:0 12px 28px -12px color-mix(in srgb,var(--accent) 65%,transparent),0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+  /* Solo un tinte de elevación corto y suave (4 px/12 px al 28 %), en vez
+     del halo corporal anterior (12 px/28 px al 65 %) que duplicaba el aura. */
+  box-shadow:0 4px 12px -6px color-mix(in srgb,var(--accent) 28%,transparent),0 1px 1px rgba(15,23,42,.04),inset 0 1px 0 rgba(255,255,255,.22);
 }
 .aud-btn:not(:disabled):active{transform:scale(.97)}
 
 /* Foco: anillo (ring-2, 30 % de opacidad) con ring-offset-1, sin outline */
 .aud-btn:focus-visible{
   outline:none;
-  box-shadow:0 0 0 1px var(--color-surface,#fff),0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent),0 1px 2px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.4);
+  box-shadow:0 0 0 1px var(--color-surface,#fff),0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent),0 1px 1px rgba(15,23,42,.04),inset 0 1px 0 rgba(255,255,255,.22);
 }
 
 /* Deshabilitado: opacity-60, cursor-not-allowed, sin sombra ni aura.
@@ -941,12 +946,12 @@ const AUDIT_BTN_CSS = `
 }
 `;
 
-/* Envoltorio común: «relative group» + aura de luz (blur-xl) detrás del botón. */
+/* Envoltorio común: «relative group» + aura de luz (blur-lg, tenue) detrás del botón. */
 function AudGlow({ danger = false, children }) {
   return (
     <div className={cn("aud-wrap group relative inline-flex", danger && "aud-danger")}>
       <span
-        className="aud-aura pointer-events-none absolute -inset-1 rounded-[18px] opacity-0 blur-xl transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+        className="aud-aura pointer-events-none absolute -inset-1 rounded-[18px] opacity-0 blur-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
         aria-hidden="true"
       />
       {children}
