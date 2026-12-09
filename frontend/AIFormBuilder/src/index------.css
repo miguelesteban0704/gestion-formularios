@@ -1,0 +1,6471 @@
+@import "tailwindcss";
+
+/* PROBE: hoja del panel admin en el pipeline principal para que sus
+   @utility se compilen. */
+@import "./components/admin/admin.css";
+
+/* Dark mode por clase (toggled on <html class="dark">). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Tipografías autoalojadas vía @fontsource (ver docs/TYPOGRAPHY.md):
+     Manrope = cuerpo/UI · JetBrains Mono = datos, slugs y códigos ·
+     Fraunces = display (títulos). Sin CDN externo (evita bloqueos regionales). */
+  --font-sans:
+    "Manrope Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", monospace;
+  --font-display:
+    "Fraunces Variable", "Manrope Variable", ui-serif, Georgia, serif;
+
+  /* Brand scale */
+  --color-brand-50: #ebfbff;
+  --color-brand-100: #ccf6ff;
+  --color-brand-200: #94ecff;
+  --color-brand-300: #61e3ff;
+  --color-brand-400: #2edaff;
+  --color-brand-500: #00D2FF;
+  --color-brand-600: #00b5db;
+  --color-brand-700: #0097b8;
+  --color-brand-800: #007a94;
+  --color-brand-900: #005c70;
+  --color-brand-950: #003b47;
+
+  /* Contraste foreground for each dynamic brand shade (default cyan accent). */
+  --color-on-brand-50: #000000;
+  --color-on-brand-100: #000000;
+  --color-on-brand-200: #000000;
+  --color-on-brand-300: #000000;
+  --color-on-brand-400: #000000;
+  --color-on-brand-500: #000000;
+  --color-on-brand-600: #000000;
+  --color-on-brand-700: #000000;
+  --color-on-brand-800: #ffffff;
+  --color-on-brand-900: #ffffff;
+  --color-on-brand-950: #ffffff;
+  --color-brand-gradient-start: #00D2FF;
+  --color-brand-gradient-end: #2edaff;
+  --color-on-brand-gradient: #000000;
+
+  /* Semantic palette — each with 100% custom identity, no generic purple */
+  /* Semantic palette — unificada en #10B981/#EF4444/#F59E0B/#3B82F6 (spec
+     del sistema de feedback). Cada tono con su capa `-ink` para alcanzar AA
+     como texto: base = tintes/orbes, soft = fondos, ink = texto. */
+  --color-success: #10B981;
+  --color-success-soft: #e8f7f1;
+  --color-success-ring: #10B981;
+  --color-success-ink: #047857;
+  --color-warning: #F59E0B;
+  --color-warning-soft: #fdf3e1;
+  --color-warning-ink: #B45309;
+  --color-danger: #EF4444;
+  --color-danger-soft: #fef1f1;
+  --color-danger-ink: #DC2626;
+  --color-info: #3B82F6;
+  --color-info-soft: #eaf1fe;
+  --color-info-ink: #1D4ED8;
+
+  /* Decorative accents (kept) */
+  --color-accent-gold: #bfa23a;
+  --color-accent-coral: #c2706a;
+  --color-accent-purple: #7e6cc0;
+  --color-accent-blue: #6f86c9;
+  --color-accent-orange: #f87217;
+
+  /* Custom palette for Home Hero — Deep Navy & Crimson */
+  --color-navy-50: #eef2fb;
+  --color-navy-100: #dce4f7;
+  --color-navy-200: #b9c9ef;
+  --color-navy-300: #8aa0e4;
+  --color-navy-400: #5a77d8;
+  --color-navy-500: #3a51cc;
+  --color-navy-600: #1f35b5;
+  --color-navy-700: #0a1f9e;
+  --color-navy-800: #001087;
+  --color-navy-900: #000860;
+  --color-navy-950: #00043a;
+
+  --color-crimson-50: #fdf0f1;
+  --color-crimson-100: #f9e1e3;
+  --color-crimson-200: #f1c3c7;
+  --color-crimson-300: #e6999f;
+  --color-crimson-400: #d86b72;
+  --color-crimson-500: #cc3d47;
+  --color-crimson-600: #b00828;
+  --color-crimson-700: #940722;
+  --color-crimson-800: #78061c;
+  --color-crimson-900: #5c0516;
+  --color-crimson-950: #3a030b;
+
+  --color-navy-gradient-start: #003087;
+  --color-navy-gradient-end: #001f5c;
+  --color-crimson-gradient-start: #cc0000;
+  --color-crimson-gradient-end: #990000;
+
+  /* Acentos decorativos de tarjeta (bento): paleta fija que NO sigue al
+     acento del sitio. Se usan como `var(--accent-*)` desde tokens.ts. */
+  --accent-gold: #bfa23a;
+  --accent-coral: #c2706a;
+  --accent-purple: #7e6cc0;
+  --accent-blue: #6f86c9;
+  --accent-teal: #2f9e8a;
+
+  /* Radii — intentional hierarchy */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  /* Nocturne: silueta media. El cristal deja de ser un rectángulo blanco
+     para apoyarse en el radio y en el croma, no solo en la sombra. */
+  --radius-modal: 1.125rem;
+  /* 18px — dialogo */
+  --radius-modal-lg: 1.25rem;
+  /* 20px — dialogo ancho */
+  --radius-toast: 0.875rem;
+  /* 14px — notificacion */
+  --radius-tooltip: 0.625rem;
+  --radius-pill: 9999px;
+  --radius-btn: 0.625rem;
+  /* 10px — boton de cristal */
+
+  /* ── Nocturne · croma ─────────────────────────────────────────────────
+     La receta de "superficie con color de verdad en la base" (no un blanco
+     roto) la consume crystal.css. El color de acento lo inyecta cada
+     componente (--modal-aura, --toast-tint, --chip-tint, --card-tint);
+     sin tinte propio, el cristal cae en --glass-chroma.
+
+     Y --glass-chroma NO es un color: es --color-brand-*. Esa es la razón de
+     que todo el sistema tenga un solo sitio donde cambiar el color. El
+     acento en vivo (lib/accent.js) reescribe --color-brand-* en el
+     <html>, y por lo tanto también el croma de las cards, los modales, los
+     toasts, los drawers y los botones de cristal, sin tocar ninguno de
+     ellos. Poner aquí un hex fijo los dejaba congelados en teal por muy
+     que se cambiara el acento.
+
+     En claro se usa 500 y en oscuro 400 porque sobre fondo oscuro el mismo
+     500 se apaga: es lo que hace falta para que el tinte se lea igual. */
+  --glass-chroma: var(--color-brand-500);
+
+  /* Shadows — per component, not one-size */
+  --shadow-soft:
+    0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.01);
+  --shadow-card:
+    0 1px 3px rgba(16, 24, 40, 0.05), 0 12px 32px -12px rgba(16, 24, 40, 0.12);
+  --shadow-pop: 0 12px 40px -8px rgba(16, 24, 40, 0.22);
+  --shadow-toast:
+    0 12px 32px -8px rgba(16, 24, 40, 0.14), 0 4px 16px -6px rgba(16, 24, 40, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  --shadow-toast-dark:
+    0 16px 40px -12px rgba(0, 0, 0, 0.55), 0 4px 16px -6px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  --shadow-modal:
+    0 24px 64px -16px rgba(16, 24, 40, 0.22), 0 8px 24px -8px rgba(16, 24, 40, 0.10), 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  --shadow-modal-dark:
+    0 28px 72px -16px rgba(0, 0, 0, 0.62), 0 10px 28px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  --shadow-tooltip:
+    0 10px 24px -6px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+
+  --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── Sistema de feedback: ritmo ── */
+  --duration-dialog: 320ms;
+  --duration-dialog-exit: 160ms;
+  --duration-toast: 240ms;
+  --gradient-loading: linear-gradient(90deg, var(--color-info), var(--color-brand-500), var(--color-info));
+
+  /* ── Capas de interacción ──────────────────────────────────────────────
+     Un solo lugar para decidir qué tapa a qué. Los overlays leen estas
+     variables, nunca un número suelto.
+       app < sticky < dropdown < modal < popover < tooltip < toast < critical < splash
+
+     `--z-popover` es la capa de los DESPLEGABLES montados en portal
+     (`document.body`): al vivir fuera del modal no heredan su contexto de
+     apilado, así que su `z-index` se compara en el `body`. Sin esta capa,
+     un desplegable abierto dentro de un modal (p. ej. los países del campo
+     de teléfono en la vista previa) quedaba por debajo del diálogo
+     (`--z-modal`), que es justo el efecto que se veía. */
+  --z-app: 0;
+  --z-sticky: 20;
+  --z-dropdown: 40;
+  --z-modal-backdrop: 50;
+  --z-modal: 60;
+  --z-popover: 70;
+  --z-tooltip: 80;
+  --z-toast: 100;
+  --z-critical: 150;
+  --z-splash: 200;
+
+  /* ── Movimiento (rápido y consistente en todo el sistema) ───────────── */
+  --transition-instant: 110ms;
+  --transition-fast: 160ms;
+  --transition-normal: 240ms;
+  --transition-slow: 340ms;
+  --motion-enter-scale: 0.96;
+
+  /* ── Movimiento de lo que se puede pulsar ──────────────────────────────
+     `--ease-premium` es una exponencial: `cubic-bezier(0.16, 1, 0.3, 1)` tiene
+     pendiente inicial `1 / 0.16` = 6.25x, así que en el primer fotograma de la
+     transición la propiedad ya ha recorrido una cuarta parte del camino. Para
+     una card o un modal está bien, porque entra desde el reposo y solo
+     necesita llegar. Para un botón no: el puntero ya está encima cuando
+     empieza, y una curva que arranca a 6x se lee como un tirón. Al salir ocurre
+     lo mismo al revés —cae de golpe y luego repta— y el conjunto se percibe
+     brusco.
+
+     `--ease-ui` es simétrica y arranca con velocidad cero: entrar y salir son el
+     mismo gesto. Y es la misma curva que usa `transition-colors` de Tailwind,
+     de modo que un botón nativo y uno del sistema responden igual al dedazo.
+
+     Un solo reloj para todo el gesto. Antes `transform` y `box-shadow` iban a
+     240ms y `background-color`, `border-color` y `filter` a 160ms: el botón
+     terminaba de subir un 80ms antes de terminar de cambiar de color, y esa
+     desincronía es justo lo que se nota como "sucio" y no como "brusco". */
+  --ease-ui: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ui: 220ms;
+
+  /* El PULSADO es el gesto contrario al hover y necesita el tratamiento
+     opuesto. El hover es ambiente: puede haber un rato de silencio entre que
+     el puntero pasa por encima y el usuario decide pulsarlo, y entonces una
+     transicion larga y suave se lee bien. El pulsado es confirmacion
+     directa: si tarda 220ms en hundirse, el usuario suelta el raton creyendo
+     que no ha registrado. Aqui la misma exponencial que antes se usaba para
+     todo, pero a 90ms: a esa duracion sale disparada y termina en el primer
+     fotograma, que es exactamente lo que se percibe como inmediato. Al soltar
+     vuelve al hover por la curva suave, y ahi si da un rebote blando en vez
+     de un tirón. */
+  --motion-press: 90ms;
+  --animate-fade-in: fade-in 0.25s ease-out;
+  --animate-slide-up: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-scale-in: scale-in 0.18s ease-out;
+  --animate-pop: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-slide-in-right: slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in-left: slide-in-left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+/* ── Tokens de valoración premium (rating / estrellas) ──
+   Glassmorphism: superficie, borde y sombra se derivan de tokens del
+   sistema; el color por rango usa la paleta semántica
+   (danger/warning/success), nunca hex de marca a fuego. */
+:root {
+  --rating-glass-bg: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  --rating-glass-border: color-mix(in srgb, var(--color-ink) 10%, transparent);
+  --rating-glass-hover: color-mix(in srgb, var(--color-surface) 52%, transparent);
+  --rating-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.16);
+  --rating-focus-ring: color-mix(in srgb, var(--color-brand-500) 35%, transparent);
+  --rating-transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --rating-size: 2.75rem;
+  --rating-gap: 0.75rem;
+}
+
+.dark {
+  --rating-glass-bg: color-mix(in srgb, var(--color-surface-2) 60%, transparent);
+  --rating-glass-border: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --rating-glass-hover: color-mix(in srgb, var(--color-surface-2) 40%, transparent);
+  --rating-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.35);
+}
+
+/* 🔑 CAMBIO CLAVE: exponer las variables semánticas como utilidades
+   de Tailwind (bg-surface, text-fg, border-line, ...) con soporte
+   completo de variantes: hover:, dark:, group-hover:, etc. */
+@theme inline {
+  --color-app: var(--app-bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--fg);
+  --color-ink-muted: var(--fg-muted);
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+
+  60% {
+    transform: scale(1.12);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Pulso de peligro para CTAs destructivos (DeleteDialog): anillo que se
+   expande y se disuelve. Vive fuera de la utilidad para no heredar. */
+@keyframes danger-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-danger) 45%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--color-danger) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-btn-danger-pulse {
+    animation: none !important;
+  }
+}
+
+@utility cta-glass-shadow {
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+}
+
+@utility animated-underline {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background-color: currentColor;
+    transition: width 0.3s ease-out;
+  }
+
+  &:hover::after {
+    width: 100%;
+  }
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(145deg, var(--color-brand-gradient-start) 0%, var(--color-brand-gradient-end) 100%);
+}
+
+@utility animate-page-enter {
+  animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@utility shadow-glow {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-500) 25%, transparent),
+    0 8px 32px -8px color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SISTEMA DE BOTONES
+   ═══════════════════════════════════════════════════════════════════════
+   Los botones se redefinen aquí y no en el `className` de cada uno. Dos
+   razones, las mismas que motivaron `card-*`:
+
+   1. Los rellenos y las sombras son `color-mix()`, y dentro de una clase
+      arbitraria (`shadow-[0_0_0_1px_color-mix(...)]`) el parser de Tailwind se
+      come las comas. Escritos como utilidad, compilan siempre.
+   2. Una sombra de cuatro capas en un `className` es ilegible. Aquí se lee.
+
+   Cada botón se compone con una utilidad de ASPECTO (`btn-primary`,
+   `btn-secondary`…) y otra de ESTADO (`btn-hi`, `btn-press`). Separarlas es lo
+   que permite que un `className` del llamante ajuste solo el color sin tener
+   que reescribir el relieve entero.
+
+   Todas leen `--btn-*`, que se resuelve en `:root` y en `.dark`. El acento lo
+   pone `src/lib/accent.js` reescribiendo `--color-brand-*` en `<html>`, así que
+   el botón primario sigue a la marca sin que nadie vuelva a tocar este archivo. */
+
+/* Relieve del botón: el bisel de arriba, la sombra de contacto, la sombra de
+   caída y el halo de acento. Cuatro capas y en este orden. */
+@utility btn-relief {
+  box-shadow:
+    /* 1 — bisel: el filo de luz de 1px arriba, que es lo que lo hace leer como
+           una superficie con thickness y no como un rectángulo de color. */
+    inset 0 1px 0 0 var(--btn-bevel),
+    /* 2 — contacto: la sombra corta y oscura justo bajo el borde. */
+    0 1px 2px 0 var(--btn-contact),
+    /* 3 — caída: la difusa que lo despega del fondo, más abierta y suave
+           para leer como cristal pulido y no como pegatina. */
+    0 10px 24px -8px var(--btn-lift),
+    /* 4 — halo: el resplandor de acento, sutil en reposo. */
+    0 0 0 1px var(--btn-halo);
+  /* Un solo `transition` para todo lo que se mueve a la vez, con el MISMO reloj
+     y la MISMA curva para cada propiedad. Las cuatro sombras, el color, el
+     borde, el filtro y el desplazamiento arrancan y terminan a la vez: si el
+     transform va a 240ms y el color a 160ms el botón se mueve dos veces, y ese
+     desfase se percibe mucho más que la propia lentitud. */
+  transition:
+    transform var(--motion-ui) var(--ease-ui),
+    box-shadow var(--motion-ui) var(--ease-ui),
+    background-color var(--motion-ui) var(--ease-ui),
+    background-image var(--motion-ui) var(--ease-ui),
+    border-color var(--motion-ui) var(--ease-ui),
+    color var(--motion-ui) var(--ease-ui),
+    filter var(--motion-ui) var(--ease-ui);
+}
+
+/* ── Primario: degradado de marca + halo de acento ───────────────────────
+   El degradado va de un paso más claro a uno más oscuro en diagonal (145°),
+   que es la dirección con la que la luz cae desde arriba-izquierda. El halo
+   sale de `--color-brand-500`, así que el botón_primary emite la marca que el
+   usuario eligió en Ajustes. */
+@utility btn-primary {
+  background-image: linear-gradient(145deg,
+      var(--color-brand-gradient-start) 0%,
+      var(--color-brand-500) 52%,
+      var(--color-brand-gradient-end) 100%);
+  color: var(--color-on-brand-gradient);
+  border-color: color-mix(in srgb, var(--color-brand-300) 48%, transparent);
+  --btn-bevel: color-mix(in srgb, #ffffff 48%, transparent);
+  --btn-contact: color-mix(in srgb, var(--color-brand-700) 42%, transparent);
+  --btn-lift: color-mix(in srgb, var(--color-brand-600) 58%, transparent);
+  --btn-halo: color-mix(in srgb, var(--color-brand-500) 30%, transparent);
+  /* El degradado se ilumina con `filter` en el hover, no con un
+     relleno plano: un `background-color` jamás se ve sobre un
+     `background-image`. */
+  --btn-hi-fill: transparent;
+  --btn-hi-filter: brightness(1.06) saturate(1.04);
+  --btn-hi-border: color-mix(in srgb, var(--color-brand-200) 60%, transparent);
+}
+
+/* ── Secundario: superficie con borde, no color plano ───────────────────── */
+@utility btn-secondary {
+  background-color: var(--surface);
+  /* Vidrio: un filo de luz arriba que cae a transparente, presente
+     en claro y en oscuro por igual (el blanco a baja opacidad es
+     el reflejo del cristal, no un color). */
+  background-image: linear-gradient(180deg,
+      color-mix(in srgb, #ffffff 34%, transparent),
+      color-mix(in srgb, #ffffff 0%, transparent) 46%);
+  color: var(--fg);
+  border-color: var(--border);
+  --btn-bevel: color-mix(in srgb, #ffffff 72%, transparent);
+  --btn-contact: color-mix(in srgb, var(--fg) 9%, transparent);
+  --btn-lift: color-mix(in srgb, var(--fg) 14%, transparent);
+  --btn-halo: transparent;
+  --btn-hi-fill: color-mix(in srgb, var(--fg) 5%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+
+/* ── Contorno: el filo de marca sin relleno ─────────────────────────────── */
+@utility btn-outline {
+  background-color: transparent;
+  color: var(--color-brand-600);
+  border-color: color-mix(in srgb, var(--color-brand-400) 45%, transparent);
+  --btn-bevel: color-mix(in srgb, #ffffff 55%, transparent);
+  --btn-contact: color-mix(in srgb, var(--color-brand-700) 16%, transparent);
+  --btn-lift: color-mix(in srgb, var(--color-brand-600) 22%, transparent);
+  --btn-halo: transparent;
+  --btn-hi-fill: color-mix(in srgb, var(--color-brand-500) 10%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--color-brand-300) 65%, transparent);
+}
+
+/* ── Peligro: rojo sólido. Mismo recipe que el primario pero con su propia
+   escala, para que el relieve no se note prestado. El `--btn-*` se declara
+   aquí y no se hereda del primario porque son utilidades planas, no clases. ── */
+@utility btn-danger {
+  background-image: linear-gradient(145deg,
+      color-mix(in srgb, #f87171 92%, #ffffff) 0%,
+      #EF4444 52%,
+      #991b1b 100%);
+  color: #ffffff;
+  border-color: color-mix(in srgb, #fca5a5 40%, transparent);
+  --btn-bevel: color-mix(in srgb, #ffffff 42%, transparent);
+  --btn-contact: color-mix(in srgb, #7f1d1d 42%, transparent);
+  --btn-lift: color-mix(in srgb, #b91c1c 55%, transparent);
+  --btn-halo: color-mix(in srgb, #EF4444 26%, transparent);
+  --btn-hi-fill: transparent;
+  --btn-hi-filter: brightness(1.06);
+  --btn-hi-border: color-mix(in srgb, #fecaca 55%, transparent);
+}
+
+/* ── Sutil: el tinte de marca más bajo de la escala, para acciones terciarias
+   que no pueden competir con el primario pero aún así son de marca. ──────── */
+@utility btn-subtle {
+  background-color: color-mix(in srgb, var(--color-brand-500) 11%, transparent);
+  background-image: linear-gradient(180deg,
+      color-mix(in srgb, #ffffff 26%, transparent),
+      color-mix(in srgb, #ffffff 0%, transparent) 50%);
+  color: color-mix(in srgb, var(--color-brand-700) 88%, var(--fg));
+  border-color: color-mix(in srgb, var(--color-brand-400) 28%, transparent);
+  --btn-bevel: color-mix(in srgb, #ffffff 48%, transparent);
+  --btn-contact: color-mix(in srgb, var(--fg) 7%, transparent);
+  --btn-lift: color-mix(in srgb, var(--color-brand-600) 18%, transparent);
+  --btn-halo: transparent;
+  --btn-hi-fill: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--color-brand-300) 55%, transparent);
+}
+
+/* ── Ghost: sin superficie hasta que se le pasa por encima ───────────────── */
+@utility btn-ghost {
+  background-color: transparent;
+  color: var(--fg-muted, color-mix(in srgb, var(--fg) 62%, transparent));
+  border-color: transparent;
+  --btn-bevel: transparent;
+  --btn-contact: transparent;
+  /* El ghost sí levanta en el hover, aunque solo un pelo: sin esta capa no
+     se distinguiría de un texto con cursor y es la única señal de que hay
+     algo pulsable debajo. */
+  --btn-lift: color-mix(in srgb, var(--fg) 8%, transparent);
+  --btn-halo: transparent;
+  --btn-hi-fill: color-mix(in srgb, var(--fg) 6%, transparent);
+  --btn-hi-border: transparent;
+  transition:
+    transform var(--motion-ui) var(--ease-ui),
+    box-shadow var(--motion-ui) var(--ease-ui),
+    background-color var(--motion-ui) var(--ease-ui),
+    color var(--motion-ui) var(--ease-ui);
+}
+
+/* ── ESTADOS ────────────────────────────────────────────────────────────
+   Una sola pareja para todos los aspectos. El hover eleva 1px y enciende el
+   halo; el activo hunde 1px y aplasta el relieve. Los dos se mueven con
+   `--motion-ui` y `--ease-ui`, el mismo reloj y la misma curva simétrica: así
+   bajar el puntero deshace exactamente el gesto de subirlo, y el botón no
+   parece que recoja un rebote al salir.
+
+   `translate` y no `scale` en los dos: el `scale` deformaba el texto y el hueco
+   del icono, y a 1px de desplazamiento el botón sube y baja sin que nada se
+   note deformado. El único `scale` del sistema está en el glifo, que sí es
+   una imagen y sí puede estirarse sin que se rompa nada. */
+
+@utility btn-hi {
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 0 var(--btn-bevel),
+      0 2px 4px 0 var(--btn-contact),
+      0 12px 24px -8px var(--btn-lift),
+      0 10px 26px -8px var(--btn-halo);
+    background-color: var(--btn-hi-fill);
+    /* El borde se enciende al pasar por encima. En los botones de color plano
+       es lo que separa el botón del fondo cuando los dos son oscuros: sin
+       esto, un primario sobre una superficie oscura se fundía con ella en el
+       único píxel que no tiene degradado. */
+    border-color: var(--btn-hi-border, transparent);
+    /* Los que llevan `background-image` no se iluminan con `background-color`
+       —un color plano jamás se ve sobre un degradado—, así que suben con
+       `filter`. El 1.06 es el techo: a partir de ahí el texto blanco vibra y
+       el rojo del peligro satura. Los de superficie fija dejan `none` y se
+       iluminan con el relleno de arriba. */
+    filter: var(--btn-hi-filter, none);
+  }
+}
+
+@utility btn-press {
+  &:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 6px -2px var(--btn-contact);
+    /* Solo el reloj y la curva, no las propiedades: hundirse tiene que ser
+       instantáneo, pero al soltar se vuelve al hover con los 220ms suaves de
+       `btn-relief`. Ese par de tiempos desiguales es lo que produce el rebote
+       blando; con los dos a 220ms el hundimiento se sentiría retardado. */
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--ease-premium);
+  }
+}
+
+@layer components {
+
+  /* El glifo sube un 7% con el botón. Se hace sobre el `<svg>` DIRECTO del
+     botón y no envolviendo los hijos en un `span`: ese envoltorio se comería
+     el `gap` que el botón declara entre icono y etiqueta, que es justo lo que
+     da el aire al conjunto.
+
+     El spinner queda fuera por dos motivos, y los dos importan. Si heredase
+     la `transition`, la rotación se suavizaría entre fotogramas y el indicador
+     de carga daría un tirón. Y si heredase el `scale` del hover, el `:hover`
+     está anulado por `:not(:disabled)` —un botón en carga está deshabilitado—
+     pero entonces el `scale` ganaría por orden de fuente sobre el `rotate` de
+     `animate-spin` y el spinner se detendría al pasar el ratón por encima.
+
+     Va en `components` y no suelto a propósito: así un llamante que quiera su
+     propio `hover:scale-*` en el icono lo gana, en vez de pelearse con una
+     regla sin capa que aplasta a todas las utilidades. */
+  .group\/btn>svg:not([data-btn-spinner]) {
+    flex: none;
+    /* Mismo reloj y misma curva que el botón. Con el glifo en la curva
+       exponencial y el botón en la simétrica, el icono se adelantaba a su
+       contenedor y el conjunto se descuadraba justo al empezar y al soltar. */
+    transition: transform var(--motion-ui) var(--ease-ui);
+  }
+
+  .group\/btn:hover:not(:disabled)>svg:not([data-btn-spinner]) {
+    transform: scale(1.07);
+  }
+
+  .group\/btn:active:not(:disabled)>svg:not([data-btn-spinner]) {
+    transform: scale(0.97);
+  }
+}
+
+/* Deshabilitado: sin relieve y sin hover. La opacidad la pone el componente
+   (50%), aquí solo se anula lo que se movía. */
+@utility btn-off {
+  &:disabled {
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, #ffffff 22%, transparent);
+    transform: none;
+  }
+}
+
+/* ── CARGA ───────────────────────────────────────────────────────────────
+   El estado que le faltaba al sistema, y no es un `:disabled` disfrazado:
+   deshabilitado dice «no puedes», en carga dice «puedes, pero espera», y
+   confundirlos deja al usuario creyendo que la acción falló.
+
+   Dos decisiones:
+
+   1. El ANCHO NO CAMBIA. El spinner entra al principio de la fila y la
+      etiqueta se atenúa en su sitio. Un botón que se ensancha al empezar la
+      carga y se encoge al terminar empuja todo lo que tenga a su lado, que en
+      una barra de acciones es la mitad de la barra.
+
+   2. La etiqueta baja a 45% en vez de desaparecer. Con el texto fuera, un
+      botón de «Guardar» pasa a ser un disco del tamaño del icono y al volver
+      a crecer el salto se nota justo en el momento en que el usuario está
+      mirando para confirmar que terminó. */
+@utility btn-busy {
+  &[aria-busy="true"]> :not([data-btn-spinner]) {
+    opacity: 0.45;
+    transition: opacity var(--motion-ui) var(--ease-ui);
+  }
+}
+
+/* Giro propio y no `animate-spin` de Tailwind por el ritmo: la utilidad gira
+   en 1s lineales, que se lee como un reloj. A 0.8s el indicador se siente
+   activo sin parecer nervioso, y un `--ease-linear` explícito evita que herede
+   la deceleración del resto de micro-interacciones del sistema. */
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility btn-spinner {
+  animation: btn-spin 0.8s linear infinite;
+}
+
+/* El anillo de marca conserva el acento; el contorno exterior semántico mantiene
+   el foco visible incluso cuando un acento personalizado tiene poco contraste. */
+@utility btn-focus {
+  &:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 4px;
+    box-shadow:
+      inset 0 1px 0 0 var(--btn-bevel),
+      0 2px 4px 0 var(--btn-contact),
+      0 12px 24px -8px var(--btn-lift),
+      0 10px 26px -8px var(--btn-halo),
+      0 0 0 2px var(--surface),
+      0 0 0 4px color-mix(in srgb, var(--color-brand-500) 72%, transparent);
+  }
+}
+
+/* Marco del preview del logo: mismo bisel y misma sombra de contacto que el
+   resto de superficies del panel, para que la imagen se lea como parte de la
+   interfaz y no como un recorte pegado encima.
+
+   Vive como utilidad y no como `shadow-[...]` en el componente por el motivo
+   de siempre: un `color-mix()` con comas dentro de una clase arbitraria lo
+   muerde el parser de Tailwind y la sombra se pierde entera. */
+@utility logo-frame {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 60%, transparent),
+    0 1px 2px 0 color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.dark .logo-frame {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 14%, transparent),
+    0 1px 2px 0 color-mix(in srgb, #000000 30%, transparent);
+}
+
+/* Superficie insignia: la card principal del panel. Antes era un degradado
+   teal escrito a mano, así que era la tarjeta más visible del sitio y la
+   única que no cambie con el acento. Vive aquí y no en un bg-[...] porque
+   un color-mix() con comas dentro de un valor arbitrario de Tailwind es
+   frágil: el parser de la clase se come las comas. */
+@utility bg-brand-hero {
+  background-image: linear-gradient(135deg,
+      var(--color-brand-400) 0%,
+      var(--color-brand-500) 32%,
+      var(--color-brand-700) 100%);
+}
+
+@utility shadow-brand-hero {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+    0 10px 32px -14px color-mix(in srgb, var(--color-brand-600) 60%, transparent);
+}
+
+/* El hover va en su propia utilidad y no dentro de la anterior con `&:hover`.
+   Al meterlo anidado competiría con los `dark:shadow-[...]` de la propia card y
+   el orden de Utilities frente a variantes deja de ser obvio: mejor dos
+   utilidades que se apliquen en el orden en que están escritas. */
+@utility shadow-brand-hero-hover {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 18px 48px -16px color-mix(in srgb, var(--color-brand-600) 65%, transparent);
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(145deg, var(--color-brand-400), var(--color-brand-600));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility skeleton-shimmer {
+  background: linear-gradient(90deg,
+      var(--surface-2) 25%,
+      color-mix(in srgb, var(--border) 55%, var(--surface)) 50%,
+      var(--surface-2) 75%);
+  background-size: 200% 100%;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SUPERFICIE DE TARJETA
+   ───────────────────────────────────────────────────────────────────────────
+   Una sola definición de "qué es una tarjeta" en el sitio, en vez de que cada
+   componente escriba su borde, su fondo y sus tres sombras. Vive aquí y no en
+   clases arbitrarias por dos motivos que ya estaban escritos arriba para
+   `bg-brand-hero`: un `color-mix()` con comas dentro de un `bg-[...]` se lo
+   come el parser de Tailwind, y un `box-shadow` de cuatro capas escrito en el
+   className es ilegible y no se puede revisar de un vistazo.
+
+   EL COLOR DE ACENTO ES POR TARJETA, Y SE LLAMA IGUAL QUE EL DE LA MARCA.
+   `--card-accent` está declarado en `:root` más abajo con el acento del sitio,
+   para que cualquier tarjeta que no diga nada siga a la marca en vivo; las que
+   sí lo dicen (las seis del panel, cada una con su color, y las de
+   formularios, que alternan por posición) lo pisan en línea y heredan el resto
+   de las capas recalculadas. Un solo sitio decide el tinte, igual que con
+   `--glass-chroma`.
+
+   Sin `backdrop-filter` en la rejilla de formularios, a propósito: cada tarjeta
+   con `backdrop-filter` es una raíz de composición propia, y con noventa
+   tarjetas en pantalla eso se nota al desplazar. Las diez tarjetas grandes (el
+   bento del panel y las de métricas) sí lo llevan, y la rejilla compensa con
+   más opacidad de fondo. El mismo resultado, sin el coste. */
+@utility card-surface {
+  position: relative;
+  /* Contexto de apilamiento propio para que el mesh y el grano (capas con
+     z-index negativo) se pinten ENTRE el fondo de la tarjeta y el texto, no
+     encima: sin esto el ruido con `mix-blend-mode` se comería los títulos.
+     `isolate` y no un `z-index` porque no queremos alterar el orden de las
+     tarjetas entre sí dentro de la rejilla. */
+  isolation: isolate;
+  border-radius: var(--card-radius);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, var(--border));
+  background-color: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+
+  /* Cuatro capas, cada una con un trabajo:
+     1. contacto — la línea de apoyo, la que dice que la tarjeta está ahí;
+     2. difusa — el cuerpo, muy abierta, para dar peso sin ensuciar;
+     3. halo — la exterior, la que despega la tarjeta del fondo;
+     4. filo interior — el cristal, arriba más claro que abajo. */
+  box-shadow: var(--card-shadow);
+  transition:
+    transform var(--transition-slow) var(--ease-premium),
+    box-shadow var(--transition-slow) var(--ease-premium),
+    border-color var(--transition-fast) ease,
+    background-color var(--transition-fast) ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--card-accent) 30%, var(--border));
+    background-color: var(--card-bg-hover);
+    /* El borde "se enciende": aro del acento + su halo, por encima de la
+       sombra de reposo. Es el mismo acento que el mesh, no un color aparte. */
+    box-shadow: var(--card-glow), var(--card-shadow-hover);
+  }
+}
+
+/* El mesh: tres focos radiales repartidos por toda la tarjeta más una veladura
+   vertical. Sustituye a los orbes de las esquinas, que se leían como manchas
+   planas; repartido por la superficie se lee como luz. Los porcentajes son
+   tokens porque en oscuro el mismo valor se apaga y hay que subirlo. */
+@utility card-mesh {
+  z-index: -1;
+  background-image: var(--card-mesh-image);
+}
+
+/* El grano. Sin esto los degradados grandes hacen banding en pantallas
+   graduadas, que es justo donde se ve que la tarjeta es "plana". Va con
+   `mix-blend-mode` para que no sea una capa gris encima sino textura. */
+@utility card-grain {
+  z-index: -1;
+  background-image: var(--card-grain-tile);
+  background-size: 120px 120px;
+  opacity: var(--card-grain-alpha);
+  mix-blend-mode: var(--card-grain-blend);
+}
+
+/* Filo interior de la tarjeta: el anillo claro de arriba y el oscuro de abajo
+   son los que leen la tarjeta como cristal en vez de como rectángulo. */
+@utility card-rim {
+  z-index: -1;
+  border-radius: var(--card-radius);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffffff 55%, transparent);
+}
+
+/* Contenedor de icono. El relieve es con `box-shadow` interno y NO con un
+   gradiente de fondo: los indicadores de la cuenta de QA se leen del
+   `background-color` y del `color` de estos contenedores (qa/accent-probe.js),
+   y un `background-image` no tocaría ninguno de los dos… pero tampoco hace
+   falta: el brillo se consigue con el inset de arriba. */
+@utility card-icon {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 72%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 7%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 9%, transparent);
+  background-image: linear-gradient(150deg,
+      color-mix(in srgb, #ffffff 62%, transparent) 0%,
+      transparent 58%);
+}
+
+/* El borde del contenedor de icono, aparte del relieve porque necesita un
+   `color-mix`: dentro de una clase arbitraria (`border-[color-mix(...)]`) las
+   comas las muerde el parser de Tailwind, que es justo lo que pasó con
+   `bg-brand-hero` y por lo que ese degradado se declara como utilidad. */
+@utility card-icon-frame {
+  border-color: color-mix(in srgb, var(--card-accent) 22%, transparent);
+}
+
+/* Tinta de acento: el color de la tarjeta llevado al texto, mezclado con el
+   color de texto del tema en vez de usarse crudo. Sin esto el oro de
+   "Plantillas" daba 2.4:1 sobre su propio fondo al 11% y el icono se
+   perdía — un acento claro no puede ser tinta. Al 78% de acento la mezcla
+   siempre queda por encima de 3:1 con los nueve acentos, en los dos temas, y
+   sigue siendo reconociblemente el color de la tarjeta. Es la misma receta que
+   usa `card-pill`. */
+@utility card-accent-ink {
+  color: color-mix(in srgb, var(--card-accent) 78%, var(--fg));
+}
+
+/* El relleno sólido del acento, para el hover de la flecha. Existe como
+   utilidad y no como `group-hover:bg-[var(--card-accent)]` para que quede
+   junto a las demás capas de tarjeta y no suelto en un className. */
+@utility card-accent-fill {
+  background-color: var(--card-accent);
+}
+
+/* La flecha de las tarjetas. El botón redondo del pie se pone del color de la
+   tarjeta y el glifo pasa a blanco al hover.
+
+   Se declara aquí y no en el componente por la misma razón que el resto de la
+   superficie: el relleno y el color del glifo son `color-mix`, y dentro de una
+   clase arbitraria (`group-hover:bg-[...]`) las comas las muerde el parser de
+   Tailwind. Escrita como utilidad, ambas cosas salen de `--card-accent`, así
+   que la tarjeta que la lleva pone su acento una sola vez.
+
+   La transición va aquí, en `transition`, y no como `transition-all` en el
+   className: se animan solo las tres propiedades que de verdad cambian
+   (relleno, glifo y relieve), no el `transform`, que lo lleva el grupo con su
+   propia escala. `--transition-slow` y `--ease-premium` son los mismos tokens
+   que usa `card-surface`, para que el botón y la tarjeta se muevan a la vez y
+   con el mismo ritmo. */
+@utility card-arrow {
+  border-color: color-mix(in srgb, var(--card-accent) 24%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent) 9%, transparent);
+  color: color-mix(in srgb, var(--card-accent) 78%, var(--fg));
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 55%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent);
+  transition:
+    background-color var(--transition-slow) var(--ease-premium),
+    color var(--transition-slow) var(--ease-premium),
+    border-color var(--transition-fast) ease,
+    box-shadow var(--transition-slow) var(--ease-premium);
+}
+
+/* El hover de la flecha: relleno sólido del acento y glifo oscuro. Separate de
+   `card-arrow` para que quien la use escriba el estado de reposo y el de hover
+   como dos palabras, igual que cualquier otra pareja de utilidades. */
+@utility card-arrow-on {
+  background-color: var(--card-accent);
+  border-color: transparent;
+  color: #000000;
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 30%, transparent),
+    0 6px 18px -6px color-mix(in srgb, var(--card-accent) 70%, transparent);
+}
+
+/* Velo bajo el texto de la insignia. El degradado de marca es claro (Cian por
+   defecto) y el texto es blanco: sobre `#00D2FF` mide 1.7:1, muy por debajo de
+   lo que pide WCAG. Un velo corto desde abajo es la solución de siempre —
+   oscurece solo la franja donde vive el texto, deja el resto de la insignia
+   con su color intacto y sube la medición por encima de 4.5:1. */
+@utility card-hero-scrim {
+  background-image: linear-gradient(to top,
+      color-mix(in srgb, var(--color-brand-950) 46%, transparent) 0%,
+      color-mix(in srgb, var(--color-brand-950) 20%, transparent) 32%,
+      transparent 64%);
+}
+
+/* Píldora. El texto se compone con el acento sobre el color de texto en vez de
+   negro o blanco fijos: se lee como cristal teñido y sigue teniendo contraste
+   en los dos temas y con los nueve acentos. */
+@utility card-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent) 10%, transparent);
+  color: color-mix(in srgb, var(--card-accent) 72%, var(--fg));
+  padding: 0.3125rem 0.625rem;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition:
+    border-color var(--transition-fast) ease,
+    background-color var(--transition-fast) ease;
+}
+
+/* ── Tokens de la superficie de tarjeta ── */
+:root {
+  --card-radius: 1.375rem;
+  /* 22px */
+
+  /* El acento por defecto se declara AQUÍ y no en `card-surface`, y no es
+     cosmetics: `--card-glow` y `--card-mesh-image` se construyen en `:root`
+     haciendo `color-mix` con `--card-accent`. Una variable personalizada se
+     resuelve donde se DECLARA, así que si `:root` no la conoce, esas dos
+     nacen inválidas y esa invalidez se hereda: el `box-shadow` del hover se
+     caía entero a `none` (4 capas a 0) sin que se viera ningún error. Las
+     tarjetas que sí traen acento propio lo pisan en línea y las capas se
+     recalculan con el suyo. */
+  --card-accent: var(--color-brand-500);
+
+  --card-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+  --card-bg-hover: color-mix(in srgb, var(--surface) 94%, transparent);
+  --card-backdrop: blur(16px) saturate(1.6);
+
+  --card-shadow:
+    0 1px 2px -1px color-mix(in srgb, var(--fg) 10%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--fg) 10%, transparent),
+    0 20px 44px -24px color-mix(in srgb, var(--fg) 20%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 72%, transparent);
+  --card-shadow-hover:
+    0 1px 2px -1px color-mix(in srgb, var(--fg) 12%, transparent),
+    0 10px 26px -10px color-mix(in srgb, var(--fg) 14%, transparent),
+    0 34px 68px -30px color-mix(in srgb, var(--fg) 28%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 82%, transparent);
+  --card-glow:
+    0 0 0 1px color-mix(in srgb, var(--card-accent) 26%, transparent),
+    0 16px 44px -20px color-mix(in srgb, var(--card-accent) 42%, transparent);
+
+  --card-mesh-image:
+    radial-gradient(115% 85% at 6% -4%, color-mix(in srgb, var(--card-accent) 13%, transparent) 0%, transparent 54%),
+    radial-gradient(95% 70% at 104% 6%, color-mix(in srgb, var(--card-accent) 9%, transparent) 0%, transparent 52%),
+    radial-gradient(150% 105% at 46% 116%, color-mix(in srgb, var(--card-accent) 8%, transparent) 0%, transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 52%, transparent) 0%, transparent 40%);
+
+  /* Un solo tile de ruido SVG para todas las superficies del sitio. El `#` del
+     `url(#g)` va como `%23`: sin eso el data-URI se corta y el ruido no sale. */
+  --card-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E");
+  --card-grain-alpha: 0.03;
+  --card-grain-blend: overlay;
+}
+
+/* ── Semantic tokens: light ── */
+:root {
+  color-scheme: light;
+  --app-bg: #fbfcfe;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --border: #e8ebf0;
+  --fg: #0f172a;
+  --fg-muted: #64748b;
+
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-bg-hover: rgba(255, 255, 255, 0.84);
+
+  /* Toast / semantic soft — tuned for contrast, never pastel lavado */
+  --toast-success-bg: #ffffff;
+  --toast-success-border: #c7ece5;
+  --toast-success-accent: var(--color-success);
+  --toast-error-bg: #ffffff;
+  --toast-error-border: #fecaca;
+  --toast-error-accent: var(--color-danger);
+  --toast-warning-bg: #ffffff;
+  --toast-warning-border: #fde68a;
+  --toast-warning-accent: var(--color-warning);
+  --toast-info-bg: #ffffff;
+  --toast-info-border: #dbeafe;
+  --toast-info-accent: var(--color-info);
+
+  /* Modal overlay */
+  --overlay-bg: rgba(15, 23, 42, 0.14);
+  --overlay-blur: 16px;
+
+  /* Halo de marca. Son tokens y no rgba(...) en cada componente porque un
+     color-mix() dentro de un shadow-[...] arbitrario de Tailwind es frágil:
+     el parser de la clase se come las comas. Además el paso de la escala
+     cambia con el tema: en oscuro un 500 queda apagado y hace falta el 400. */
+  --shadow-brand-glow:
+    0 0 20px color-mix(in srgb, var(--color-brand-500) 15%, transparent);
+  --shadow-brand-ring:
+    0 0 0 3px color-mix(in srgb, var(--color-brand-500) 12%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--color-brand-500) 20%, transparent);
+  --shadow-brand-ring-wide:
+    0 0 0 4px color-mix(in srgb, var(--color-brand-500) 12%, transparent);
+  --shadow-brand-rail:
+    0 0 10px color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+  --shadow-brand-drag:
+    0 16px 40px -12px color-mix(in srgb, var(--color-brand-500) 35%, transparent),
+    0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-brand-select:
+    0 8px 24px -12px color-mix(in srgb, var(--color-brand-500) 18%, transparent);
+}
+
+/* ── Semantic tokens: dark — never pure black/white, tinted slate ── */
+.dark {
+  color-scheme: dark;
+  --app-bg: #0a0c12;
+  --surface: #12151d;
+  --surface-2: #171b25;
+  --border: #232936;
+  --fg: #e9edf4;
+  --fg-muted: #8a93a6;
+
+  --glass-bg: rgba(18, 21, 29, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-bg-hover: rgba(18, 21, 29, 0.84);
+  --glass-chroma: var(--color-brand-400);
+
+  /* Superficie de tarjeta en oscuro. Tres ajustes, no uno:
+     - más opacidad de fondo, porque en claro el ruido y el mesh se leen
+       sobre el blanco y aquí se perderían;
+     - el mesh sube de 13% a 20%: sobre fondo casi negro, el mismo 13% es
+       invisible, que es el error clásico de copiar un degradado de un tema al
+       otro sin volver a mirarlo;
+     - el grano pasa de `overlay` a `soft-light` y sube de 0.03 a 0.05: en
+       claro `overlay` es casi nada y aquí hace falta que se note un poco. */
+  --card-bg: color-mix(in srgb, var(--surface) 70%, transparent);
+  --card-bg-hover: color-mix(in srgb, var(--surface) 80%, transparent);
+
+  --card-shadow:
+    0 1px 2px -1px rgba(0, 0, 0, 0.5),
+    0 6px 18px -6px rgba(0, 0, 0, 0.45),
+    0 24px 52px -24px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --card-shadow-hover:
+    0 1px 2px -1px rgba(0, 0, 0, 0.55),
+    0 12px 30px -10px rgba(0, 0, 0, 0.55),
+    0 38px 76px -30px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  --card-glow:
+    0 0 0 1px color-mix(in srgb, var(--card-accent) 34%, transparent),
+    0 18px 48px -20px color-mix(in srgb, var(--card-accent) 52%, transparent);
+
+  --card-mesh-image:
+    radial-gradient(115% 85% at 6% -4%, color-mix(in srgb, var(--card-accent) 20%, transparent) 0%, transparent 54%),
+    radial-gradient(95% 70% at 104% 6%, color-mix(in srgb, var(--card-accent) 15%, transparent) 0%, transparent 52%),
+    radial-gradient(150% 105% at 46% 116%, color-mix(in srgb, var(--card-accent) 13%, transparent) 0%, transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 7%, transparent) 0%, transparent 42%);
+
+  --card-grain-alpha: 0.05;
+  --card-grain-blend: soft-light;
+
+  --toast-success-bg: #111a1f;
+  --toast-success-border: rgba(14, 147, 132, 0.28);
+  --toast-success-accent: var(--color-success-ink);
+  --toast-error-bg: #1a1214;
+  --toast-error-border: rgba(209, 67, 67, 0.28);
+  --toast-error-accent: var(--color-danger-ink);
+  --toast-warning-bg: #1a1710;
+  --toast-warning-border: rgba(212, 164, 58, 0.28);
+  --toast-warning-accent: var(--color-warning-ink);
+  --toast-info-bg: #121723;
+  --toast-info-border: rgba(79, 125, 232, 0.24);
+  --toast-info-accent: var(--color-info-ink);
+
+  /* Texto/iconos semánticos sobre fondo oscuro (AA): los `-ink` suben de
+     luminancia para contrastar sobre superficie oscura. */
+  --color-success-ink: #34D399;
+  --color-warning-ink: #FBBF24;
+  --color-danger-ink: #F87171;
+  --color-info-ink: #7AA4FF;
+
+  --overlay-bg: rgba(2, 6, 16, 0.46);
+  --overlay-blur: 18px;
+
+  --shadow-brand-glow:
+    0 0 20px color-mix(in srgb, var(--color-brand-400) 18%, transparent);
+  --shadow-brand-ring:
+    0 0 0 3px color-mix(in srgb, var(--color-brand-400) 15%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--color-brand-400) 24%, transparent);
+  --shadow-brand-ring-wide:
+    0 0 0 4px color-mix(in srgb, var(--color-brand-400) 12%, transparent);
+  --shadow-brand-rail:
+    0 0 14px color-mix(in srgb, var(--color-brand-400) 45%, transparent);
+  --shadow-brand-drag:
+    0 16px 40px -12px color-mix(in srgb, var(--color-brand-400) 35%, transparent),
+    0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* Creative dark depth — aurora sutil detrás de las cards.
+   Los tres focos salen de la escala de marca en vez de estar clavados. Antes
+   eran teal, ámbar y violeta fijos: con un acento teal encajaba por casualidad,
+   pero en Rose o Amber el fondo se peleaba con el color de la marca. Ahora los
+   tres tonos son el mismo matiz en distintas profundidades, así que la aurora
+   acompaña a cualquier acento y sigue siendo un degradado con carácter. */
+.dark body {
+  background-color: var(--app-bg);
+  background-image:
+    radial-gradient(at 12% 8%, color-mix(in srgb, var(--color-brand-500) 10%, transparent), transparent 42%),
+    radial-gradient(at 88% 18%, color-mix(in srgb, var(--color-brand-400) 7%, transparent), transparent 38%),
+    radial-gradient(at 50% 85%, color-mix(in srgb, var(--color-brand-800) 6%, transparent), transparent 45%);
+  background-attachment: fixed;
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+    border: 3px solid var(--app-bg);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--fg-muted);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  /* Datos, slugs y códigos van en monoespaciada (JetBrains Mono). */
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--app-bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-brand-500);
+    color: white;
+  }
+
+  ::placeholder {
+    color: var(--fg-muted);
+    opacity: 0.8;
+  }
+
+  a,
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* 🆕 Foco visible accesible y consistente */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* 🆕 Respetar preferencia de reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Redondeo por defecto de cualquier <button> nativo que no declare el suyo.
+   El radio de los botones del sistema es una píldora de 20px, y esta regla lo
+   impone a los que no son `<Button>` ni `cr-btn`, que son unos cuantos y
+   ninguno traía radio propio.
+
+   Va DENTRO de `@layer base`, y las dos cosas son necesarias por separado.
+   Fuera de una capa, esta regla ganaría a `rounded-full` aunque su
+   especificidad fuera cero: el orden de capas se resuelve ANTES que la
+   especificidad, y lo que no está en ninguna capa cuenta como una última
+   capa por encima de `utilities`. Con eso, los switches, las píldoras de
+   filtro y `rounded-none` seguían viendo un cuadrado de 20px. En `base` solo
+   entra cuando nadie más ha declarado un radio, que es justo lo que cubre. */
+@layer base {
+  :where(button:not([data-radius])) {
+    border-radius: var(--btn-radius, 20px);
+  }
+}
+
+@layer utilities {
+
+  /* ⚠️ LEGADO: estas clases quedan por compatibilidad mientras
+     migramos los componentes a bg-surface / text-ink / border-line.
+     Se eliminan al final del refactor. */
+  .flag-icon {
+    display: inline-block;
+    width: 1.25rem;
+    height: 0.875rem;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--border) 85%, #64748b);
+    border-radius: 2px;
+  }
+
+  .flag-es {
+    background: linear-gradient(to bottom,
+        #aa151b 0 25%,
+        #f1bf00 25% 75%,
+        #aa151b 75% 100%);
+  }
+
+  .flag-en {
+    background:
+      linear-gradient(to right, transparent 42%, #cf142b 42% 58%, transparent 58%),
+      linear-gradient(to bottom, transparent 36%, #cf142b 36% 64%, transparent 64%),
+      #ffffff;
+  }
+
+  .bg-app {
+    background-color: var(--app-bg);
+  }
+
+  .bg-surface {
+    background-color: var(--surface);
+  }
+
+  .bg-surface-2 {
+    background-color: var(--surface-2);
+  }
+
+  .text-fg {
+    color: var(--fg);
+  }
+
+  .text-muted {
+    color: var(--fg-muted);
+  }
+
+  .border-default {
+    border-color: var(--border);
+  }
+
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    transition: background 0.2s ease-out;
+    /* Add transition for smooth background change */
+  }
+
+  .glass:hover {
+    background: var(--glass-bg-hover);
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ── Iconografía sutil global (rediseño outline minimalista) ─────────────
+   Trazo fino y uniforme en todos los iconos Lucide: menor peso visual,
+   sin rellenos sólidos, integrados con el contenido en vez de competir
+   con él. El `stroke-width` por prop en cada icono sigue mandando donde
+   se declara explícitamente. */
+.lucide {
+  stroke-width: 1.5;
+  shape-rendering: geometricPrecision;
+}
+
+/* ── Hover scale de botones: transición simétrica y desacelerada ──────────
+   Solo se toca el transform: bordes, colores, sombras, tipografías y
+   espaciados quedan intactos. Los botones que ya traen su propio scale
+   (hover:scale-*) lo conservan; aquí solo ganan la transición coherente.
+   Sin capas ni !important: este CSS sin capa precede a las utilidades. */
+button,
+.btn,
+[class*="button"],
+[class*="btn-"],
+a.button,
+input[type="button"],
+input[type="submit"] {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
+}
+
+/* Escala por defecto solo donde no hay una propia (sin "scale" en clases). */
+button:not([class*="scale"]):hover,
+.btn:not([class*="scale"]):hover,
+[class*="button"]:not([class*="scale"]):hover,
+[class*="btn-"]:not([class*="scale"]):hover,
+a.button:not([class*="scale"]):hover,
+input[type="button"]:not([class*="scale"]):hover,
+input[type="submit"]:not([class*="scale"]):hover,
+button:not([class*="scale"]):focus-visible,
+.btn:not([class*="scale"]):focus-visible,
+[class*="button"]:not([class*="scale"]):focus-visible,
+[class*="btn-"]:not([class*="scale"]):focus-visible,
+a.button:not([class*="scale"]):focus-visible {
+  transform: scale(1.03);
+}
+
+/* Cards: se conserva el suavizado ya aceptado (expo-out, entrada y salida).
+   Los botones quedan fuera: los rige la regla simétrica de arriba. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+
+  .card-surface,
+  [class*="hover:scale"]:not(button):not(a),
+  [class*="group-hover:scale"]:not(button):not(a) {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-duration: 350ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  button,
+  .btn,
+  [class*="button"],
+  [class*="btn-"],
+  a.button,
+  input[type="button"],
+  input[type="submit"] {
+    transition: none;
+    transform: none;
+  }
+
+  button:hover,
+  .btn:hover,
+  [class*="button"]:hover,
+  [class*="btn-"]:hover,
+  a.button:hover,
+  input[type="button"]:hover,
+  input[type="submit"]:hover {
+    transform: none;
+  }
+}
+
+/* ── Escenario de acceso por entidad (/a/:slug) ─────────────────────────
+   Fotografía institucional al fondo según el rol del enlace
+   (`/fondo_admin_entity.png` o `/fondo_form_creator.png`), velada con
+   degradados para dar contraste, viñeta y una tarjeta de cristal premium.
+   Respeta light/dark y `prefers-reduced-motion`. */
+.auth-stage {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  overflow: hidden;
+  padding: 2.5rem 1rem;
+  background:
+    radial-gradient(ellipse at 12% 6%, color-mix(in srgb, var(--color-brand-500) 11%, transparent), transparent 42%),
+    radial-gradient(ellipse at 90% 98%, color-mix(in srgb, var(--color-brand-600) 9%, transparent), transparent 46%),
+    linear-gradient(160deg, #f4f8f9 0%, #eef3f5 48%, #f6f4ee 100%);
+}
+
+.dark .auth-stage {
+  background:
+    radial-gradient(ellipse at 12% 6%, color-mix(in srgb, var(--color-brand-500) 15%, transparent), transparent 42%),
+    radial-gradient(ellipse at 90% 98%, color-mix(in srgb, var(--color-brand-500) 11%, transparent), transparent 46%),
+    linear-gradient(160deg, #0d1417 0%, #121a1d 48%, #171612 100%);
+}
+
+/* Fotografía de fondo: lienzo velado y teñido de marca para que la tarjeta
+   de cristal y el texto se lean sobre cualquier zona de la imagen.
+   La imagen cambia por rol:
+   - .auth-photo--gestor-entidad -> /Gestor de Entidad en Azul Tech.png
+   - .auth-photo--gestor-formularios -> /Gestor de Formularios Futurista.png
+   - .auth-photo--super-admin -> /Super Administrador_ Control total digital.png */
+.auth-photo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at 14% 8%, color-mix(in srgb, var(--color-brand-500) 22%, transparent), transparent 44%),
+    radial-gradient(ellipse at 88% 96%, color-mix(in srgb, var(--color-brand-600) 20%, transparent), transparent 46%),
+    linear-gradient(90deg, rgb(5 11 18 / 0.4), rgb(5 11 18 / 0.16) 58%, rgb(5 11 18 / 0.34)),
+    linear-gradient(0deg, rgb(5 11 18 / 0.42), transparent 46%, rgb(5 11 18 / 0.24)),
+    var(--auth-photo) center / cover no-repeat;
+}
+
+.auth-photo--gestor-entidad {
+  --auth-photo: url("/gestor_entidad.png");
+}
+
+.auth-photo--gestor-formularios {
+  --auth-photo: url("/gestor_formularios.png");
+}
+
+.auth-photo--super-admin {
+  --auth-photo: url("/super_administrador.png");
+}
+
+.auth-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse 92% 74% at 50% 40%, transparent 44%, rgb(15 23 42 / 0.16) 100%);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Tarjeta de acceso por rol · «Credencial viva»  (AuthCard.jsx)
+   La tarjeta es la credencial del rol: cada rol trae su mundo.
+     data-kind="entity" → Gestor de Entidad  (organigrama, marco institucional,
+                          medallón hexagonal)
+     data-kind="form"   → Gestor de Formularios (lienzo de constructor, zona de
+                          suelta punteada, medallón de documento)
+   Reglas: solo `--color-brand-*` (el acento cambia en vivo; cero hex ni rgba
+   de marca a fuego), light/dark, `prefers-reduced-motion` (estado final
+   visible, sin animación). Todo decorativo es aria-hidden en el JSX.
+   ══════════════════════════════════════════════════════════════════════ */
+@property --ac-ang {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Contenedor: la tarjeta a la derecha, con el relleno lateral escalonado
+   (antes `sm:px-60` dejaba la tarjeta sin ancho entre 640 y 900 px). */
+.ac-shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .ac-shell {
+    justify-content: flex-end;
+    padding-inline: 2.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .ac-shell {
+    padding-inline: 4rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ac-shell {
+    padding-inline: 8rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .ac-shell {
+    padding-inline: 15rem;
+  }
+}
+
+.auth-card {
+  --ac-pad: 1.5rem;
+  --ac-line: var(--color-brand-600);
+  --ac-glow: var(--color-brand-500);
+  position: relative;
+  z-index: 10;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 420px;
+  padding: var(--ac-pad);
+  border-radius: 28px;
+  backdrop-filter: blur(26px) saturate(1.2);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--color-brand-500) 5%, rgb(255 255 255 / 0.88)),
+      color-mix(in srgb, var(--color-brand-500) 10%, rgb(255 255 255 / 0.7)));
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 22%, rgb(255 255 255 / 0.6));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 -26px 48px -32px color-mix(in srgb, var(--color-brand-600) 40%, transparent),
+    0 34px 70px -30px color-mix(in srgb, var(--color-brand-600) 44%, rgb(15 23 42 / 0.34)),
+    0 2px 8px rgb(16 24 40 / 0.06);
+  animation: auth-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (min-width: 640px) {
+  .auth-card {
+    --ac-pad: 2rem;
+  }
+}
+
+.dark .auth-card {
+  --ac-line: var(--color-brand-400);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--color-brand-500) 9%, rgb(15 23 42 / 0.84)),
+      color-mix(in srgb, var(--color-brand-500) 6%, rgb(2 6 23 / 0.78)));
+  border-color: color-mix(in srgb, var(--color-brand-400) 28%, rgb(255 255 255 / 0.1));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -30px 54px -36px color-mix(in srgb, var(--color-brand-500) 30%, transparent),
+    0 36px 76px -30px rgb(0 0 0 / 0.7),
+    0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+/* Hairline luminoso en el borde superior: el detalle de lujo. */
+.auth-card::before {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 0;
+  height: 1px;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+      transparent,
+      color-mix(in srgb, var(--color-brand-400) 72%, transparent),
+      transparent);
+}
+
+/* Aura de acento en el fondo del escenario. (Antes el keyframe sumaba
+   `translate(-50%,-50%)` al `translate` de la propia regla y el aura se
+   desplazaba medio ancho a la izquierda; ahora solo escala.) */
+.auth-aura {
+  position: absolute;
+  right: -20%;
+  top: 50%;
+  translate: 0 -50%;
+  width: 60vw;
+  max-width: 600px;
+  aspect-ratio: 1;
+  pointer-events: none;
+  z-index: 5;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%,
+      color-mix(in srgb, var(--auth-accent, var(--color-brand-500)) 18%, transparent 60%),
+      transparent 80%);
+  filter: blur(60px);
+  opacity: 0.6;
+  animation: auth-aura-pulse 4s ease-in-out infinite;
+}
+
+.dark .auth-aura {
+  opacity: 0.45;
+}
+
+/* Glow animado en el borde superior de la tarjeta. */
+.auth-card-glow {
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(90deg, transparent, var(--auth-accent, var(--color-brand-500)), transparent);
+  opacity: 0;
+  animation: auth-glow-breathe 3s ease-in-out infinite;
+}
+
+/* Foco de luz especular que sigue al puntero (--mx/--my los escribe el JS). */
+.ac-spot {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%),
+      rgb(255 255 255 / 0.3), transparent 62%);
+}
+
+.auth-card:hover .ac-spot {
+  opacity: 1;
+}
+
+.dark .ac-spot {
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in srgb, var(--color-brand-300) 16%, transparent), transparent 62%);
+}
+
+/* ── Cabecera: escenario del rol ─────────────────────────────────────── */
+.ac-head {
+  position: relative;
+  z-index: 2;
+  margin: calc(var(--ac-pad) * -1) calc(var(--ac-pad) * -1) 0;
+}
+
+.ac-hero {
+  position: relative;
+  height: 150px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 95% at 50% 100%, color-mix(in srgb, var(--color-brand-500) 26%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-brand-500) 13%, transparent), transparent);
+  -webkit-mask-image: linear-gradient(180deg, black 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, black 58%, transparent 100%);
+}
+
+/* Retícula de fondo: puntos (entidad) / cuadrícula de lienzo (formularios). */
+.ac-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.75;
+  background-image: radial-gradient(color-mix(in srgb, var(--ac-line) 36%, transparent) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 95% at 50% 100%, black 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 72% 95% at 50% 100%, black 18%, transparent 76%);
+}
+
+.ac-card[data-kind="form"] .ac-hero::before {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ac-line) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ac-line) 16%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.ac-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: translate(calc(var(--px, 0) * -7px), calc(var(--py, 0) * -4px)) scale(1.02);
+  transition: transform 0.6s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* Etiqueta del rol (píldora de cristal) centrada arriba. */
+.ac-ribbon {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ac-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.26rem 0.8rem 0.26rem 0.28rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--color-brand-800);
+  background: rgb(255 255 255 / 0.66);
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 30%, rgb(255 255 255 / 0.5));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 8px 18px -10px color-mix(in srgb, var(--color-brand-600) 55%, transparent);
+}
+
+.dark .ac-pill {
+  color: var(--color-brand-200);
+  background: color-mix(in srgb, var(--color-app) 62%, transparent);
+  border-color: color-mix(in srgb, var(--color-brand-400) 34%, rgb(255 255 255 / 0.08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 18px -10px rgb(0 0 0 / 0.7);
+}
+
+.ac-pill-logo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(160deg, var(--color-brand-400), var(--color-brand-700));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4);
+}
+
+.ac-live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-brand-500);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-500) 60%, transparent);
+  animation: ac-live 2.4s ease-out infinite;
+}
+
+/* ── Medallón del rol ─────────────────────────────────────────────────── */
+.ac-medal-wrap {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  height: 76px;
+  margin-top: -38px;
+}
+
+.ac-medal {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  transform: translate(calc(var(--px, 0) * 4px), calc(var(--py, 0) * 3px));
+  transition: transform 0.5s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1));
+  filter: drop-shadow(0 14px 18px color-mix(in srgb, var(--color-brand-600) 42%, transparent));
+}
+
+.ac-medal-halo {
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ac-glow) 46%, transparent), transparent 66%);
+  filter: blur(8px);
+  animation: ac-halo 3.4s ease-in-out infinite;
+}
+
+.ac-medal-ring,
+.ac-medal-core {
+  position: absolute;
+}
+
+.ac-medal-ring {
+  inset: 0;
+  background: conic-gradient(from var(--ac-ang),
+      var(--color-brand-300), var(--color-brand-700), var(--color-brand-400),
+      var(--color-brand-800), var(--color-brand-300));
+  animation: ac-spin 7s linear infinite;
+}
+
+.ac-medal-core {
+  inset: 3.5px;
+  display: grid;
+  place-items: center;
+  color: white;
+  overflow: hidden;
+  background: linear-gradient(155deg,
+      color-mix(in srgb, var(--color-brand-400) 86%, white) 0%,
+      var(--color-brand-600) 62%,
+      var(--color-brand-700) 100%);
+}
+
+.ac-medal-core::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.4), transparent 46%);
+}
+
+.ac-medal-glyph {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.28));
+}
+
+/* Entidad = hexágono · Formularios = cuadrado redondeado. */
+.ac-medal[data-kind="entity"] .ac-medal-ring,
+.ac-medal[data-kind="entity"] .ac-medal-core {
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+}
+
+.ac-medal[data-kind="form"] .ac-medal-ring {
+  border-radius: 26px;
+}
+
+.ac-medal[data-kind="form"] .ac-medal-core {
+  border-radius: 22.5px;
+}
+
+/* ── Titular ──────────────────────────────────────────────────────────── */
+.ac-id {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.9rem;
+  text-align: center;
+}
+
+.ac-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-brand-700);
+}
+
+.dark .ac-eyebrow {
+  color: var(--color-brand-300);
+}
+
+.ac-title {
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.ac-sub {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+/* ── Credencial: sello + rol, con muescas de ticket ──────────────────── */
+.ac-plate {
+  --ac-notch: 7px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  margin-top: 1.1rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--ac-line) 7%, rgb(255 255 255 / 0.6)),
+      color-mix(in srgb, var(--ac-line) 11%, rgb(255 255 255 / 0.4)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac-line) 20%, transparent);
+  -webkit-mask:
+    radial-gradient(circle var(--ac-notch) at 0 50%, transparent 97%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--ac-notch) at 100% 50%, transparent 97%, black) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--ac-notch) at 0 50%, transparent 97%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--ac-notch) at 100% 50%, transparent 97%, black) right / 51% 100% no-repeat;
+}
+
+.dark .ac-plate {
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--ac-line) 11%, rgb(15 23 42 / 0.55)),
+      color-mix(in srgb, var(--ac-line) 7%, rgb(2 6 23 / 0.5)));
+}
+
+.ac-plate-stub {
+  display: grid;
+  place-items: center;
+  padding: 0.7rem 0.95rem 0.7rem 1.05rem;
+  border-right: 1.5px dashed color-mix(in srgb, var(--ac-line) 34%, transparent);
+}
+
+.ac-seal {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: white;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: linear-gradient(155deg, var(--color-brand-400), var(--color-brand-700));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4);
+}
+
+.ac-seal[data-kind="entity"] {
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+}
+
+.ac-seal[data-kind="form"] {
+  border-radius: 14px;
+}
+
+.ac-plate-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0.65rem 1.1rem 0.65rem 0.95rem;
+}
+
+.ac-plate-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.ac-plate-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fg);
+}
+
+.ac-plate-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-brand-700);
+}
+
+.dark .ac-plate-role {
+  color: var(--color-brand-300);
+}
+
+/* ── Cuerpo ───────────────────────────────────────────────────────────── */
+.ac-body {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.15rem;
+}
+
+.ac-footer {
+  position: relative;
+  z-index: 2;
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+.ac-secure {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1.2rem;
+  padding-top: 0.9rem;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  border-top: 1px solid color-mix(in srgb, var(--ac-line) 14%, transparent);
+}
+
+/* ── Bordes con identidad de rol ──────────────────────────────────────── */
+/* Entidad: marco de esquinas institucional. */
+.ac-brk {
+  position: absolute;
+  z-index: 4;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  border: 0 solid color-mix(in srgb, var(--ac-line) 72%, transparent);
+  animation: ac-brk 4s ease-in-out infinite;
+}
+
+.ac-brk--tl {
+  top: 11px;
+  left: 11px;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+  border-top-left-radius: 9px;
+}
+
+.ac-brk--tr {
+  top: 11px;
+  right: 11px;
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+  border-top-right-radius: 9px;
+  animation-delay: 1s;
+}
+
+.ac-brk--bl {
+  bottom: 11px;
+  left: 11px;
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+  border-bottom-left-radius: 9px;
+  animation-delay: 2s;
+}
+
+.ac-brk--br {
+  bottom: 11px;
+  right: 11px;
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+  border-bottom-right-radius: 9px;
+  animation-delay: 3s;
+}
+
+/* Formularios: zona de suelta punteada al enfocar un campo + asa de arrastre. */
+.ac-drop {
+  position: absolute;
+  inset: 8px;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 22px;
+  border: 1.5px dashed color-mix(in srgb, var(--ac-line) 42%, transparent);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.ac-card[data-kind="form"]:focus-within .ac-drop {
+  opacity: 1;
+}
+
+.ac-grip {
+  position: absolute;
+  left: 9px;
+  top: 62%;
+  z-index: 3;
+  width: 12px;
+  height: 26px;
+  pointer-events: none;
+  opacity: 0.7;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ac-line) 60%, transparent) 1.2px, transparent 1.7px);
+  background-size: 6px 8.6px;
+}
+
+/* ── Escenario · Entidad ──────────────────────────────────────────────── */
+.ac-e-rings circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ac-line) 24%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  transform-origin: 210px 152px;
+  animation: ac-rot 90s linear infinite;
+}
+
+.ac-e-rings circle:nth-child(2) {
+  animation-direction: reverse;
+  animation-duration: 120s;
+}
+
+.ac-e-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ac-line) 52%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: ac-draw 1.1s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 150ms);
+}
+
+.ac-e-pulse {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-brand-300) 70%, white);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  stroke-dashoffset: 0;
+  animation: ac-travel 3.4s linear infinite both;
+  animation-delay: var(--d, 2s);
+  filter: drop-shadow(0 0 3px var(--color-brand-400));
+}
+
+.ac-e-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ac-pop 0.6s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 350ms);
+}
+
+.ac-e-hex-halo {
+  fill: color-mix(in srgb, var(--ac-line) 13%, transparent);
+}
+
+.ac-e-hex {
+  fill: color-mix(in srgb, var(--ac-line) 28%, transparent);
+  stroke: var(--ac-line);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.ac-e-hex-dot {
+  fill: var(--color-brand-400);
+}
+
+.ac-e-leaf {
+  fill: var(--color-brand-500);
+  filter: drop-shadow(0 0 3px var(--color-brand-400));
+}
+
+.ac-e-leaf-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ac-line) 50%, transparent);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ac-ring 3.6s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+/* ── Escenario · Formularios ──────────────────────────────────────────── */
+.ac-f-rise {
+  animation: ac-rise-in 0.7s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: calc(var(--i, 0) * 120ms + 120ms);
+}
+
+.ac-f-card {
+  fill: rgb(255 255 255 / 0.58);
+  stroke: color-mix(in srgb, var(--ac-line) 36%, transparent);
+  stroke-width: 1;
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--ac-line) 22%, transparent));
+}
+
+.dark .ac-f-card {
+  fill: color-mix(in srgb, var(--color-brand-500) 10%, rgb(15 23 42 / 0.62));
+}
+
+.ac-f-ink {
+  fill: color-mix(in srgb, var(--ac-line) 40%, transparent);
+}
+
+.ac-f-ink--soft {
+  opacity: 0.6;
+}
+
+.ac-f-field {
+  fill: color-mix(in srgb, var(--ac-line) 9%, transparent);
+  stroke: color-mix(in srgb, var(--ac-line) 44%, transparent);
+  stroke-width: 1;
+}
+
+.ac-f-type {
+  fill: var(--ac-line);
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: ac-type 6.4s steps(16, end) infinite;
+}
+
+.ac-f-caret {
+  fill: var(--color-brand-500);
+  animation: ac-caret 6.4s steps(16, end) infinite, ac-blink 1s steps(1, end) infinite;
+}
+
+.ac-f-btn {
+  fill: color-mix(in srgb, var(--ac-line) 78%, transparent);
+}
+
+.ac-f-box {
+  fill: color-mix(in srgb, var(--ac-line) 8%, transparent);
+  stroke: color-mix(in srgb, var(--ac-line) 52%, transparent);
+  stroke-width: 1;
+}
+
+.ac-f-tick {
+  fill: none;
+  stroke: var(--ac-line);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 0;
+  animation: ac-tick 7s ease infinite;
+  animation-delay: calc(var(--k, 0) * 0.9s);
+}
+
+.ac-f-slot {
+  fill: color-mix(in srgb, var(--ac-line) 6%, transparent);
+  stroke: color-mix(in srgb, var(--ac-line) 62%, transparent);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 4;
+  animation: ac-march 1.4s linear infinite;
+}
+
+.ac-f-ghost {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ac-drop 7s var(--ease-premium, ease) infinite;
+}
+
+.ac-f-ghost>rect:first-child {
+  fill: color-mix(in srgb, var(--ac-line) 24%, transparent);
+  stroke: var(--ac-line);
+  stroke-width: 1.2;
+}
+
+.ac-f-ghost>path {
+  fill: none;
+  stroke: var(--ac-line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.ac-f-link {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ac-line) 46%, transparent);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-dasharray: 3 5;
+  animation: ac-march 1.6s linear infinite;
+}
+
+.ac-f-link--r {
+  animation-direction: reverse;
+}
+
+.ac-f-link--c {
+  stroke-dasharray: 2 6;
+  opacity: 0.7;
+}
+
+.ac-f-cursor {
+  fill: white;
+  stroke: var(--ac-line);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  transform: translate(218px, 62px);
+  filter: drop-shadow(0 3px 4px color-mix(in srgb, var(--ac-line) 45%, transparent));
+  animation: ac-cursor 7s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+.ac-f-click {
+  fill: none;
+  stroke: var(--color-brand-500);
+  stroke-width: 1.4;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ac-click 7s ease-out infinite;
+}
+
+/* ── Campo ────────────────────────────────────────────────────────────── */
+.ac-field {
+  display: block;
+}
+
+.ac-field-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--fg);
+}
+
+.ac-field-box {
+  position: relative;
+  display: block;
+}
+
+.ac-field-icon {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--color-brand-500) 8%, transparent);
+  transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ac-field-box:focus-within .ac-field-icon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-brand-400), var(--color-brand-600));
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-brand-500) 80%, transparent);
+}
+
+.dark .ac-field-box:focus-within .ac-field-icon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-brand-400), var(--color-brand-600));
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-brand-500) 80%, transparent);
+}
+
+/* Haz que barre la base al enfocar. */
+.ac-field-beam {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-brand-500), transparent);
+  transform: scaleX(0);
+  transition: transform 0.4s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.ac-field-box:focus-within .ac-field-beam {
+  transform: scaleX(1);
+}
+
+/* Campo premium del acceso: borde y foco de marca. El padding lateral lo
+   aportan las utilidades del campo. */
+.auth-input {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 16%, var(--border));
+  background: color-mix(in srgb, var(--color-app) 78%, rgb(255 255 255 / 0.7));
+  color: var(--fg);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.dark .auth-input {
+  background: color-mix(in srgb, var(--color-app) 78%, rgb(2 6 23 / 0.5));
+}
+
+.auth-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.auth-input:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-brand-500) 42%, var(--border));
+}
+
+.auth-input:focus-visible {
+  border-color: var(--color-brand-500);
+  background: color-mix(in srgb, var(--color-app) 92%, rgb(255 255 255 / 0.85));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-500) 16%, transparent);
+}
+
+.dark .auth-input:focus-visible {
+  background: color-mix(in srgb, var(--color-app) 90%, rgb(2 6 23 / 0.6));
+}
+
+/* Formularios: el foco se parece a una zona de suelta (contorno punteado). */
+.ac-card[data-kind="form"] .auth-input:focus-visible {
+  box-shadow: none;
+  outline: 1.5px dashed color-mix(in srgb, var(--color-brand-500) 72%, transparent);
+  outline-offset: 3px;
+}
+
+.auth-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Animaciones ──────────────────────────────────────────────────────── */
+@keyframes auth-aura-pulse {
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: scale(1.15);
+    opacity: 0.7;
+  }
+}
+
+@keyframes auth-glow-breathe {
+
+  0%,
+  100% {
+    opacity: 0.3;
+    filter: blur(0px);
+  }
+
+  50% {
+    opacity: 1;
+    filter: blur(4px);
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ac-spin {
+  to {
+    --ac-ang: 360deg;
+  }
+}
+
+@keyframes ac-halo {
+
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(0.94);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes ac-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-500) 60%, transparent);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes ac-brk {
+
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ac-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ac-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ac-travel {
+  from {
+    stroke-dashoffset: 7;
+  }
+
+  to {
+    stroke-dashoffset: -93;
+  }
+}
+
+@keyframes ac-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ac-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+
+  70%,
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes ac-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ac-type {
+
+  0%,
+  8% {
+    transform: scaleX(0.04);
+  }
+
+  55%,
+  88% {
+    transform: scaleX(1);
+  }
+
+  100% {
+    transform: scaleX(0.04);
+  }
+}
+
+@keyframes ac-caret {
+
+  0%,
+  8% {
+    transform: translateX(0);
+  }
+
+  55%,
+  88% {
+    transform: translateX(61px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ac-blink {
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ac-tick {
+
+  0%,
+  6% {
+    stroke-dashoffset: 14;
+  }
+
+  18%,
+  82% {
+    stroke-dashoffset: 0;
+  }
+
+  94%,
+  100% {
+    stroke-dashoffset: 14;
+  }
+}
+
+@keyframes ac-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes ac-drop {
+
+  0%,
+  34% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+
+  42%,
+  88% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ac-cursor {
+  0% {
+    transform: translate(282px, 122px);
+  }
+
+  30%,
+  72% {
+    transform: translate(218px, 62px);
+  }
+
+  100% {
+    transform: translate(282px, 122px);
+  }
+}
+
+@keyframes ac-click {
+
+  0%,
+  31% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  35% {
+    opacity: 0.95;
+    transform: scale(0.6);
+  }
+
+  46%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+/* Barrido de la línea de recarga del escaparate (pills Todos/Públicos/Privados). */
+@keyframes guestbar {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+/* Sin movimiento: estado final visible, sin paralaje ni foco que siga al puntero. */
+@media (prefers-reduced-motion: reduce) {
+
+  .auth-card,
+  .auth-card *,
+  .auth-card *::before,
+  .auth-card *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .auth-aura {
+    animation: none;
+    opacity: 0.4;
+  }
+
+  .auth-card-glow {
+    animation: none;
+    opacity: 0.6;
+  }
+
+  .ac-scene,
+  .ac-medal {
+    transform: none;
+  }
+
+  .ac-spot {
+    display: none;
+  }
+
+  .ac-e-pulse {
+    opacity: 0;
+  }
+
+  .ac-f-click {
+    display: none;
+  }
+
+  .ac-f-ghost {
+    opacity: 1;
+  }
+}
+
+/* ── Escenario del portal Super Admin · «Pase de acceso» ───────────────────
+  Un solo objeto de cristal con dos paneles:
+    · .sa-keycard — panel oscuro (siempre oscuro, legible sobre cualquier
+      imagen de fondo): núcleo orbital con radar, registro de seguridad y la
+      credencial del rol.
+    · .sa-pane    — panel de cristal sensible al tema con título y formulario.
+  El escenario suma aurora animada, retícula técnica y viñeta; el conjunto lleva
+  un aro luminoso con cometas y un foco de luz que sigue al cursor (--sa-mx /
+  --sa-my, fijados desde SuperAdminStage.jsx). Aislado del login compartido
+  (AuthCard). Todo el color sale de --color-brand-* (acento en vivo); claro,
+  oscuro y movimiento reducido cubiertos. */
+@property --sa-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* ── Escenario ────────────────────────────────────────────────────────── */
+.sa-stage {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  overflow: hidden;
+  padding: 4.25rem 1rem 2rem;
+  background:
+    radial-gradient(ellipse at 8% 92%, color-mix(in srgb, var(--color-brand-500) 8%, transparent), transparent 38%),
+    linear-gradient(126deg, #f0f2ed 0%, #e8edef 55%, #f0ede5 100%);
+}
+
+.dark .sa-stage {
+  background:
+    radial-gradient(ellipse at 8% 92%, color-mix(in srgb, var(--color-brand-500) 8%, transparent), transparent 38%),
+    linear-gradient(126deg, #111819 0%, #1b2023 55%, #201e1a 100%);
+}
+
+.sa-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: scale(1.03);
+  filter: saturate(1.1);
+  background-image:
+    linear-gradient(90deg, rgb(5 11 18 / 0.5), rgb(5 11 18 / 0.3) 55%, rgb(5 11 18 / 0.5)),
+    linear-gradient(0deg, rgb(5 11 18 / 0.3), transparent 50%, rgb(5 11 18 / 0.2)),
+    var(--sa-backdrop, url("/super_administrador.png"));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Aurora: tres focos de color que derivan muy despacio. */
+.sa-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sa-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.34;
+}
+
+.sa-blob--a {
+  width: 34rem;
+  height: 34rem;
+  top: -10rem;
+  left: -8rem;
+  background: var(--color-brand-400);
+  animation: sa-drift-a 26s ease-in-out infinite alternate;
+}
+
+.sa-blob--b {
+  width: 38rem;
+  height: 38rem;
+  right: -12rem;
+  bottom: -14rem;
+  background: var(--color-brand-600);
+  opacity: 0.42;
+  animation: sa-drift-b 31s ease-in-out infinite alternate;
+}
+
+.sa-blob--c {
+  width: 20rem;
+  height: 20rem;
+  top: 8%;
+  right: 22%;
+  background: color-mix(in srgb, var(--color-brand-300) 70%, white);
+  opacity: 0.18;
+  animation: sa-drift-a 22s ease-in-out infinite alternate-reverse;
+}
+
+/* Retícula técnica: líneas finas que se desvanecen hacia los bordes. */
+.sa-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-brand-300) 12%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-brand-300) 12%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 20%, transparent 78%);
+}
+
+.sa-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 92% 74% at 50% 45%, transparent 42%, rgb(15 23 42 / 0.18) 100%);
+}
+
+.dark .sa-vignette {
+  background: radial-gradient(ellipse 92% 74% at 50% 45%, transparent 40%, rgb(2 6 23 / 0.5) 100%);
+}
+
+/* ── Objeto principal ─────────────────────────────────────────────────── */
+.sa-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 21.5rem minmax(0, 1fr);
+  width: 100%;
+  max-width: 60rem;
+  border-radius: 32px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 70px 120px -44px rgb(0 0 0 / 0.65),
+    0 0 110px -34px color-mix(in srgb, var(--color-brand-500) 60%, transparent);
+}
+
+/* Aro luminoso: dos cometas recorren el contorno. */
+.sa-shell::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 4;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(from var(--sa-angle, 0deg),
+      transparent 0deg 60deg,
+      color-mix(in srgb, var(--color-brand-400) 95%, transparent) 115deg,
+      color-mix(in srgb, var(--color-brand-200) 75%, transparent) 140deg,
+      transparent 185deg 235deg,
+      color-mix(in srgb, var(--color-brand-500) 55%, transparent) 290deg,
+      transparent 330deg 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: sa-sweep 12s linear infinite;
+}
+
+/* Foco de luz que sigue al cursor sobre todo el objeto. */
+.sa-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(440px circle at var(--sa-mx, 70%) var(--sa-my, -20%),
+      color-mix(in srgb, var(--color-brand-300) 17%, transparent), transparent 62%);
+}
+
+.sa-shell:hover::after {
+  opacity: 1;
+}
+
+/* ── Panel oscuro: credencial ─────────────────────────────────────────── */
+.sa-keycard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.75rem 1.5rem;
+  border-radius: 32px 0 0 32px;
+  overflow: hidden;
+  isolation: isolate;
+  color: rgb(226 236 248);
+  background:
+    radial-gradient(90% 55% at 50% 30%, color-mix(in srgb, var(--color-brand-500) 36%, transparent), transparent 72%),
+    radial-gradient(80% 50% at 100% 100%, color-mix(in srgb, var(--color-brand-600) 42%, transparent), transparent 70%),
+    linear-gradient(165deg, rgb(9 19 36), rgb(4 8 18));
+  border-right: 1px solid rgb(255 255 255 / 0.08);
+}
+
+/* Retícula de puntos del panel oscuro. */
+.sa-keycard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.14) 1px, transparent 1.6px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%);
+  mask-image: linear-gradient(180deg, #000, transparent 75%);
+}
+
+/* Núcleo orbital: anillos, satélite y barrido de radar alrededor del logo. */
+.sa-core {
+  --core: 10.5rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--core);
+  aspect-ratio: 1;
+  margin: 0.25rem auto 0;
+}
+
+.sa-core::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand-400) 55%, transparent), transparent);
+  filter: blur(14px);
+  opacity: 0.8;
+}
+
+.sa-ring {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+/* Anillo exterior punteado con un satélite. */
+.sa-ring--1 {
+  inset: 0;
+  border: 1px dashed color-mix(in srgb, var(--color-brand-300) 40%, transparent);
+  animation: sa-spin 40s linear infinite;
+}
+
+.sa-ring--1::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 9999px;
+  background: var(--color-brand-300);
+  box-shadow: 0 0 10px 2px var(--color-brand-400);
+}
+
+/* Arco brillante que gira al revés. */
+.sa-ring--2 {
+  inset: 10%;
+  border: 2px solid transparent;
+  background: conic-gradient(from 0deg, transparent 0 58%, var(--color-brand-300) 100%) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: sa-spin 7s linear infinite reverse;
+}
+
+/* Radar: sector luminoso que barre el disco interior. */
+.sa-ring--3 {
+  inset: 19%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-300) 18%, transparent);
+  background: conic-gradient(from 0deg, transparent 0 68%, color-mix(in srgb, var(--color-brand-400) 55%, transparent) 100%);
+  -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 36%);
+  mask-image: radial-gradient(circle, transparent 34%, #000 36%);
+  animation: sa-spin 4.8s linear infinite;
+}
+
+/* Pulso que se expande y se apaga. */
+.sa-ring--4 {
+  inset: 19%;
+  border: 1px solid color-mix(in srgb, var(--color-brand-300) 60%, transparent);
+  opacity: 0;
+  animation: sa-ping 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Medallón del logo (siempre oscuro: vive sobre el panel oscuro). */
+.sa-orb {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: calc(var(--core) * 0.42);
+  height: calc(var(--core) * 0.42);
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-300) 45%, transparent);
+  background:
+    radial-gradient(130% 130% at 50% 0%, rgb(255 255 255 / 0.22), transparent 55%),
+    radial-gradient(110% 110% at 50% 100%, color-mix(in srgb, var(--color-brand-500) 38%, transparent), transparent 65%),
+    rgb(8 14 28 / 0.72);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 0 34px -4px color-mix(in srgb, var(--color-brand-500) 75%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.sa-orb img,
+.sa-orb .logo-tint {
+  filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.18));
+}
+
+/* Logo teñido con el acento en vivo (portal del super): el PNG se usa como
+   máscara y el relleno sale de la escala brand reescrita por lib/accent.js. */
+.logo-tint {
+  display: inline-block;
+  flex-shrink: 0;
+  background: linear-gradient(150deg, var(--color-brand-400), var(--color-brand-600));
+  -webkit-mask: url("/favicon.png") center / contain no-repeat;
+  mask: url("/favicon.png") center / contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.18));
+}
+
+/* Registro de seguridad: cada fila entra en cascada. */
+.sa-ledger {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sa-ledger li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02));
+  animation: sa-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(0.35s + var(--i, 0) * 0.09s);
+}
+
+.sa-ledger-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 9px;
+  color: var(--color-brand-300);
+  border: 1px solid color-mix(in srgb, var(--color-brand-300) 24%, transparent);
+  background: color-mix(in srgb, var(--color-brand-500) 20%, transparent);
+}
+
+.sa-ledger-tick {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--color-success);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-success) 70%, transparent));
+}
+
+/* Credencial del rol con destello holográfico. */
+.sa-id {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  overflow: hidden;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-300) 30%, rgb(255 255 255 / 0.1));
+  background: linear-gradient(135deg,
+      color-mix(in srgb, var(--color-brand-500) 24%, rgb(255 255 255 / 0.06)),
+      rgb(255 255 255 / 0.03));
+  box-shadow: 0 0 26px -10px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+}
+
+.sa-id::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.2) 50%, transparent 70%) 150% 0 / 250% 100% no-repeat;
+  animation: sa-sheen 7s ease-in-out 1.5s infinite;
+}
+
+.sa-id-label {
+  margin: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(226 236 248 / 0.62);
+}
+
+.sa-id-value {
+  margin: 0.1rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgb(248 251 255);
+}
+
+.sa-id-icon {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--color-brand-300);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-brand-400) 70%, transparent));
+}
+
+/* ── Panel de cristal: título y formulario ────────────────────────────── */
+.sa-pane {
+  position: relative;
+  min-width: 0;
+  padding: 2.25rem 2.25rem 1.75rem;
+  border-radius: 0 32px 32px 0;
+  overflow: hidden;
+  isolation: isolate;
+  backdrop-filter: blur(28px) saturate(1.5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--color-brand-500) 4%, rgb(255 255 255 / 0.9)),
+      color-mix(in srgb, var(--color-brand-500) 8%, rgb(255 255 255 / 0.8)));
+}
+
+.dark .sa-pane {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--color-brand-500) 9%, rgb(10 16 30 / 0.86)),
+      color-mix(in srgb, var(--color-brand-500) 5%, rgb(4 8 20 / 0.84)));
+}
+
+/* Retícula de puntos y aura en la esquina superior derecha. */
+.sa-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-brand-500) 38%, transparent) 1px, transparent 1.6px) 0 0 / 18px 18px;
+  -webkit-mask-image: radial-gradient(70% 60% at 100% 0%, #000, transparent 70%);
+  mask-image: radial-gradient(70% 60% at 100% 0%, #000, transparent 70%);
+  opacity: 0.5;
+}
+
+.sa-pane::after {
+  content: "";
+  position: absolute;
+  top: -6rem;
+  right: -6rem;
+  z-index: -1;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand-400) 26%, transparent), transparent);
+}
+
+.sa-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-brand-700);
+}
+
+.dark .sa-eyebrow {
+  color: var(--color-brand-300);
+}
+
+.sa-eyebrow::before {
+  content: "";
+  width: 1.5rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.sa-title {
+  margin: 0.45rem 0 0;
+  font-size: clamp(1.55rem, 2.4vw, 1.95rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+  background: linear-gradient(100deg, var(--fg) 45%, var(--color-brand-600));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .sa-title {
+  background-image: linear-gradient(100deg, var(--fg) 45%, var(--color-brand-300));
+}
+
+.sa-sub {
+  margin: 0.55rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+
+/* Chips de seguridad: solo en pantallas donde el panel oscuro se compacta. */
+.sa-chips {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 1rem;
+}
+
+.sa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.325rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--fg) 78%, var(--color-brand-700));
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 26%, transparent);
+  background: color-mix(in srgb, var(--color-brand-500) 8%, rgb(255 255 255 / 0.5));
+}
+
+.sa-chip svg {
+  color: var(--color-brand-600);
+}
+
+.dark .sa-chip {
+  color: color-mix(in srgb, var(--fg) 82%, var(--color-brand-200));
+  background: color-mix(in srgb, var(--color-brand-500) 12%, rgb(2 6 23 / 0.45));
+}
+
+.dark .sa-chip svg {
+  color: var(--color-brand-300);
+}
+
+.sa-form {
+  margin-top: 1.6rem;
+}
+
+.sa-footer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 85%, transparent);
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+/* ── Campos: cápsula de icono que se enciende con el foco ─────────────── */
+.sa-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--fg) 88%, transparent);
+}
+
+/* Nota de capas: el padding de los CAMPOS no se escribe aquí. Las utilidades
+   `pl-12`/`pr-3`/`pr-12`/`py-3` viven en @layer utilities y una regla sin capa
+   las pisaría; solo pintamos borde, fondo, foco y estados. */
+.sa-field {
+  position: relative;
+}
+
+.sa-field-icon {
+  position: absolute;
+  left: 0.4rem;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  transform: translateY(-50%);
+  border-radius: 12px;
+  pointer-events: none;
+  color: var(--color-brand-600);
+  background: color-mix(in srgb, var(--color-brand-500) 11%, transparent);
+  transition: color 0.2s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dark .sa-field-icon {
+  color: var(--color-brand-300);
+}
+
+.sa-field:focus-within .sa-field-icon {
+  background: var(--color-brand-500);
+}
+
+.sa-field:focus-within .sa-field-icon svg {
+  stroke: #fff;
+}
+
+.sa-field--valid .sa-field-icon,
+.sa-field--valid:focus-within .sa-field-icon {
+  background: var(--sa-ok);
+}
+
+.sa-field--valid .sa-field-icon svg,
+.sa-field--valid:focus-within .sa-field-icon svg {
+  stroke: #fff;
+}
+
+.sa-field--invalid .sa-field-icon,
+.sa-field--invalid:focus-within .sa-field-icon {
+  background: var(--sa-bad);
+}
+
+.sa-field--invalid .sa-field-icon svg,
+.sa-field--invalid:focus-within .sa-field-icon svg {
+  stroke: #fff;
+}
+
+.sa-input {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, var(--color-brand-500));
+  background: color-mix(in srgb, var(--color-app) 78%, rgb(255 255 255 / 0.6));
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.05);
+  color: var(--fg);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+}
+
+.dark .sa-input {
+  background: color-mix(in srgb, var(--color-app) 70%, rgb(2 6 23 / 0.55));
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.sa-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.sa-input:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-brand-500) 50%, var(--border));
+}
+
+.sa-input:focus-visible {
+  border-color: var(--color-brand-500);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-brand-500) 16%, transparent),
+    0 10px 28px -12px color-mix(in srgb, var(--color-brand-500) 60%, transparent);
+}
+
+.sa-field--valid .sa-input {
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--border));
+}
+
+.sa-field--valid .sa-input:focus-visible {
+  border-color: var(--color-success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 18%, transparent);
+}
+
+.sa-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-danger) 16%, transparent);
+}
+
+.sa-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Autocompletado del navegador sin el amarillo por defecto. */
+.sa-input:-webkit-autofill,
+.sa-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--fg);
+  caret-color: var(--fg);
+  box-shadow: 0 0 0 1000px color-mix(in srgb, var(--color-brand-500) 10%, var(--color-app)) inset;
+  transition: background-color 9999s ease-out;
+}
+
+/* ── Errores y esqueleto ──────────────────────────────────────────────── */
+.sa-err {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  padding: 0.65rem 0.8rem 0.65rem 1rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+  outline: none;
+  overflow: hidden;
+  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--color-danger) 60%, transparent);
+  animation: sa-err-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sa-err::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--color-danger);
+  box-shadow: 0 0 10px var(--color-danger);
+}
+
+.dark .sa-err {
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+}
+
+.sa-skel {
+  border-radius: 16px;
+  background: linear-gradient(100deg,
+      color-mix(in srgb, var(--fg) 7%, transparent) 40%,
+      color-mix(in srgb, var(--color-brand-400) 22%, transparent) 50%,
+      color-mix(in srgb, var(--fg) 7%, transparent) 60%);
+  background-size: 200% 100%;
+  animation: sa-shimmer 1.6s linear infinite;
+}
+
+/* Botón de envío del formulario: halo de acento al pasar el cursor. */
+.sa-pane button[type="submit"] {
+  transition: box-shadow 0.25s ease, transform 0.2s ease, filter 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sa-pane button[type="submit"]:not(:disabled):hover {
+    box-shadow: 0 16px 36px -12px color-mix(in srgb, var(--color-brand-500) 78%, transparent);
+    filter: brightness(1.06);
+  }
+}
+
+/* ── Animaciones ──────────────────────────────────────────────────────── */
+@keyframes sa-sweep {
+  to {
+    --sa-angle: 360deg;
+  }
+}
+
+@keyframes sa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sa-ping {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes sa-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sa-sheen {
+
+  0%,
+  55% {
+    background-position: 150% 0;
+  }
+
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes sa-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes sa-drift-a {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    transform: translate(5rem, 3rem) scale(1.15);
+  }
+}
+
+@keyframes sa-drift-b {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    transform: translate(-5rem, -3rem) scale(1.1);
+  }
+}
+
+@keyframes sa-err-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sa-shell::before,
+  .sa-blob,
+  .sa-ring--1,
+  .sa-ring--2,
+  .sa-ring--3,
+  .sa-ring--4,
+  .sa-ledger li,
+  .sa-id::after,
+  .sa-skel,
+  .sa-err {
+    animation: none;
+  }
+
+  .sa-ring--4 {
+    display: none;
+  }
+
+  .sa-shell::after {
+    transition: none;
+  }
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .sa-shell {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 31rem;
+  }
+
+  /* El panel oscuro se compacta: núcleo pequeño + credencial en una fila. */
+  .sa-keycard {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.1rem 1.25rem;
+    border-radius: 32px 32px 0 0;
+    border-right: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .sa-core {
+    --core: 5.75rem;
+    margin: 0;
+  }
+
+  .sa-ledger--wide {
+    display: none;
+  }
+
+  .sa-id {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sa-chips {
+    display: flex;
+  }
+
+  .sa-pane {
+    padding: 1.75rem 1.5rem 1.5rem;
+    border-radius: 0 0 32px 32px;
+  }
+
+  .sa-pane::after {
+    width: 12rem;
+    height: 12rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .sa-stage {
+    padding-inline: 0.75rem;
+  }
+
+  .sa-shell,
+  .sa-shell::before {
+    border-radius: 26px;
+  }
+
+  .sa-keycard {
+    border-radius: 26px 26px 0 0;
+  }
+
+  .sa-pane {
+    padding: 1.5rem 1.25rem 1.25rem;
+    border-radius: 0 0 26px 26px;
+  }
+
+  .sa-id-icon {
+    display: none;
+  }
+
+  .sa-backdrop {
+    background-position: 54% center;
+  }
+}
+
+/* ── Etiqueta de categoría (CategoryBadge) ──────────────────────────────
+   Píldora glassmorphism para Público / Privado / Requiere autenticación.
+   Los colores viven en variables para que el administrador los ajuste
+   globalmente. */
+:root {
+  --color-public: #4f7d70;
+  --color-public-bg: rgba(127, 179, 163, 0.1);
+  --color-public-border: rgba(127, 179, 163, 0.25);
+  --color-public-bg-hover: rgba(127, 179, 163, 0.16);
+  --color-public-border-hover: rgba(127, 179, 163, 0.4);
+  --color-unlisted: #4a6f96;
+  --color-unlisted-bg: rgba(110, 170, 235, 0.1);
+  --color-unlisted-border: rgba(110, 170, 235, 0.25);
+  --color-unlisted-bg-hover: rgba(110, 170, 235, 0.16);
+  --color-unlisted-border-hover: rgba(110, 170, 235, 0.4);
+  --color-private: #6b6b6b;
+  --color-private-bg: rgba(140, 140, 140, 0.1);
+  --color-private-border: rgba(140, 140, 140, 0.25);
+  --color-private-bg-hover: rgba(140, 140, 140, 0.16);
+  --color-private-border-hover: rgba(140, 140, 140, 0.4);
+  --cat-icon-stroke: 1.4;
+}
+
+.dark {
+  --color-public: #93b8ac;
+  --color-public-bg: rgba(127, 179, 163, 0.12);
+  --color-public-border: rgba(127, 179, 163, 0.28);
+  --color-public-bg-hover: rgba(127, 179, 163, 0.18);
+  --color-public-border-hover: rgba(127, 179, 163, 0.45);
+  --color-unlisted: #a3c4e0;
+  --color-unlisted-bg: rgba(110, 170, 235, 0.12);
+  --color-unlisted-border: rgba(110, 170, 235, 0.28);
+  --color-unlisted-bg-hover: rgba(110, 170, 235, 0.18);
+  --color-unlisted-border-hover: rgba(110, 170, 235, 0.45);
+  --color-private: #a8a8a8;
+  --color-private-bg: rgba(140, 140, 140, 0.14);
+  --color-private-border: rgba(140, 140, 140, 0.3);
+  --color-private-bg-hover: rgba(140, 140, 140, 0.2);
+  --color-private-border-hover: rgba(140, 140, 140, 0.45);
+}
+
+/* ── Etiqueta de categoría premium ───────────────────────────────────────
+   Mismo lenguaje que `.adm-pill`: cristal teñido con el acento de la
+   variante, filo de degradado de 1px pintado con máscara, brillo especular
+   superior, halo de color y destello que cruza al pasar el cursor.
+   El acento sale de `--cat-fg` (los tokens `--color-public/unlisted/private`
+   que ajusta el administrador), así que cambiar un token recolorea todo.
+   NO lleva `overflow: hidden`: el tooltip `.cat-tip` vive dentro. */
+.cat-badge {
+  --cat-fg: var(--color-public);
+  --cat-text: color-mix(in srgb, var(--cat-fg) 78%, var(--color-ink, #0f172a));
+  --cat-ring: var(--color-surface, #fff);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--cat-text);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 58%),
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--cat-fg) 24%, transparent),
+      color-mix(in srgb, var(--cat-fg) 8%, transparent) 70%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--cat-fg) 16%, transparent),
+    0 8px 16px -10px color-mix(in srgb, var(--cat-fg) 75%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 14%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+  line-height: 1.4;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--cat-fg) 30%, transparent);
+  cursor: default;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.cat-badge.cat-unlisted {
+  --cat-fg: var(--color-unlisted);
+}
+
+.cat-badge.cat-private {
+  --cat-fg: var(--color-private);
+}
+
+/* Filo de degradado: la luz entra arriba-izquierda y se apaga abajo */
+.cat-badge::before,
+.cat-badge::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cat-badge::before {
+  inset: -1px;
+  z-index: 1;
+  padding: 1px;
+  background: linear-gradient(135deg,
+      color-mix(in srgb, var(--cat-fg) 85%, #fff) 0%,
+      color-mix(in srgb, var(--cat-fg) 22%, transparent) 42%,
+      color-mix(in srgb, var(--cat-fg) 10%, transparent) 62%,
+      color-mix(in srgb, var(--cat-fg) 55%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Destello: una banda de luz cruza la píldora en hover/foco */
+.cat-badge::after {
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(105deg,
+      transparent 38%,
+      rgb(255 255 255 / 0.5) 50%,
+      transparent 62%);
+  background-size: 260% 100%;
+  background-position: 135% 0;
+  background-repeat: no-repeat;
+  transition: background-position 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.cat-badge:hover,
+.cat-badge:focus-visible {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--cat-fg) 20%, transparent),
+    0 12px 22px -10px color-mix(in srgb, var(--cat-fg) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 18%, transparent);
+}
+
+.cat-badge:hover::after,
+.cat-badge:focus-visible::after {
+  background-position: -35% 0;
+}
+
+/* Foco: anillo (ring-offset-1 + 30 % de opacidad), sin outline */
+.cat-badge:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--cat-ring),
+    0 0 0 3px color-mix(in srgb, var(--cat-fg) 30%, transparent),
+    0 12px 22px -10px color-mix(in srgb, var(--cat-fg) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.65);
+}
+
+/* Icono: opacidad plena, ligero halo y microescala en hover */
+.cat-badge svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: var(--cat-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--cat-fg) 55%, transparent));
+  transition: transform 150ms ease-out;
+}
+
+.cat-badge:hover svg,
+.cat-badge:focus-visible svg {
+  transform: scale(1.1);
+}
+
+/* Punto de estado: núcleo con degradado, halo y anillo que late */
+.cat-dot {
+  position: relative;
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%,
+      color-mix(in srgb, currentColor 40%, #fff),
+      currentColor 65%);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, currentColor 18%, transparent),
+    0 0 7px color-mix(in srgb, currentColor 75%, transparent);
+}
+
+.cat-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: cat-dot-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes cat-dot-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+
+  75%,
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* Modo oscuro: texto luminoso, relleno denso y brillo superior tenue */
+.dark .cat-badge {
+  --cat-text: color-mix(in srgb, var(--cat-fg) 58%, #fff);
+  --cat-ring: var(--color-surface, #0b0e16);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%),
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--cat-fg) 34%, transparent),
+      color-mix(in srgb, var(--cat-fg) 12%, transparent) 70%);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 8px 18px -8px color-mix(in srgb, var(--cat-fg) 60%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 22%, transparent);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cat-fg) 55%, transparent);
+}
+
+.dark .cat-badge:hover {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 12px 24px -8px color-mix(in srgb, var(--cat-fg) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 28%, transparent);
+}
+
+.dark .cat-badge:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--cat-ring),
+    0 0 0 3px color-mix(in srgb, var(--cat-fg) 30%, transparent),
+    0 12px 24px -8px color-mix(in srgb, var(--cat-fg) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.26);
+}
+
+/* Tooltip: cristal oscuro con filo del acento de la variante */
+.cat-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--cat-fg) 35%, rgb(255 255 255 / 0.08));
+  background: rgba(16, 18, 24, 0.92);
+  color: #f5f5f5;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-transform: none;
+  text-shadow: none;
+  box-shadow:
+    0 10px 24px -8px rgba(0, 0, 0, 0.45),
+    0 0 18px -6px color-mix(in srgb, var(--cat-fg) 50%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-3px);
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+  transition-delay: 200ms;
+  z-index: 50;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .cat-tip {
+    background: rgba(16, 18, 24, 0.97);
+  }
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .cat-tip {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+
+.cat-badge:hover .cat-tip,
+.cat-badge:focus-visible .cat-tip {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 479px) {
+  .cat-badge .cat-text {
+    display: none;
+  }
+
+  .cat-badge {
+    padding: 5px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .cat-badge,
+  .cat-badge::after,
+  .cat-badge svg,
+  .cat-dot::after,
+  .cat-tip {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .cat-badge:hover,
+  .cat-badge:focus-visible,
+  .cat-badge:hover svg,
+  .cat-badge:focus-visible svg {
+    transform: none;
+  }
+}
+
+/* ── Insignia de identidad por rol (.role-badge) ──────────────────────────
+   Muestra el rol del realm activo con un lenguaje premium: medallón con
+   degradado del acento (aire de "app icon"), borde y fondo tintados, halo suave
+   y un barrido de luz al pasar por el disparador. El acento entra por
+   `--rb-accent`: los tokens decorativos `--accent-*` por rol, o
+   `--color-ink-muted` para invitado/cuenta legacy. El TEXTO va siempre en
+   `--color-ink` —el color vive en el medallón y los tintes— para no arriesgar
+   el contraste AA con acentos intermedios. Mismo contrato que `.cat-badge`. */
+.role-badge {
+  --rb-accent: var(--color-ink-muted);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rb-accent) 34%, transparent);
+  background: linear-gradient(135deg,
+      color-mix(in srgb, var(--rb-accent) 20%, transparent),
+      color-mix(in srgb, var(--rb-accent) 4%, transparent) 72%);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  vertical-align: middle;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--rb-accent) 30%, transparent),
+    0 8px 22px -14px color-mix(in srgb, var(--rb-accent) 100%, transparent);
+}
+
+.role-badge[data-size="sm"] {
+  gap: 6px;
+  padding: 2px 10px 2px 2px;
+  font-size: 11px;
+}
+
+.role-badge[data-size="md"] {
+  font-size: 12.5px;
+  padding: 4px 13px 4px 4px;
+}
+
+/* Medallón: círculo con degradado del acento y brillo superior. */
+.role-badge__medallion {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  color: #fff;
+  background: radial-gradient(120% 120% at 32% 20%,
+      color-mix(in srgb, var(--rb-accent) 55%, rgb(255 255 255)),
+      var(--rb-accent) 68%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 3px 9px -4px color-mix(in srgb, var(--rb-accent) 100%, transparent);
+}
+
+.role-badge[data-size="sm"] .role-badge__medallion {
+  width: 18px;
+  height: 18px;
+}
+
+.role-badge[data-size="md"] .role-badge__medallion {
+  width: 22px;
+  height: 22px;
+}
+
+.role-badge__medallion svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+
+.role-badge[data-size="md"] .role-badge__medallion svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Microetiqueta del rol: mayúsculas + tracking amplio, la voz de "chip de
+   producto". El tamaño lo hereda de `.role-badge` (11/12/12.5px). */
+.role-badge__text {
+  position: relative;
+  z-index: 1;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Barrido de luz: reposa fuera y cruza solo al pasar por el disparador/hero. */
+.role-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(115deg,
+      transparent 34%,
+      color-mix(in srgb, var(--rb-accent) 26%, transparent) 48%,
+      transparent 62%);
+  transform: translateX(-150%);
+  transition: transform 0.7s var(--ease-premium);
+  pointer-events: none;
+}
+
+.identity-trigger:hover .role-badge::after,
+.identity-hero .role-badge:hover::after {
+  transform: translateX(150%);
+}
+
+/* Anillo de rol alrededor del avatar: la identidad "colapsada" cuando la
+   insignia no cabe (cabecera estrecha, móvil). Degradado cónico del acento
+   (`--rb-accent`) con halo. */
+.role-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: 999px;
+  background: conic-gradient(from 150deg,
+      color-mix(in srgb, var(--rb-accent) 55%, rgb(255 255 255)),
+      var(--rb-accent) 30%,
+      color-mix(in srgb, var(--rb-accent) 62%, rgb(11 18 32)) 68%,
+      color-mix(in srgb, var(--rb-accent) 55%, rgb(255 255 255)));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--rb-accent) 20%, transparent),
+    0 10px 22px -14px color-mix(in srgb, var(--rb-accent) 100%, transparent);
+}
+
+.role-avatar>span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+/* Envoltorio del avatar con el punto de estado (sesión activa). El punto es
+   hermano del anillo (`.role-avatar`), no hijo, para poder sobresalir del
+   círculo por la esquina inferior derecha. */
+.identity-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.identity-status {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-success);
+  box-shadow: 0 0 0 2px var(--color-surface-2);
+}
+
+/* ── Hero de identidad en el menú (.identity-hero) ─────────────────────────
+   Cabecera del menú de usuario: panel tintado por el rol (`--rb-accent`) con un
+   halo difuso, la identidad protagonista y la puerta secundaria. */
+.identity-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid color-mix(in srgb, var(--rb-accent) 26%, var(--color-line));
+  background: linear-gradient(150deg,
+      color-mix(in srgb, var(--rb-accent) 16%, transparent),
+      color-mix(in srgb, var(--rb-accent) 3%, transparent) 60%,
+      transparent);
+}
+
+.identity-hero__glow {
+  position: absolute;
+  top: -2.5rem;
+  right: -1.5rem;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-accent) 42%, transparent);
+  filter: blur(2.2rem);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-badge::after {
+    display: none;
+  }
+}
+
+/* ── Menú flotante (.animate-menu-in) ─────────────────────────────────────
+   Entrada del panel del `Dropdown`: micro-desplazamiento + escala desde la
+   esquina del disparador. `transform-origin` y `--menu-shift` los fija el
+   componente (según si el panel abre hacia abajo o voltea hacia arriba), así
+   que el gesto siempre "sale" del botón. 180 ms con la exponencial del sistema,
+   sin rebote. */
+@utility animate-menu-in {
+  animation: menu-in 180ms var(--ease-premium) both;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-shift, 6px)) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Tecla de atajo (kbd) para los items del menú: la voz de "hint" del producto. */
+@utility kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-menu-in {
+    animation: none;
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Modal de sesión cerrada · «Sello de sesión»  (SessionExpiredModal.jsx)
+   ───────────────────────────────────────────────────────────────────────────
+   Un único momento de movimiento: las 48 marcas del anillo se apagan en
+   secuencia, el candado se cierra con rebote y un pulso sella el cierre. Tras
+   eso solo queda un barrido lento de «en espera». Todo lo demás es estático.
+
+   Reglas: solo `--color-brand-*` para la marca (el acento cambia en vivo), capas
+   de `--z-critical`, curvas `--ease-premium` / `--ease-spring`. El escenario
+   superior es siempre oscuro (como `.sa-keycard`) para que el brillo se lea
+   igual en claro y en oscuro; el cuerpo es cristal sensible al tema.
+   Cronología: marcas 0.3–1.8s · candado 1.55s · punto de estado 1.75s ·
+   pulso 1.95s · barrido 2.2s.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@property --sx-sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.sx-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-critical, 150);
+  display: flex;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* Velo propio (y no en la raíz) para que el cristal de la tarjeta no quede
+   anidado dentro de otro `backdrop-filter`, que lo anularía. */
+.sx-scrim {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 50% 42%, color-mix(in srgb, var(--color-brand-500) 14%, transparent), transparent 70%),
+    var(--overlay-bg);
+  backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.3);
+  -webkit-backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.3);
+  animation: sx-fade 260ms var(--ease-premium) both;
+}
+
+/* Retícula técnica que se desvanece hacia los bordes. */
+.sx-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-brand-400) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-brand-400) 10%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 8%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 8%, transparent 75%);
+}
+
+/* ── Tarjeta ──────────────────────────────────────────────────────────── */
+.sx-card {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 26rem;
+  margin: auto;
+  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 26%, var(--border));
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 92%, transparent),
+      color-mix(in srgb, var(--surface) 82%, transparent));
+  backdrop-filter: blur(28px) saturate(1.5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 40px 80px -32px color-mix(in srgb, var(--color-brand-600) 45%, rgb(15 23 42 / 0.5)),
+    0 0 90px -34px color-mix(in srgb, var(--color-brand-500) 55%, transparent);
+  animation: sx-card-in var(--duration-dialog, 320ms) var(--ease-premium) both;
+}
+
+.dark .sx-card {
+  border-color: color-mix(in srgb, var(--color-brand-400) 30%, rgb(255 255 255 / 0.08));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 40px 80px -30px rgb(0 0 0 / 0.75),
+    0 0 90px -34px color-mix(in srgb, var(--color-brand-500) 50%, transparent);
+}
+
+/* Hairline luminoso en el borde superior. */
+.sx-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent,
+      color-mix(in srgb, var(--color-brand-300) 85%, transparent), transparent);
+}
+
+/* Foco de luz que sigue al puntero (--mx / --my los escribe el JSX). */
+.sx-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in srgb, var(--color-brand-300) 16%, transparent), transparent 62%);
+}
+
+.sx-card:hover::after {
+  opacity: 1;
+}
+
+/* ── Escenario (siempre oscuro) ───────────────────────────────────────── */
+.sx-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 11.5rem;
+  color: rgb(226 236 248);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-brand-400) 28%, transparent);
+  background:
+    radial-gradient(70% 85% at 50% 52%, color-mix(in srgb, var(--color-brand-500) 30%, transparent), transparent 72%),
+    linear-gradient(165deg, rgb(9 19 36), rgb(4 8 18));
+}
+
+.sx-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.14) 1px, transparent 1.6px);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 90% at 50% 50%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(ellipse 80% 90% at 50% 50%, #000 20%, transparent 80%);
+}
+
+/* HUD: estado a la izquierda, hora de cierre a la derecha. */
+.sx-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 11.5px;
+}
+
+.sx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.7rem 0.28rem 0.58rem;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgb(226 236 248);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.06);
+}
+
+/* El punto de estado se apaga cuando la secuencia termina de cerrar. */
+.sx-chip::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-brand-300);
+  box-shadow: 0 0 8px 1px var(--color-brand-400);
+  animation: sx-dot-off 300ms ease-out 1.75s forwards;
+}
+
+.sx-time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: rgb(226 236 248 / 0.7);
+}
+
+/* ── Sello ────────────────────────────────────────────────────────────── */
+.sx-seal {
+  position: relative;
+  z-index: 1;
+  width: 8.75rem;
+  aspect-ratio: 1;
+  margin-top: 0.75rem;
+}
+
+.sx-seal svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sx-halo {
+  position: absolute;
+  inset: -14%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand-400) 55%, transparent), transparent);
+  filter: blur(10px);
+  animation: sx-halo-off 1.5s ease-in-out 0.3s forwards;
+}
+
+.sx-orbit {
+  stroke: var(--color-brand-300);
+  stroke-width: 1;
+  stroke-dasharray: 1 5;
+  opacity: 0.35;
+}
+
+.sx-tick {
+  stroke: var(--color-brand-300);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: sx-tick-off 260ms ease-out forwards;
+  animation-delay: calc(320ms + var(--i, 0) * 26ms);
+}
+
+/* Barrido lento de «en espera»: aparece cuando el sello ya está cerrado. */
+.sx-sweep {
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  opacity: 0;
+  background: conic-gradient(from var(--sx-sweep), transparent 0 72%,
+      color-mix(in srgb, var(--color-brand-400) 42%, transparent) 100%);
+  animation: sx-sweep 7s linear infinite, sx-appear 600ms ease-out 2.2s forwards;
+}
+
+.sx-pulse {
+  position: absolute;
+  inset: 27%;
+  border-radius: 50%;
+  border: 1px solid var(--color-brand-300);
+  opacity: 0;
+  animation: sx-pulse 900ms var(--ease-premium) 1.95s forwards;
+}
+
+.sx-core {
+  position: absolute;
+  inset: 27%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-brand-300) 45%, transparent);
+  background:
+    radial-gradient(130% 130% at 50% 0%, rgb(255 255 255 / 0.2), transparent 55%),
+    rgb(8 14 28 / 0.78);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 0 34px -6px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+}
+
+/* Candado: el arco empieza levantado (abierto) y cae con rebote. */
+.sx-shackle {
+  stroke: rgb(236 244 255);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transform: translateY(-5px);
+  animation: sx-shackle-close 420ms var(--ease-spring) 1.55s forwards;
+}
+
+.sx-lock-body {
+  fill: color-mix(in srgb, var(--color-brand-500) 22%, rgb(255 255 255 / 0.06));
+  stroke: var(--color-brand-300);
+  stroke-width: 1.8;
+}
+
+.sx-lock-key {
+  fill: var(--color-brand-300);
+}
+
+.sx-lock-slot {
+  stroke: var(--color-brand-300);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* ── Cuerpo ───────────────────────────────────────────────────────────── */
+.sx-body {
+  position: relative;
+  z-index: 2;
+  padding: 1.6rem 1.75rem 1.5rem;
+  text-align: center;
+}
+
+.sx-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.sx-desc {
+  max-width: 36ch;
+  margin: 0.6rem auto 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+
+.sx-actions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.6rem;
+}
+
+/* ── Animaciones ──────────────────────────────────────────────────────── */
+@keyframes sx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sx-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(var(--motion-enter-scale, 0.96));
+  }
+}
+
+@keyframes sx-tick-off {
+  to {
+    stroke: rgb(255 255 255);
+    opacity: 0.16;
+  }
+}
+
+@keyframes sx-halo-off {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@keyframes sx-shackle-close {
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sx-dot-off {
+  to {
+    background: rgb(255 255 255 / 0.38);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes sx-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes sx-sweep {
+  to {
+    --sx-sweep: 360deg;
+  }
+}
+
+@keyframes sx-appear {
+  to {
+    opacity: 0.9;
+  }
+}
+
+/* Sin movimiento: se muestra directamente el estado final (sello cerrado).
+   Las pausas (`animation-delay`) no las anula la regla global, por eso se
+   fija el resultado aquí en vez de dejar que las marcas esperen encendidas. */
+@media (prefers-reduced-motion: reduce) {
+
+  .sx-scrim,
+  .sx-card {
+    animation: none;
+  }
+
+  .sx-tick {
+    animation: none;
+    stroke: rgb(255 255 255);
+    opacity: 0.16;
+  }
+
+  .sx-shackle {
+    animation: none;
+    transform: none;
+  }
+
+  .sx-halo {
+    animation: none;
+    opacity: 0.25;
+  }
+
+  .sx-chip::before {
+    animation: none;
+    background: rgb(255 255 255 / 0.38);
+    box-shadow: none;
+  }
+
+  .sx-pulse,
+  .sx-sweep,
+  .sx-card::after {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .sx-stage {
+    height: 10.5rem;
+  }
+
+  .sx-seal {
+    width: 7.75rem;
+  }
+
+  .sx-body {
+    padding-inline: 1.25rem;
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Alertas de diálogo · «Cristal tintado»  (AlertDialog.tsx)
+   ───────────────────────────────────────────────────────────────────────────
+   Cada alerta es una tarjeta de cristal teñida por su tono semántico: una luz
+   que entra por arriba, un medallón cuyo anillo y símbolo se DIBUJAN al
+   aparecer (el único momento llamativo) y una línea de tiempo que se vacía en
+   el borde inferior cuando la alerta se cierra sola. Con varias alertas, las
+   anteriores asoman detrás como una pila.
+
+   Reglas: solo tokens de este archivo. El tono sale de la paleta semántica
+   (`--color-success|danger|warning|info`): la base tiñe luces y bordes, la capa
+   `-ink` va en texto y glifo (AA en claro y oscuro). Capa `--z-popover` (la
+   misma que tenía el contenedor), curvas `--ease-premium` / `--ease-spring`,
+   grano de `--card-grain-*`. Movimiento reducido cubierto.
+   Cronología de entrada: tarjeta 0–0.44s · anillo 0.14–0.86s · símbolo 0.76s.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Tono: lo declaran la raíz (tono de la alerta de arriba, para el velo) y
+   cada tarjeta (el suyo propio). */
+[data-ad-tone="success"] {
+  --ad-tone: var(--color-success);
+  --ad-ink: var(--color-success-ink);
+}
+
+[data-ad-tone="error"] {
+  --ad-tone: var(--color-danger);
+  --ad-ink: var(--color-danger-ink);
+}
+
+[data-ad-tone="warning"] {
+  --ad-tone: var(--color-warning);
+  --ad-ink: var(--color-warning-ink);
+}
+
+[data-ad-tone="info"] {
+  --ad-tone: var(--color-info);
+  --ad-ink: var(--color-info-ink);
+}
+
+.ad-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover, 70);
+  display: flex;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* Un solo velo para toda la pila. Propio (y no en la raíz) para que el cristal
+   de la tarjeta no quede anidado dentro de otro `backdrop-filter`. */
+.ad-scrim {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(55% 45% at 50% 46%, color-mix(in srgb, var(--ad-tone) 12%, transparent), transparent 72%),
+    var(--overlay-bg);
+  backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+  -webkit-backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+  transition: opacity var(--duration-dialog-exit, 160ms) ease;
+  animation: ad-fade 260ms var(--ease-premium) backwards;
+}
+
+/* Sin alertas activas (la última está saliendo): el velo se funde a la vez. */
+.ad-root[data-closing="true"] .ad-scrim {
+  opacity: 0;
+}
+
+/* La pila: todas las tarjetas comparten celda y la más alta marca el tamaño. */
+.ad-deck {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 100%;
+  max-width: 24rem;
+  margin: auto;
+}
+
+/* ── Tarjeta ──────────────────────────────────────────────────────────── */
+.ad-card {
+  --depth: 0;
+  grid-area: 1 / 1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2rem 1.75rem 1.5rem;
+  text-align: center;
+  border-radius: 28px;
+  border: 1px solid color-mix(in srgb, var(--ad-tone) 24%, var(--border));
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 94%, transparent),
+      color-mix(in srgb, var(--surface) 86%, transparent));
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent),
+    0 28px 56px -24px color-mix(in srgb, var(--fg) 30%, transparent),
+    0 0 70px -28px color-mix(in srgb, var(--ad-tone) 55%, transparent);
+  /* Profundidad en la pila: las de detrás asoman por arriba, más pequeñas. */
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--depth) * -14px)) scale(calc(1 - var(--depth) * 0.05));
+  opacity: calc(1 - var(--depth) * 0.3);
+  transition:
+    transform 460ms var(--ease-premium),
+    opacity 320ms ease;
+  animation: ad-in 440ms var(--ease-premium) backwards;
+}
+
+.dark .ad-card {
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 90%, transparent),
+      color-mix(in srgb, var(--surface) 80%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 32px 64px -24px rgb(0 0 0 / 0.7),
+    0 0 70px -28px color-mix(in srgb, var(--ad-tone) 50%, transparent);
+}
+
+.ad-card[data-top="false"] {
+  pointer-events: none;
+}
+
+.ad-card.is-leaving {
+  pointer-events: none;
+  animation: ad-out 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* La luz del tono entra por arriba y se pierde hacia el fondo. En oscuro sube
+   de intensidad: el mismo 26% se apaga sobre una superficie casi negra. */
+.ad-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 62% at 50% -8%, color-mix(in srgb, var(--ad-tone) 26%, transparent), transparent 72%),
+    radial-gradient(70% 50% at 100% 100%, color-mix(in srgb, var(--ad-tone) 8%, transparent), transparent 70%);
+}
+
+.dark .ad-card::before {
+  background:
+    radial-gradient(90% 62% at 50% -8%, color-mix(in srgb, var(--ad-tone) 36%, transparent), transparent 72%),
+    radial-gradient(70% 50% at 100% 100%, color-mix(in srgb, var(--ad-tone) 12%, transparent), transparent 70%);
+}
+
+/* Hairline luminoso en el borde superior. */
+.ad-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent,
+      color-mix(in srgb, var(--ad-tone) 70%, #ffffff), transparent);
+}
+
+/* Grano: sin él, el degradado de la luz hace banding en pantallas buenas. */
+.ad-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--card-grain-tile);
+  background-size: 120px 120px;
+  opacity: var(--card-grain-alpha);
+  mix-blend-mode: var(--card-grain-blend);
+}
+
+/* ── Medallón: anillo y símbolo que se dibujan ────────────────────────── */
+.ad-medal {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 1.2rem;
+}
+
+.ad-halo,
+.ad-disc {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+}
+
+.ad-halo {
+  inset: -30%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ad-tone) 42%, transparent), transparent);
+  filter: blur(12px);
+  opacity: 0.55;
+  animation: ad-halo 1.6s ease-out 0.5s backwards;
+}
+
+.ad-disc {
+  inset: 4px;
+  background:
+    radial-gradient(120% 120% at 30% 8%, color-mix(in srgb, var(--ad-tone) 22%, transparent), color-mix(in srgb, var(--ad-tone) 6%, transparent) 70%),
+    color-mix(in srgb, var(--ad-tone) 8%, var(--surface));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
+    0 10px 24px -10px color-mix(in srgb, var(--ad-tone) 60%, transparent);
+}
+
+.ad-medal svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ad-track {
+  stroke: color-mix(in srgb, var(--ad-tone) 18%, transparent);
+  stroke-width: 1.5;
+}
+
+/* `pathLength=1` en el JSX: el trazo se oculta con un dash de 1 y un hueco de 2
+   (el hueco debe ser mayor que el desplazamiento o reaparece el final). */
+.ad-ring,
+.ad-sym {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+}
+
+.ad-ring {
+  stroke: var(--ad-tone);
+  stroke-width: 2;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ad-tone) 70%, transparent));
+  animation: ad-draw 720ms var(--ease-premium) 140ms forwards;
+}
+
+.ad-sym {
+  stroke: var(--ad-ink);
+  stroke-width: 3;
+  animation: ad-draw 420ms var(--ease-premium) 760ms forwards;
+}
+
+.ad-sym--2 {
+  animation-delay: 900ms;
+}
+
+.ad-dot {
+  fill: var(--ad-ink);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ad-pop 380ms var(--ease-spring) 880ms forwards;
+}
+
+.ad-dot--first {
+  animation-delay: 760ms;
+}
+
+/* ── Texto y acción ───────────────────────────────────────────────────── */
+.ad-title {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.ad-desc {
+  max-width: 34ch;
+  max-height: 40vh;
+  margin: 0.55rem auto 0;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+
+.ad-actions {
+  margin-top: 1.5rem;
+}
+
+/* Botón teñido por el tono. Se apoya en `btn-subtle` + las utilidades de
+   relieve/estado del sistema; aquí solo se le cambia el color del tono (esta
+   regla va sin capa, así que gana a los `--btn-*` de la utilidad). */
+.ad-btn {
+  color: var(--ad-ink);
+  background-color: color-mix(in srgb, var(--ad-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ad-tone) 30%, transparent);
+  --btn-contact: color-mix(in srgb, var(--ad-tone) 14%, transparent);
+  --btn-lift: color-mix(in srgb, var(--ad-tone) 32%, transparent);
+  --btn-hi-fill: color-mix(in srgb, var(--ad-tone) 20%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--ad-tone) 55%, transparent);
+}
+
+/* ── Línea de tiempo: se vacía en el borde inferior ───────────────────── */
+.ad-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 2px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ad-tone) 14%, transparent);
+}
+
+.ad-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ad-tone) 55%, #ffffff), var(--ad-tone));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ad-tone) 70%, transparent);
+  animation: ad-drain var(--ad-dur, 4000ms) linear forwards;
+}
+
+/* ── Animaciones ──────────────────────────────────────────────────────── */
+@keyframes ad-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ad-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(var(--motion-enter-scale, 0.96));
+  }
+}
+
+@keyframes ad-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+
+@keyframes ad-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ad-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ad-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  45% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+
+@keyframes ad-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Sin movimiento: se ve el medallón ya dibujado. Las pausas
+   (`animation-delay`) no las anula la regla global, por eso se fija aquí el
+   estado final en vez de dejar el símbolo esperando. */
+@media (prefers-reduced-motion: reduce) {
+
+  .ad-scrim,
+  .ad-card,
+  .ad-halo {
+    animation: none;
+  }
+
+  .ad-ring,
+  .ad-sym {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .ad-dot {
+    animation: none;
+    opacity: 1;
+  }
+
+  .ad-card.is-leaving {
+    animation: none;
+    opacity: 0;
+  }
+
+  .ad-progress {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .ad-card {
+    padding: 1.75rem 1.25rem 1.25rem;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Toasts y avisos · «Borde vivo»  (Toast.tsx)
+   ───────────────────────────────────────────────────────────────────────────
+   El filo de la tarjeta es un trazo SVG que cuenta la historia del aviso:
+     · llega  → se dibuja alrededor de la tarjeta (`tt-draw`, 560ms)
+     · corre  → se consume como una mecha durante `duration` (`tt-drain`) y se
+                detiene mientras haya puntero o foco encima
+     · carga  → un cometa de luz recorre el contorno (`tt-orbit`)
+   El resto es cristal quieto: una luz del tono que entra por la izquierda y
+   una gema de cristal teñida con el icono. Misma familia que `.ad-*`.
+
+   Reglas: solo tokens de este archivo. El tono sale de la paleta semántica
+   (`--color-success|danger|warning|info`; carga = marca): la base tiñe luces y
+   trazos, `-ink` va en glifos y botones (AA en claro y oscuro). Grano de
+   `--card-grain-*`. Movimiento reducido cubierto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+[data-tt-tone="success"] {
+  --tt-tone: var(--color-success);
+  --tt-ink: var(--color-success-ink);
+}
+
+[data-tt-tone="error"] {
+  --tt-tone: var(--color-danger);
+  --tt-ink: var(--color-danger-ink);
+}
+
+[data-tt-tone="warning"] {
+  --tt-tone: var(--color-warning);
+  --tt-ink: var(--color-warning-ink);
+}
+
+[data-tt-tone="info"] {
+  --tt-tone: var(--color-info);
+  --tt-ink: var(--color-info-ink);
+}
+
+[data-tt-tone="loading"] {
+  --tt-tone: var(--color-brand-500);
+  --tt-ink: var(--color-brand-700);
+}
+
+.dark [data-tt-tone="loading"] {
+  --tt-ink: var(--color-brand-300);
+}
+
+/* ── Tarjeta ──────────────────────────────────────────────────────────── */
+.tt-card {
+  --tt-radius: 20px;
+  /* si cambia, ajustar `rx` en <Rim> (radio − 0.75) */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 420px;
+  min-width: min(19rem, 100%);
+  padding: 0.85rem 2.6rem 0.85rem 0.85rem;
+  border-radius: var(--tt-radius);
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 92%, transparent),
+      color-mix(in srgb, var(--surface) 84%, transparent));
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 65%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent),
+    0 18px 36px -18px color-mix(in srgb, var(--fg) 32%, transparent),
+    0 0 44px -22px color-mix(in srgb, var(--tt-tone) 55%, transparent);
+}
+
+.dark .tt-card {
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 88%, transparent),
+      color-mix(in srgb, var(--surface) 78%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 20px 40px -18px rgb(0 0 0 / 0.7),
+    0 0 44px -22px color-mix(in srgb, var(--tt-tone) 50%, transparent);
+}
+
+.tt-card.is-read {
+  opacity: 0.72;
+}
+
+/* La luz del tono entra por la izquierda, detrás de la gema. En oscuro sube:
+   el mismo 20% se apaga sobre una superficie casi negra. */
+.tt-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(75% 150% at 0% 50%, color-mix(in srgb, var(--tt-tone) 20%, transparent), transparent 70%);
+}
+
+.dark .tt-card::before {
+  background: radial-gradient(75% 150% at 0% 50%, color-mix(in srgb, var(--tt-tone) 30%, transparent), transparent 70%);
+}
+
+/* Grano: evita el banding del degradado (mismo tile que el resto del sitio). */
+.tt-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--card-grain-tile);
+  background-size: 120px 120px;
+  opacity: var(--card-grain-alpha);
+  mix-blend-mode: var(--card-grain-blend);
+}
+
+/* ── El borde vivo ────────────────────────────────────────────────────── */
+/* El SVG se mete 0.75px y el trazo (1.5px) queda centrado en el borde de la
+   tarjeta: así hace de borde. `pathLength=1` en el JSX normaliza el perímetro. */
+.tt-rim {
+  position: absolute;
+  inset: 0.75px;
+  z-index: 2;
+  width: calc(100% - 1.5px);
+  height: calc(100% - 1.5px);
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tt-tone) 50%, transparent));
+}
+
+.tt-rim rect {
+  fill: none;
+  stroke-width: 1.5px;
+}
+
+.tt-track {
+  stroke: color-mix(in srgb, var(--tt-tone) 24%, var(--border));
+  transition: stroke 0.25s ease;
+}
+
+.tt-card:hover .tt-track {
+  stroke: color-mix(in srgb, var(--tt-tone) 45%, var(--border));
+}
+
+/* Mecha: se dibuja al entrar y luego se consume en el mismo sentido (dash de 1
+   y hueco de 2: el hueco debe ser mayor que el desplazamiento o reaparece). */
+.tt-fuse {
+  stroke: var(--tt-tone);
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+  animation:
+    tt-draw 560ms var(--ease-premium) forwards,
+    tt-drain var(--tt-drain, 4000ms) linear 560ms forwards;
+}
+
+.tt-card[data-paused="true"] .tt-fuse {
+  animation-play-state: paused;
+}
+
+/* Cometa de carga: un tramo de luz que da vueltas al contorno. */
+.tt-comet {
+  stroke: var(--tt-tone);
+  stroke-linecap: round;
+  stroke-dasharray: 0.12 0.88;
+  animation: tt-orbit 2.4s linear infinite;
+}
+
+/* ── Gema ─────────────────────────────────────────────────────────────── */
+.tt-gem {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.tt-halo {
+  position: absolute;
+  inset: -35%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tt-tone) 40%, transparent), transparent);
+  filter: blur(8px);
+  opacity: 0.5;
+  animation: tt-halo 1.4s ease-out 0.2s backwards;
+}
+
+.tt-core {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  color: var(--tt-ink);
+  border: 1px solid color-mix(in srgb, var(--tt-tone) 32%, transparent);
+  background:
+    radial-gradient(120% 120% at 30% 8%, color-mix(in srgb, var(--tt-tone) 26%, transparent), color-mix(in srgb, var(--tt-tone) 7%, transparent) 70%),
+    color-mix(in srgb, var(--tt-tone) 8%, var(--surface));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
+    0 8px 18px -8px color-mix(in srgb, var(--tt-tone) 60%, transparent);
+  animation: tt-pop 460ms var(--ease-spring) 60ms backwards;
+}
+
+.tt-glyph {
+  color: var(--tt-ink);
+}
+
+/* ── Texto y acciones ─────────────────────────────────────────────────── */
+.tt-body {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.1rem;
+}
+
+.tt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tt-title {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+.tt-badge {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tt-tone) 36%, transparent);
+  background: color-mix(in srgb, var(--tt-tone) 11%, transparent);
+  color: var(--tt-ink);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tt-desc {
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+
+.tt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+/* La transición lista también `transform`: el CSS global de botones escala al
+   pasar el cursor y, sin ella, el escalado saltaría en vez de animarse. */
+.tt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  padding: 0 0.8rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tt-tone) 32%, transparent);
+  background: color-mix(in srgb, var(--tt-tone) 11%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 50%, transparent);
+  color: var(--tt-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.tt-action:hover {
+  background: color-mix(in srgb, var(--tt-tone) 19%, transparent);
+  border-color: color-mix(in srgb, var(--tt-tone) 55%, transparent);
+}
+
+.tt-link {
+  padding: 0.25rem 0.35rem;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--fg) 28%, transparent);
+  text-underline-offset: 4px;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+.tt-link:hover {
+  color: var(--fg);
+}
+
+.tt-action:focus-visible,
+.tt-link:focus-visible,
+.tt-close:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.tt-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.tt-close:hover {
+  background: color-mix(in srgb, var(--tt-tone) 16%, transparent);
+  color: var(--fg);
+}
+
+/* Punto de «sin leer» de los avisos persistentes. */
+.tt-unread {
+  position: absolute;
+  top: 1rem;
+  right: 2.7rem;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tt-tone);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tt-tone) 80%, transparent);
+}
+
+/* ── Animaciones ──────────────────────────────────────────────────────── */
+@keyframes tt-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tt-drain {
+  from {
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dashoffset: -1.1;
+  }
+}
+
+@keyframes tt-orbit {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes tt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tt-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  45% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+}
+
+/* Sin movimiento: el borde queda en reposo (sin mecha ni cometa) y la gema
+   aparece ya asentada. */
+@media (prefers-reduced-motion: reduce) {
+
+  .tt-core,
+  .tt-halo {
+    animation: none;
+  }
+
+  .tt-fuse,
+  .tt-comet {
+    display: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Modales · «Cristal tintado»  (Modal.tsx)
+   ───────────────────────────────────────────────────────────────────────────
+   PEGAR EN index.css justo después del bloque de «Alertas de diálogo» (`ad-`).
+   Reutiliza sus @keyframes (`ad-draw`, `ad-pop`, `ad-halo`), así que ese bloque
+   debe seguir ahí.
+
+   Es el mismo lenguaje que AlertDialog: tarjeta de cristal teñida por un tono,
+   luz que entra por arriba, hairline, grano y medallón con anillo y símbolo que
+   se dibujan. El tono por omisión es la marca; los semánticos
+   (`--color-success|danger|warning|info`) llevan su capa `-ink` para texto y
+   glifo. La entrada y salida de la tarjeta las anima Framer Motion (misma
+   curva y desplazamiento que `ad-in`/`ad-out`); aquí solo vive el aspecto.
+   Reglas: solo tokens, claro/oscuro, movimiento reducido cubierto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Tono: lo declara `data-md-tone` en la raíz; un color a medida llega en línea
+   (`--md-tone` / `--md-ink`) y gana a estas reglas. */
+[data-md-tone="brand"] {
+  --md-tone: var(--color-brand-500);
+  --md-ink: var(--color-brand-700);
+}
+
+.dark [data-md-tone="brand"] {
+  --md-ink: var(--color-brand-300);
+}
+
+[data-md-tone="success"] {
+  --md-tone: var(--color-success);
+  --md-ink: var(--color-success-ink);
+}
+
+[data-md-tone="danger"] {
+  --md-tone: var(--color-danger);
+  --md-ink: var(--color-danger-ink);
+}
+
+[data-md-tone="warning"] {
+  --md-tone: var(--color-warning);
+  --md-ink: var(--color-warning-ink);
+}
+
+[data-md-tone="info"] {
+  --md-tone: var(--color-info);
+  --md-ink: var(--color-info-ink);
+}
+
+.md-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* Velo propio (no en la raíz) para que el cristal de la tarjeta no quede
+   anidado dentro de otro `backdrop-filter`. */
+.md-scrim {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(55% 45% at 50% 46%, color-mix(in srgb, var(--md-tone) 12%, transparent), transparent 72%),
+    var(--overlay-bg);
+  backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+  -webkit-backdrop-filter: blur(var(--overlay-blur, 16px)) saturate(1.25);
+}
+
+/* ── Tarjeta ──────────────────────────────────────────────────────────── */
+.md-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  max-height: min(88vh, 720px);
+  flex-direction: column;
+  overflow: hidden;
+  margin: auto;
+  border-radius: 28px;
+  border: 1px solid color-mix(in srgb, var(--md-tone) 24%, var(--border));
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 94%, transparent),
+      color-mix(in srgb, var(--surface) 86%, transparent));
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent),
+    0 28px 56px -24px color-mix(in srgb, var(--fg) 30%, transparent),
+    0 0 70px -28px color-mix(in srgb, var(--md-tone) 55%, transparent);
+}
+
+.dark .md-card {
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--surface) 90%, transparent),
+      color-mix(in srgb, var(--surface) 80%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 32px 64px -24px rgb(0 0 0 / 0.7),
+    0 0 70px -28px color-mix(in srgb, var(--md-tone) 50%, transparent);
+}
+
+/* La luz del tono entra por arriba; en oscuro sube de intensidad. */
+.md-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in srgb, var(--md-tone) 24%, transparent), transparent 72%),
+    radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--md-tone) 7%, transparent), transparent 70%);
+}
+
+.dark .md-card::before {
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in srgb, var(--md-tone) 34%, transparent), transparent 72%),
+    radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--md-tone) 11%, transparent), transparent 70%);
+}
+
+/* Hairline luminoso en el borde superior. */
+.md-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent,
+      color-mix(in srgb, var(--md-tone) 70%, #ffffff), transparent);
+}
+
+.md-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--card-grain-tile);
+  background-size: 120px 120px;
+  opacity: var(--card-grain-alpha);
+  mix-blend-mode: var(--card-grain-blend);
+}
+
+/* ── Cabecera ─────────────────────────────────────────────────────────── */
+.md-orb-slot {
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.1rem;
+}
+
+.md-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.md-title--start {
+  font-size: 1.125rem;
+}
+
+.md-card[data-variant="danger"] .md-title--start {
+  color: var(--md-ink);
+}
+
+.md-desc {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+
+.md-desc--center {
+  max-width: 34ch;
+  margin-top: 0.55rem;
+}
+
+/* Insignia de peligro (cabecera sin medallón). */
+.md-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--md-ink);
+  border-radius: var(--radius-btn, 0.875rem);
+  border: 1px solid color-mix(in srgb, var(--md-tone) 30%, transparent);
+  background: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 40%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--md-tone) 60%, transparent);
+}
+
+/* Cerrar: tinta del tono al pasar por encima. */
+.md-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  background: transparent;
+  transition:
+    background-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    border-color var(--motion-ui, 220ms) var(--ease-ui, ease),
+    color var(--motion-ui, 220ms) var(--ease-ui, ease);
+}
+
+.md-close:hover {
+  color: var(--md-ink);
+  background: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-tone) 26%, transparent);
+}
+
+.md-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--md-tone) 72%, transparent);
+  outline-offset: 2px;
+}
+
+/* ── Pie ──────────────────────────────────────────────────────────────── */
+.md-foot {
+  border-top: 1px solid color-mix(in srgb, var(--md-tone) 14%, var(--border));
+  background: color-mix(in srgb, var(--md-tone) 4%, transparent);
+}
+
+.md-card[data-variant="form"] .md-foot {
+  background: color-mix(in srgb, var(--surface-2, var(--surface)) 60%, transparent);
+}
+
+/* ── Botones: utilidades del sistema + color del tono ─────────────────── */
+.md-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.md-btn--tone {
+  color: var(--md-ink);
+  background-color: color-mix(in srgb, var(--md-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-tone) 30%, transparent);
+  --btn-contact: color-mix(in srgb, var(--md-tone) 14%, transparent);
+  --btn-lift: color-mix(in srgb, var(--md-tone) 32%, transparent);
+  --btn-hi-fill: color-mix(in srgb, var(--md-tone) 20%, transparent);
+  --btn-hi-border: color-mix(in srgb, var(--md-tone) 55%, transparent);
+}
+
+.md-btn--neutral {
+  color: var(--fg);
+}
+
+/* ── Medallón: anillo y símbolo que se dibujan ────────────────────────── */
+.md-medal {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.md-halo,
+.md-disc {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+}
+
+.md-halo {
+  inset: -30%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--md-tone) 42%, transparent), transparent);
+  filter: blur(12px);
+  opacity: 0.55;
+  animation: ad-halo 1.6s ease-out 0.5s backwards;
+}
+
+.md-disc {
+  inset: 4px;
+  background:
+    radial-gradient(120% 120% at 30% 8%, color-mix(in srgb, var(--md-tone) 22%, transparent), color-mix(in srgb, var(--md-tone) 6%, transparent) 70%),
+    color-mix(in srgb, var(--md-tone) 8%, var(--surface));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
+    0 10px 24px -10px color-mix(in srgb, var(--md-tone) 60%, transparent);
+}
+
+.md-medal>svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.md-track {
+  stroke: color-mix(in srgb, var(--md-tone) 18%, transparent);
+  stroke-width: 1.5;
+}
+
+.md-ring,
+.md-sym {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+}
+
+.md-ring {
+  stroke: var(--md-tone);
+  stroke-width: 2;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--md-tone) 70%, transparent));
+  animation: ad-draw 720ms var(--ease-premium) 140ms forwards;
+}
+
+/* Operación en curso: un arco que gira en vez de cerrarse. */
+.md-ring--spin {
+  stroke-dasharray: 0.28 0.72;
+  stroke-dashoffset: 0;
+  animation: md-spin 1s linear infinite;
+}
+
+.md-sym {
+  stroke: var(--md-ink);
+  stroke-width: 3;
+  animation: ad-draw 420ms var(--ease-premium) 760ms forwards;
+}
+
+.md-sym--2 {
+  animation-delay: 900ms;
+}
+
+.md-dot {
+  fill: var(--md-ink);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ad-pop 380ms var(--ease-spring) 880ms forwards;
+}
+
+.md-dot--first {
+  animation-delay: 760ms;
+}
+
+/* Icono propio (confirmaciones): aparece con el anillo ya casi cerrado. */
+.md-medal-icon {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--md-ink);
+  animation: ad-pop 380ms var(--ease-spring) 640ms backwards;
+}
+
+/* El icono ocupa ~40 % del medallón: queda DENTRO del anillo, con aire. */
+.md-medal-icon svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  fill: none;
+}
+
+@keyframes md-spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+/* Sin movimiento: medallón ya dibujado (las pausas no las anula la regla
+   global, por eso se fija aquí el estado final). */
+@media (prefers-reduced-motion: reduce) {
+
+  .md-halo,
+  .md-medal-icon {
+    animation: none;
+  }
+
+  .md-ring,
+  .md-sym {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .md-ring--spin {
+    stroke-dasharray: 1 2;
+  }
+
+  .md-dot {
+    animation: none;
+    opacity: 1;
+  }
+
+  .md-close,
+  .md-btn {
+    transition: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .md-title {
+    font-size: 1.2rem;
+  }
+}
+
+/* ==========================================================================
+   SaField · estados de validación (verde = correcto, rojo = vacío)
+   PEGAR AL FINAL de src/index.css: debe ir después de las reglas .sa-* existentes.
+   ========================================================================== */
+
+.sa-stage {
+  --sa-ok: #10b981;
+  --sa-ok-ink: #047857;
+  --sa-ok-soft: rgba(16, 185, 129, 0.12);
+  --sa-ok-glow: rgba(16, 185, 129, 0.32);
+  --sa-bad: #ef4444;
+  --sa-bad-ink: #b91c1c;
+  --sa-bad-soft: rgba(239, 68, 68, 0.1);
+  --sa-bad-glow: rgba(239, 68, 68, 0.32);
+}
+
+/* Tema oscuro: ajusta estos selectores si tu ThemeToggle usa otro mecanismo. */
+.dark .sa-stage,
+[data-theme="dark"] .sa-stage,
+.sa-stage.dark,
+.sa-stage[data-theme="dark"] {
+  --sa-ok-ink: #6ee7b7;
+  --sa-ok-soft: rgba(52, 211, 153, 0.14);
+  --sa-bad-ink: #fca5a5;
+  --sa-bad-soft: rgba(248, 113, 113, 0.14);
+}
+
+/* ---------- Etiqueta e icono ---------- */
+.sa-label,
+.sa-field-icon {
+  transition: color 0.25s ease, background-color 0.25s ease, fill 0.25s ease, stroke 0.25s ease;
+}
+
+.sa-group--valid .sa-label {
+  color: var(--sa-ok-ink);
+}
+
+.sa-group--invalid .sa-label {
+  color: var(--sa-bad-ink);
+}
+
+.sa-field-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand-500) 15%, transparent);
+}
+
+.sa-field-icon svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke: var(--fg);
+  transition: stroke 0.25s ease;
+}
+
+.sa-group .sa-field--valid .sa-field-icon {
+  background: var(--sa-ok);
+}
+
+.sa-group .sa-field--valid .sa-field-icon svg {
+  stroke: #fff;
+}
+
+.sa-group .sa-field--invalid .sa-field-icon {
+  background: var(--sa-bad);
+}
+
+.sa-group .sa-field--invalid .sa-field-icon svg {
+  stroke: #fff;
+}
+
+/* ---------- Contorno y resplandor del campo ---------- */
+.sa-group .sa-field {
+  transition: border-color 0.25s ease, box-shadow 0.3s ease, outline-color 0.25s ease;
+  border-radius: 16px;
+}
+
+.sa-group .sa-field.sa-field--valid {
+  border-color: var(--sa-ok);
+  box-shadow: 0 0 0 2px var(--sa-ok), 0 0 0 4px var(--sa-ok-soft), 0 12px 28px -14px var(--sa-ok-glow);
+}
+
+.sa-group .sa-field.sa-field--valid:focus-within {
+  box-shadow: 0 0 0 4px var(--sa-ok-glow), 0 12px 28px -12px var(--sa-ok-glow);
+}
+
+.sa-group .sa-field.sa-field--invalid {
+  border-color: var(--sa-bad);
+  box-shadow: 0 0 0 2px var(--sa-bad), 0 0 0 4px var(--sa-bad-soft), 0 12px 28px -14px var(--sa-bad-glow);
+}
+
+.sa-group .sa-field.sa-field--invalid:focus-within {
+  box-shadow: 0 0 0 4px var(--sa-bad-glow), 0 12px 28px -12px var(--sa-bad-glow);
+}
+
+/* ---------- Insignia de estado (check / !) ---------- */
+.sa-status {
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-top: -0.7rem;
+  pointer-events: none;
+  animation: sa-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sa-field--pw .sa-status {
+  right: 3rem;
+}
+
+/* deja sitio al botón de ver contraseña */
+.sa-status svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sa-st-disc {
+  stroke: none;
+}
+
+.sa-status--valid .sa-st-disc {
+  fill: var(--sa-ok);
+}
+
+.sa-status--invalid .sa-st-disc {
+  fill: var(--sa-bad);
+}
+
+.sa-status--valid svg {
+  filter: drop-shadow(0 4px 8px var(--sa-ok-glow));
+}
+
+.sa-status--invalid svg {
+  filter: drop-shadow(0 4px 8px var(--sa-bad-glow));
+}
+
+.sa-st-mark {
+  stroke: #fff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sa-draw 0.45s 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sa-st-dot {
+  fill: #fff;
+  opacity: 0;
+  animation: sa-appear 0.2s 0.3s forwards;
+}
+
+.sa-status--valid::after {
+  /* onda que se expande una sola vez al validar */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--sa-ok);
+  animation: sa-ping 0.75s ease-out both;
+}
+
+/* ---------- Mensaje de error ---------- */
+.sa-group .sa-err {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
+  background: var(--sa-bad-soft);
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.22);
+  color: var(--sa-bad-ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+  animation: sa-err-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sa-err-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.05rem;
+}
+
+/* ---------- Animaciones ---------- */
+@keyframes sa-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes sa-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sa-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sa-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes sa-err-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sa-status,
+  .sa-status--valid::after,
+  .sa-group .sa-err {
+    animation: none;
+  }
+
+  .sa-status--valid::after {
+    display: none;
+  }
+
+  .sa-st-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .sa-st-dot {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   AuthField · estados de validación (verde = correcto, rojo = vacío)
+   Espejo de las reglas .sa-* anteriores para la credencial /a/:slug
+   (gestor de entidad y gestor de formularios). Debe ir DESPUÉS de las
+   reglas .ac-field existentes: gana en cascada con igual especificidad
+   y por especificidad en los estados.
+   ========================================================================== */
+
+.auth-stage {
+  --ac-ok: #10b981;
+  --ac-ok-ink: #047857;
+  --ac-ok-soft: rgba(16, 185, 129, 0.12);
+  --ac-ok-glow: rgba(16, 185, 129, 0.32);
+  --ac-bad: #ef4444;
+  --ac-bad-ink: #b91c1c;
+  --ac-bad-soft: rgba(239, 68, 68, 0.1);
+  --ac-bad-glow: rgba(239, 68, 68, 0.32);
+}
+
+.dark .auth-stage {
+  --ac-ok-ink: #6ee7b7;
+  --ac-ok-soft: rgba(52, 211, 153, 0.14);
+  --ac-bad-ink: #fca5a5;
+  --ac-bad-soft: rgba(248, 113, 113, 0.14);
+}
+
+/* ---------- Etiqueta ---------- */
+.ac-group--valid .ac-field-label {
+  color: var(--ac-ok-ink);
+}
+
+.ac-group--invalid .ac-field-label {
+  color: var(--ac-bad-ink);
+}
+
+/* ---------- Icono: verde válido / rojo inválido (también al enfocar) ---------- */
+.ac-group .ac-field-box--valid .ac-field-icon,
+.ac-group .ac-field-box--valid:focus-within .ac-field-icon {
+  background: var(--ac-ok);
+  color: #fff;
+  box-shadow: 0 6px 16px -6px var(--ac-ok-glow);
+}
+
+.ac-group .ac-field-box--valid .ac-field-icon svg,
+.ac-group .ac-field-box--valid:focus-within .ac-field-icon svg {
+  stroke: #fff;
+}
+
+.ac-group .ac-field-box--invalid .ac-field-icon,
+.ac-group .ac-field-box--invalid:focus-within .ac-field-icon {
+  background: var(--ac-bad);
+  color: #fff;
+  box-shadow: 0 6px 16px -6px var(--ac-bad-glow);
+}
+
+.ac-group .ac-field-box--invalid .ac-field-icon svg,
+.ac-group .ac-field-box--invalid:focus-within .ac-field-icon svg {
+  stroke: #fff;
+}
+
+/* ---------- Contorno y resplandor del campo (radio 16px, sin outline rectangular) ---------- */
+.ac-group .ac-field-box {
+  border-radius: 16px;
+  transition: box-shadow 0.3s ease;
+}
+
+.ac-group .ac-field-box--valid {
+  box-shadow: 0 0 0 2px var(--ac-ok), 0 0 0 4px var(--ac-ok-soft), 0 12px 28px -14px var(--ac-ok-glow);
+}
+
+.ac-group .ac-field-box--valid:focus-within {
+  box-shadow: 0 0 0 4px var(--ac-ok-glow), 0 12px 28px -12px var(--ac-ok-glow);
+}
+
+.ac-group .ac-field-box--invalid {
+  box-shadow: 0 0 0 2px var(--ac-bad), 0 0 0 4px var(--ac-bad-soft), 0 12px 28px -14px var(--ac-bad-glow);
+}
+
+.ac-group .ac-field-box--invalid:focus-within {
+  box-shadow: 0 0 0 4px var(--ac-bad-glow), 0 12px 28px -12px var(--ac-bad-glow);
+}
+
+/* El <input> manda el color de borde en cada estado; su propio anillo de
+   foco se apaga para que el resplandor sea el del contenedor redondeado
+   (y para tapar el outline punteado de la variante «form»). */
+.ac-field-box--valid .auth-input {
+  border-color: color-mix(in srgb, var(--ac-ok) 55%, var(--border));
+}
+
+/* .ac-group delante: iguala la especificidad del outline punteado de
+   [data-kind="form"] (0,4,0) y, como este bloque va al final, gana. */
+.ac-group .ac-field-box--valid .auth-input:focus-visible {
+  outline: none;
+  border-color: var(--ac-ok);
+  box-shadow: none;
+}
+
+.ac-field-box--invalid .auth-input {
+  border-color: color-mix(in srgb, var(--ac-bad) 55%, var(--border));
+}
+
+.ac-group .ac-field-box--invalid .auth-input:focus-visible {
+  outline: none;
+  border-color: var(--ac-bad);
+  box-shadow: none;
+}
+
+.auth-input[aria-invalid="true"] {
+  border-color: var(--ac-bad);
+}
+
+/* Haz de la base en el color del estado. */
+.ac-field-box--valid .ac-field-beam {
+  background: linear-gradient(90deg, transparent, var(--ac-ok), transparent);
+}
+
+.ac-field-box--invalid .ac-field-beam {
+  background: linear-gradient(90deg, transparent, var(--ac-bad), transparent);
+}
+
+/* Autocompletado del navegador sin el amarillo por defecto. */
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--fg);
+  caret-color: var(--fg);
+  box-shadow: 0 0 0 1000px color-mix(in srgb, var(--color-brand-500) 10%, var(--color-app)) inset;
+  transition: background-color 9999s ease-out;
+}
+
+/* ---------- Insignia de estado (check / !) · reutiliza los @keyframes sa-* ---------- */
+.ac-status {
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  z-index: 2;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-top: -0.7rem;
+  pointer-events: none;
+  animation: sa-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ac-field-box--pw .ac-status {
+  right: 3.25rem;
+}
+
+/* deja sitio al botón de ver contraseña */
+.ac-status svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ac-st-disc {
+  stroke: none;
+}
+
+.ac-status--valid .ac-st-disc {
+  fill: var(--ac-ok);
+}
+
+.ac-status--invalid .ac-st-disc {
+  fill: var(--ac-bad);
+}
+
+.ac-status--valid svg {
+  filter: drop-shadow(0 4px 8px var(--ac-ok-glow));
+}
+
+.ac-status--invalid svg {
+  filter: drop-shadow(0 4px 8px var(--ac-bad-glow));
+}
+
+.ac-st-mark {
+  stroke: #fff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sa-draw 0.45s 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ac-st-dot {
+  fill: #fff;
+  opacity: 0;
+  animation: sa-appear 0.2s 0.3s forwards;
+}
+
+.ac-status--valid::after {
+  /* onda que se expande una sola vez al validar */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ac-ok);
+  animation: sa-ping 0.75s ease-out both;
+}
+
+/* ---------- Mensaje de error ---------- */
+.ac-group .ac-err {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
+  background: var(--ac-bad-soft);
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.22);
+  color: var(--ac-bad-ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+  outline: none;
+  animation: sa-err-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ac-err-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.05rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .ac-status,
+  .ac-status--valid::after,
+  .ac-group .ac-err {
+    animation: none;
+  }
+
+  .ac-status--valid::after {
+    display: none;
+  }
+
+  .ac-st-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .ac-st-dot {
+    animation: none;
+    opacity: 1;
+  }
+}

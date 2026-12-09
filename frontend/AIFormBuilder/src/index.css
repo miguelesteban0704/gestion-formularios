@@ -813,26 +813,130 @@
   backdrop-filter: var(--card-backdrop);
   -webkit-backdrop-filter: var(--card-backdrop);
 
-  /* Cuatro capas, cada una con un trabajo:
-     1. contacto — la línea de apoyo, la que dice que la tarjeta está ahí;
-     2. difusa — el cuerpo, muy abierta, para dar peso sin ensuciar;
-     3. halo — la exterior, la que despega la tarjeta del fondo;
-     4. filo interior — el cristal, arriba más claro que abajo. */
-  box-shadow: var(--card-shadow);
+  /* Intensidades del filo y del aura. Viven como variables de la propia
+     tarjeta para que el modo oscuro y el hover las cambien sin reescribir
+     los degradados. */
+  --cs-ring-a: 46%;
+  --cs-ring-b: 10%;
+  --cs-ring-c: 26%;
+  --cs-ring-opacity: 0.9;
+  --cs-aura: 24%;
+
+  /* Reposo: la pila de sombras neutras de `--card-shadow` (contacto, cuerpo,
+     despegue y brillo interior) más un ambiente teñido del acento. El tinte
+     va AQUÍ y no en el token de `:root`: una variable con `var()` se resuelve
+     donde se declara, y así cada tarjeta proyecta el color de SU acento. */
+  box-shadow:
+    var(--card-shadow),
+    0 34px 64px -40px color-mix(in srgb, var(--card-accent) var(--cs-aura), transparent);
   transition:
     transform var(--transition-slow) var(--ease-premium),
     box-shadow var(--transition-slow) var(--ease-premium),
     border-color var(--transition-fast) ease,
     background-color var(--transition-fast) ease;
 
+  /* Filo de degradado de 1px, dibujado DENTRO del borde real (inset: 0 y no
+     -1px) para que sobreviva a `overflow: hidden`, que casi todas las
+     tarjetas llevan. La luz entra por arriba a la izquierda, se apaga en el
+     centro y vuelve a asomar en la esquina opuesta: el gesto que separa un
+     cristal pulido de un rectángulo con borde. Va por encima (z-index: 1)
+     porque `card-rim` pinta su aro blanco en esa misma franja. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-a), transparent) 0%,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-b), transparent) 36%,
+      transparent 62%,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-c), transparent) 100%
+    );
+    opacity: var(--cs-ring-opacity);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    transition: opacity var(--transition-slow) var(--ease-premium);
+  }
+
+  /* Destello: una banda de luz suave cruza la tarjeta una vez al hover. Va
+     DEBAJO del contenido (z-index: -1) para no velar el texto, y sin
+     `backdrop-filter` ni filtros: solo mueve un `background-position`. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      108deg,
+      transparent 40%,
+      color-mix(in srgb, var(--card-accent) 9%, rgb(255 255 255 / 0.5)) 50%,
+      transparent 60%
+    );
+    background-size: 300% 100%;
+    background-position: 140% 0;
+    background-repeat: no-repeat;
+    transition: background-position 1100ms var(--ease-premium);
+  }
+
   &:hover {
-    transform: translateY(-3px);
+    transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--card-accent) 30%, var(--border));
     background-color: var(--card-bg-hover);
-    /* El borde "se enciende": aro del acento + su halo, por encima de la
-       sombra de reposo. Es el mismo acento que el mesh, no un color aparte. */
-    box-shadow: var(--card-glow), var(--card-shadow-hover);
+    /* El borde "se enciende": aro del acento + aura amplia del mismo acento,
+       por encima de la sombra de reposo. */
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent),
+      0 22px 56px -22px color-mix(in srgb, var(--card-accent) 46%, transparent),
+      var(--card-shadow-hover);
+    --cs-ring-a: 78%;
+    --cs-ring-b: 22%;
+    --cs-ring-c: 46%;
+    --cs-ring-opacity: 1;
   }
+
+  &:hover::before {
+    background-position: -40% 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+    &::before,
+    &::after {
+      transition: none;
+    }
+  }
+}
+
+/* Modo oscuro: el filo y el aura suben (sobre casi negro el mismo valor se
+   apaga) y el destello se vuelve un velo de luz mucho más tenue. */
+.dark .card-surface {
+  --cs-ring-a: 58%;
+  --cs-ring-b: 14%;
+  --cs-ring-c: 34%;
+  --cs-aura: 30%;
+}
+.dark .card-surface:hover {
+  --cs-ring-a: 88%;
+  --cs-ring-b: 26%;
+  --cs-ring-c: 54%;
+}
+.dark .card-surface::before {
+  background-image: linear-gradient(
+    108deg,
+    transparent 40%,
+    color-mix(in srgb, var(--card-accent) 14%, rgb(255 255 255 / 0.07)) 50%,
+    transparent 60%
+  );
 }
 
 /* El mesh: tres focos radiales repartidos por toda la tarjeta más una veladura
@@ -841,7 +945,16 @@
    tokens porque en oscuro el mismo valor se apaga y hay que subirlo. */
 @utility card-mesh {
   z-index: -1;
-  background-image: var(--card-mesh-image);
+  /* El degradado se compone AQUÍ, con el `--card-accent` de la propia
+     tarjeta, y no en el token `--card-mesh-image` de `:root`: una variable
+     con `var()` se resuelve donde se declara, así que el token pintaba el
+     mesh en el color de la marca aunque la tarjeta fuera dorada o verde.
+     Lo único que viene de `:root` son las intensidades (`--cs-mesh-*`). */
+  background-image:
+    radial-gradient(115% 85% at 6% -4%, color-mix(in srgb, var(--card-accent) var(--cs-mesh-a), transparent) 0%, transparent 54%),
+    radial-gradient(95% 70% at 104% 6%, color-mix(in srgb, var(--card-accent) var(--cs-mesh-b), transparent) 0%, transparent 52%),
+    radial-gradient(150% 105% at 46% 116%, color-mix(in srgb, var(--card-accent) var(--cs-mesh-c), transparent) 0%, transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, #ffffff var(--cs-mesh-gloss), transparent) 0%, transparent 40%);
 }
 
 /* El grano. Sin esto los degradados grandes hacen banding en pantallas
@@ -986,7 +1099,7 @@
 
 /* ── Tokens de la superficie de tarjeta ── */
 :root {
-  --card-radius: 1.375rem; /* 22px */
+  --card-radius: 1.5rem; /* 24px */
 
   /* El acento por defecto se declara AQUÍ y no en `card-surface`, y no es
      cosmetics: `--card-glow` y `--card-mesh-image` se construyen en `:root`
@@ -998,20 +1111,34 @@
      recalculan con el suyo. */
   --card-accent: var(--color-brand-500);
 
+  /* Intensidades del mesh (claro). Ver `card-mesh`. */
+  --cs-mesh-a: 14%;
+  --cs-mesh-b: 10%;
+  --cs-mesh-c: 9%;
+  --cs-mesh-gloss: 56%;
+
   --card-bg: color-mix(in srgb, var(--surface) 88%, transparent);
   --card-bg-hover: color-mix(in srgb, var(--surface) 94%, transparent);
   --card-backdrop: blur(16px) saturate(1.6);
 
+  /* Pila de reposo en cuatro pasos de apertura creciente (contacto, borde
+     suave, cuerpo, despegue) más el brillo interior de cristal: arriba un
+     filo claro y abajo uno apenas oscuro. Más escalonada que antes, así la
+     sombra crece de forma continua en vez de verse como dos manchas. */
   --card-shadow:
-    0 1px 2px -1px color-mix(in srgb, var(--fg) 10%, transparent),
-    0 6px 16px -6px color-mix(in srgb, var(--fg) 10%, transparent),
-    0 20px 44px -24px color-mix(in srgb, var(--fg) 20%, transparent),
-    inset 0 1px 0 0 color-mix(in srgb, #ffffff 72%, transparent);
+    0 1px 1px color-mix(in srgb, var(--fg) 5%, transparent),
+    0 2px 5px -1px color-mix(in srgb, var(--fg) 6%, transparent),
+    0 14px 28px -14px color-mix(in srgb, var(--fg) 12%, transparent),
+    0 36px 60px -34px color-mix(in srgb, var(--fg) 18%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 80%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 3%, transparent);
   --card-shadow-hover:
-    0 1px 2px -1px color-mix(in srgb, var(--fg) 12%, transparent),
-    0 10px 26px -10px color-mix(in srgb, var(--fg) 14%, transparent),
-    0 34px 68px -30px color-mix(in srgb, var(--fg) 28%, transparent),
-    inset 0 1px 0 0 color-mix(in srgb, #ffffff 82%, transparent);
+    0 1px 1px color-mix(in srgb, var(--fg) 6%, transparent),
+    0 4px 8px -2px color-mix(in srgb, var(--fg) 7%, transparent),
+    0 22px 40px -16px color-mix(in srgb, var(--fg) 16%, transparent),
+    0 52px 84px -40px color-mix(in srgb, var(--fg) 26%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 92%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 4%, transparent);
   --card-glow:
     0 0 0 1px color-mix(in srgb, var(--card-accent) 26%, transparent),
     0 16px 44px -20px color-mix(in srgb, var(--card-accent) 42%, transparent);
@@ -1105,18 +1232,27 @@
      - el grano pasa de `overlay` a `soft-light` y sube de 0.03 a 0.05: en
        claro `overlay` es casi nada y aquí hace falta que se note un poco. */
   --card-bg: color-mix(in srgb, var(--surface) 70%, transparent);
+  /* Intensidades del mesh (oscuro): el mismo valor se apaga sobre casi negro. */
+  --cs-mesh-a: 22%;
+  --cs-mesh-b: 16%;
+  --cs-mesh-c: 14%;
+  --cs-mesh-gloss: 8%;
   --card-bg-hover: color-mix(in srgb, var(--surface) 80%, transparent);
 
   --card-shadow:
-    0 1px 2px -1px rgba(0, 0, 0, 0.5),
-    0 6px 18px -6px rgba(0, 0, 0, 0.45),
-    0 24px 52px -24px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    0 1px 1px rgba(0, 0, 0, 0.4),
+    0 3px 7px -1px rgba(0, 0, 0, 0.4),
+    0 16px 32px -14px rgba(0, 0, 0, 0.55),
+    0 40px 64px -34px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.25);
   --card-shadow-hover:
-    0 1px 2px -1px rgba(0, 0, 0, 0.55),
-    0 12px 30px -10px rgba(0, 0, 0, 0.55),
-    0 38px 76px -30px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    0 1px 1px rgba(0, 0, 0, 0.45),
+    0 5px 10px -2px rgba(0, 0, 0, 0.45),
+    0 24px 44px -16px rgba(0, 0, 0, 0.62),
+    0 56px 88px -40px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.3);
   --card-glow:
     0 0 0 1px color-mix(in srgb, var(--card-accent) 34%, transparent),
     0 18px 48px -20px color-mix(in srgb, var(--card-accent) 52%, transparent);
@@ -3160,99 +3296,233 @@ a.button:not([class*="scale"]):focus-visible {
   --color-private-bg-hover: rgba(140, 140, 140, 0.2);
   --color-private-border-hover: rgba(140, 140, 140, 0.45);
 }
+/* ── Etiqueta de categoría premium ───────────────────────────────────────
+   Mismo lenguaje que `.adm-pill`: cristal teñido con el acento de la
+   variante, filo de degradado de 1px pintado con máscara, brillo especular
+   superior, halo de color y destello que cruza al pasar el cursor.
+   El acento sale de `--cat-fg` (los tokens `--color-public/unlisted/private`
+   que ajusta el administrador), así que cambiar un token recolorea todo.
+   NO lleva `overflow: hidden`: el tooltip `.cat-tip` vive dentro. */
 .cat-badge {
   --cat-fg: var(--color-public);
-  --cat-bg: var(--color-public-bg);
-  --cat-bg-hover: var(--color-public-bg-hover);
-  --cat-border: var(--color-public-border);
-  --cat-border-hover: var(--color-public-border-hover);
+  --cat-text: color-mix(in srgb, var(--cat-fg) 78%, var(--color-ink, #0f172a));
+  --cat-ring: var(--color-surface, #fff);
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
+  gap: 7px;
+  padding: 5px 13px 5px 11px;
   border-radius: 999px;
-  border: 1px solid var(--cat-border);
-  background: linear-gradient(135deg, var(--cat-bg), transparent 160%), var(--cat-bg);
-  color: var(--cat-fg);
+  border: 1px solid transparent;
+  color: var(--cat-text);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 58%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cat-fg) 24%, transparent),
+      color-mix(in srgb, var(--cat-fg) 8%, transparent) 70%
+    );
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--cat-fg) 16%, transparent),
+    0 8px 16px -10px color-mix(in srgb, var(--cat-fg) 75%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 14%, transparent);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-weight: 650;
+  letter-spacing: 0.025em;
   line-height: 1.4;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--cat-fg) 30%, transparent);
   cursor: default;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
 }
 .cat-badge.cat-unlisted {
   --cat-fg: var(--color-unlisted);
-  --cat-bg: var(--color-unlisted-bg);
-  --cat-bg-hover: var(--color-unlisted-bg-hover);
-  --cat-border: var(--color-unlisted-border);
-  --cat-border-hover: var(--color-unlisted-border-hover);
 }
 .cat-badge.cat-private {
   --cat-fg: var(--color-private);
-  --cat-bg: var(--color-private-bg);
-  --cat-bg-hover: var(--color-private-bg-hover);
-  --cat-border: var(--color-private-border);
-  --cat-border-hover: var(--color-private-border-hover);
 }
-.cat-badge:hover {
-  --cat-bg: var(--cat-bg-hover);
-  --cat-border: var(--cat-border-hover);
+
+/* Filo de degradado: la luz entra arriba-izquierda y se apaga abajo */
+.cat-badge::before,
+.cat-badge::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
 }
+.cat-badge::before {
+  inset: -1px;
+  z-index: 1;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--cat-fg) 85%, #fff) 0%,
+    color-mix(in srgb, var(--cat-fg) 22%, transparent) 42%,
+    color-mix(in srgb, var(--cat-fg) 10%, transparent) 62%,
+    color-mix(in srgb, var(--cat-fg) 55%, transparent) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* Destello: una banda de luz cruza la píldora en hover/foco */
+.cat-badge::after {
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgb(255 255 255 / 0.5) 50%,
+    transparent 62%
+  );
+  background-size: 260% 100%;
+  background-position: 135% 0;
+  background-repeat: no-repeat;
+  transition: background-position 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.cat-badge:hover,
 .cat-badge:focus-visible {
-  outline: 2px solid var(--cat-fg);
-  outline-offset: 2px;
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--cat-fg) 20%, transparent),
+    0 12px 22px -10px color-mix(in srgb, var(--cat-fg) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 18%, transparent);
 }
+.cat-badge:hover::after,
+.cat-badge:focus-visible::after {
+  background-position: -35% 0;
+}
+/* Foco: anillo (ring-offset-1 + 30 % de opacidad), sin outline */
+.cat-badge:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--cat-ring),
+    0 0 0 3px color-mix(in srgb, var(--cat-fg) 30%, transparent),
+    0 12px 22px -10px color-mix(in srgb, var(--cat-fg) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.65);
+}
+
+/* Icono: opacidad plena, ligero halo y microescala en hover */
 .cat-badge svg {
   width: 15px;
   height: 15px;
   flex: none;
-  opacity: 0.8;
   stroke: currentColor;
   stroke-width: var(--cat-icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--cat-fg) 55%, transparent));
+  transition: transform 150ms ease-out;
 }
+.cat-badge:hover svg,
+.cat-badge:focus-visible svg {
+  transform: scale(1.1);
+}
+
+/* Punto de estado: núcleo con degradado, halo y anillo que late */
 .cat-dot {
-  width: 4px;
-  height: 4px;
+  position: relative;
+  width: 5px;
+  height: 5px;
   flex: none;
   border-radius: 9999px;
-  background: currentColor;
-  opacity: 0.6;
+  background: radial-gradient(
+    circle at 32% 30%,
+    color-mix(in srgb, currentColor 40%, #fff),
+    currentColor 65%
+  );
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, currentColor 18%, transparent),
+    0 0 7px color-mix(in srgb, currentColor 75%, transparent);
 }
+.cat-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: cat-dot-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes cat-dot-ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  75%, 100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Modo oscuro: texto luminoso, relleno denso y brillo superior tenue */
+.dark .cat-badge {
+  --cat-text: color-mix(in srgb, var(--cat-fg) 58%, #fff);
+  --cat-ring: var(--color-surface, #0b0e16);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cat-fg) 34%, transparent),
+      color-mix(in srgb, var(--cat-fg) 12%, transparent) 70%
+    );
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 8px 18px -8px color-mix(in srgb, var(--cat-fg) 60%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 22%, transparent);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cat-fg) 55%, transparent);
+}
+.dark .cat-badge:hover {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 12px 24px -8px color-mix(in srgb, var(--cat-fg) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.26),
+    inset 0 -1px 0 color-mix(in srgb, var(--cat-fg) 28%, transparent);
+}
+.dark .cat-badge:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--cat-ring),
+    0 0 0 3px color-mix(in srgb, var(--cat-fg) 30%, transparent),
+    0 12px 24px -8px color-mix(in srgb, var(--cat-fg) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.26);
+}
+
+/* Tooltip: cristal oscuro con filo del acento de la variante */
 .cat-tip {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
   width: max-content;
-  max-width: 210px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(20, 20, 20, 0.92);
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--cat-fg) 35%, rgb(255 255 255 / 0.08));
+  background: rgba(16, 18, 24, 0.92);
   color: #f5f5f5;
   font-size: 11px;
   font-weight: 400;
   letter-spacing: normal;
+  line-height: 1.4;
   text-transform: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  text-shadow: none;
+  box-shadow:
+    0 10px 24px -8px rgba(0, 0, 0, 0.45),
+    0 0 18px -6px color-mix(in srgb, var(--cat-fg) 50%, transparent);
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   transition: opacity 120ms ease-out, transform 120ms ease-out;
   transition-delay: 200ms;
   z-index: 50;
 }
 @supports not (backdrop-filter: blur(1px)) {
   .cat-tip {
-    background: rgba(20, 20, 20, 0.96);
+    background: rgba(16, 18, 24, 0.97);
   }
 }
 @supports (backdrop-filter: blur(1px)) {
   .cat-tip {
-    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 }
 .cat-badge:hover .cat-tip,
@@ -3270,8 +3540,18 @@ a.button:not([class*="scale"]):focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .cat-badge,
+  .cat-badge::after,
+  .cat-badge svg,
+  .cat-dot::after,
   .cat-tip {
-    transition: none;
+    animation: none !important;
+    transition: none !important;
+  }
+  .cat-badge:hover,
+  .cat-badge:focus-visible,
+  .cat-badge:hover svg,
+  .cat-badge:focus-visible svg {
+    transform: none;
   }
 }
 
