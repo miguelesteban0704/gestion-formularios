@@ -14,6 +14,7 @@ import { getFormAnalytics } from "../services/analytics.service.js";
 import { computeInsights } from "../services/insights.service.js";
 import { responsesToCsv } from "../utils/csv.js";
 import { countFormVisibility } from "../utils/formVisibilityCounts.js";
+import { normalizeAuditGroup } from "../utils/auditFilter.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
 import { getAccessUrlContext, assertAccessUrlFor } from "../services/accessUrl.service.js";
 import { isMailConfigured } from "../services/mail.service.js";
@@ -350,8 +351,13 @@ export const updateSettings = asyncHandler(async (req, res) => {
 
 // ── Auditoría ───────────────────────────────────────────────────────────────
 export const listAudit = asyncHandler(async (req, res) => {
-  const { actorId = "", action = "", limit = "50", offset = "0" } = req.query;
-  const logs = await auditRepo.listAuditLogs({ actorId, action, limit, offset });
+  const { actorId = "", action = "", group = "", limit = "50", offset = "0" } = req.query;
+  // `group` es el prefijo del filtro «Grupo» de la página (user, entity,
+  // access_url); vacío = sin filtro. Un grupo con caracteres imposibles es
+  // un error del cliente, no una búsqueda sin resultados.
+  const cleanGroup = normalizeAuditGroup(group);
+  if (String(group || "").trim() && !cleanGroup) throw ApiError.badRequest("Grupo no válido");
+  const logs = await auditRepo.listAuditLogs({ actorId, action, group: cleanGroup, limit, offset });
   sendSuccess(res, { data: { logs, count: logs.length } });
 });
 

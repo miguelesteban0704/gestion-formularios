@@ -1,5 +1,27 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Auditoría (super_admin): el filtro «Grupo» vuelve a funcionar
+
+**Objetivo (petición del usuario):** en la página de auditoría del panel del super_admin ningún grupo del filtro «Grupo» funcionaba (Cuentas, Entidades y URLs de acceso salían siempre vacíos).
+
+**Causa raíz:** la página pedía el grupo disfrazado de acción exacta —`GET /api/admin/audit?action=user.`— pero el backend filtraba con `l.action = $params`, igualdad exacta: no existe ninguna acción llamada literalmente `user.`, así que los tres grupos devolvían 0 filas. Solo funcionaba «Todo» (sin parámetro). Alrededor había tres defectos que tapaban el arreglo: las tarjetas «Accesos locales»/«Fallos» se calculaban sobre el conjunto ya filtrado por grupo (con cualquier grupo activo habrían dado siempre 0, porque los `auth.*` no empiezan por `user.`/`entity.`); la página abría **dos** suscripciones SSE a `/api/events/audit`; y el evento en vivo llegaba sin `_id`, con lo que la deduplicación por id y el ancla de la búsqueda se rompían en las filas en vivo.
+
+**Cambios:**
+- `backend/utils/auditFilter.js` (nuevo) — `buildAuditWhere`/`normalizeAuditGroup`: `group` filtra con `starts_with(l.action, 'user.')` (nunca `LIKE`: el `_` de `access_url` es comodín en `LIKE`) y `action` conserva su contrato (exacto; prefijo si termina en `.`, compatibilidad con el cliente antiguo). Todo parametrizado.
+- `backend/repositories/audit.repo.js` — `listAuditLogs` usa el helper y acepta `group`; `writeAudit` hace `RETURNING id` y el evento SSE lleva `_id` (misma clave que el listado).
+- `backend/controllers/admin.controller.js` — `GET /admin/audit` acepta `group`, lo normaliza y rechaza grupos imposibles con 400.
+- `frontend/AIFormBuilder/src/pages/admin/Audit.jsx` — pide `{ group, limit: 200 }` + una segunda consulta sin grupo solo para las tarjetas globales (con «Todo» se reutiliza la misma respuesta); secuencia de carga para que dos cambios de grupo en vuelo no se pisen; la purga recarga con el mismo `load`; una sola suscripción SSE (`filterSystemActions: false` para que las tarjetas cuenten logins/fallos en vivo, y el handler decide qué entra en la tabla: no-sistema y del grupo activo); el ancla de búsqueda usa el índice si falta `_id`.
+- `frontend/AIFormBuilder/src/components/admin/ListChrome.jsx` — `applySpotlightQuery` pasa el índice a `anchorOf` (compatible con el resto de páginas).
+- `backend/qa/audit-filter.test.js` (nuevo) — 10 pruebas del filtro (prefijo, `_` sin comodín, igualdad exacta heredada, placeholders, cliente nuevo, `_id` en el SSE). `docs/RBAC_ACCESO.md` documenta `group`.
+
+**Cómo queda cada filtro:** «Grupo» filtra en el servidor por prefijo de acción (`user.`/`entity.`/`access_url.`; «Todo» = sin filtro) y la tabla descarta además las acciones de sistema (`auth.*`, `session.*`, `user.welcome.*`, `settings.portal.*`); la búsqueda (Spotlight, ⌘K) filtra en el navegador sobre los 200 cargados por acción/actor/email/IP/detalle/fecha y el chip la quita; el orden es del servidor (recientes) o local (actor A→Z, acción A→Z); la densidad solo cambia la presentación; el SSE inserta en vivo respetando grupo y búsqueda. Las tarjetas «Accesos locales» y «Fallos» son globales (últimos 200 sin filtrar) y «Registros» cuenta la tabla visible. Las acciones `form.*`, `category.*` y `settings.update` no tienen grupo propio: solo aparecen en «Todo».
+
+**Contrato de datos intacto:** mismo endpoint y misma forma de respuesta; solo se añade el parámetro de lectura `group`, el `_id` en el evento SSE y el `RETURNING id` interno. Sin migración.
+
+**Verificación:** backend `node --test qa/` 52/52 (10 nuevas) · sonda real contra BD: `group=user` 112, `entity` 3, `access_url` 17, heredado `action=user.` 112, exacto `user.create` 26 (ventana de 200) · `node --check` en los 3 archivos tocados → 0 · `tsc` 0 · `oxlint` en los tocados: 0 errores (warnings preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
+**Nota operativa:** reiniciar el backend (`npm run dev` ya vigila `repositories/`, `controllers/` y `utils/`; con `npm start` hay que reiniciar a mano).
+
 ### 2026-12-09 — Rail del panel: el icono activo sale blanco al instante (sin flash negro→blanco)
 
 **Objetivo (petición del usuario):** en el dashboard del super_admin, al hacer clic en otro icono del menú lateral izquierdo, el icono se ponía primero negro y después blanco (el blanco es el estado correcto). Arreglarlo y que aplique a todas las páginas con ese menú.

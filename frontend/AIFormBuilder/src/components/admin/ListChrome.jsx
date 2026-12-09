@@ -287,7 +287,7 @@ export function applySpotlightQuery(rows, results, query, anchorOf) {
     const hay = `${r.label || ""} ${r.description || ""} ${(r.keywords ?? []).join(" ")}`.toLowerCase();
     if (hay.includes(q)) hits.add(r.link);
   }
-  return rows.filter((row) => hits.has(anchorOf(row)));
+  return rows.filter((row, i) => hits.has(anchorOf(row, i)));
 }
 
 /**

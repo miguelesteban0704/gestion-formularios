@@ -1098,17 +1098,51 @@ export default function Audit() {
     loadRetentionStatus();
   }, []);
 
+  /* El grupo decide el alcance de la consulta (va al servidor como `group`,
+     prefijo de acción): recorta el conjunto en el origen en vez de traer 200
+     registros para descartar 190 en el navegador. Se piden dos conjuntos:
+     · la lista ya filtrada por grupo (sin acciones de sistema, para la tabla);
+     · las últimas 200 sin filtrar, SOLO para las tarjetas «Accesos locales»
+       y «Fallos», que son globales: si salieran del conjunto filtrado, al
+       elegir Cuentas/Entidades pondrían siempre 0 (los `auth.*` no empiezan
+       por `user.`/`entity.`/`access_url.`). Con el grupo «Todo» ambas
+       respuestas coinciden y no se duplica la petición. */
+  const loadSeqRef = useRef(0);
+  const load = useCallback(() => {
+    // Secuencia de carga: si se cambia de grupo con otra petición en vuelo,
+    // la respuesta vieja no debe sobrescribir a la nueva (ni apagar su
+    // «cargando» ni lanzar su error).
+    const seq = ++loadSeqRef.current;
+    setLoading(true);
+    const filtered = adminApi.audit({ group, limit: 200 });
+    const global = group ? adminApi.audit({ limit: 200 }) : filtered;
+    return Promise.all([filtered, global])
+      .then(([d, g]) => {
+        if (seq !== loadSeqRef.current) return;
+        setAllLogs(g.logs);
+        const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
+        setLogs(userLogs);
+      })
+      .catch((e) => {
+        if (seq === loadSeqRef.current) notifyError(e);
+      })
+      .finally(() => {
+        if (seq === loadSeqRef.current) setLoading(false);
+      });
+  }, [group]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
   // Purga manual
   const handleManualPurge = async () => {
     setPurging(true);
     try {
       const result = await adminApi.auditRetentionPurge();
       setAuditRetentionStatus(result);
-      // Recargar logs después de purga
-      const d = await adminApi.audit({ action: group ? `${group}.` : "", limit: 200 });
-      setAllLogs(d.logs);
-      const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
-      setLogs(userLogs);
+      // Recargar logs después de purga (load ya notifica si la recarga falla)
+      await load();
     } catch (err) {
       notifyError(err);
     } finally {
@@ -1117,50 +1151,32 @@ export default function Audit() {
   };
 
   // SSE en tiempo real para auditoría: al recibir un nuevo log, lo insertamos
-  // al principio si coincide con el grupo actual (o no hay grupo) y no es acción de sistema.
+  // al principio del conjunto global (tarjetas) siempre, y en la tabla solo
+  // si no es acción de sistema y coincide con el grupo actual (o no hay grupo).
   const handleAuditCreated = useCallback((newLog) => {
+    if (!newLog?.action) return;
+    const insertFront = (prev) => {
+      const id = newLog._id ?? newLog.id;
+      if (id && prev.some((l) => (l._id ?? l.id) === id)) return prev;
+      return [newLog, ...prev].slice(0, 200);
+    };
+    setAllLogs(insertFront);
     if (isSystemAction(newLog.action)) return;
     if (group && !String(newLog.action).startsWith(`${group}.`)) return;
-
-    setLogs((prev) => {
-      // Evitar duplicados por _id
-      if (prev.some((l) => l._id === newLog._id)) return prev;
-      return [newLog, ...prev].slice(0, 200);
-    });
-    setAllLogs((prev) => {
-      if (prev.some((l) => l._id === newLog._id)) return prev;
-      return [newLog, ...prev].slice(0, 200);
-    });
+    setLogs(insertFront);
   }, [group]);
 
-  useRealtimeAudit({
+  // ÚNICA suscripción SSE de la página (el botón Reconectar la reutiliza).
+  // `filterSystemActions: false` a propósito: con `true` el hook descartaría
+  // los `auth.*` antes de llegar al handler y las tarjetas globales dejarían
+  // de contar logins/fallos en vivo; el descarte para la TABLA lo hace el
+  // propio handler. (Antes había dos llamadas a este hook: dos EventSource
+  // recibiendo cada log; la deduplicación por _id ocultaba los duplicados.)
+  const { reconnect } = useRealtimeAudit({
     enabled: true,
-    filterSystemActions: true,
+    filterSystemActions: false,
     onAuditCreated: handleAuditCreated,
   });
-
-  /* El grupo decide el alcance de la consulta (va al servidor, con
-     prefijo): recorta el conjunto en el origen en vez de traer 200
-     registros para descartar 190 en el navegador. Las acciones de
-     sistema (auth.*) se excluyen de la vista principal para que la
-     tabla muestre solo lo que el usuario hace. */
-  const load = () => {
-    setLoading(true);
-    adminApi
-      .audit({ action: group ? `${group}.` : "", limit: 200 })
-      .then((d) => {
-        setAllLogs(d.logs);
-        const userLogs = d.logs.filter((l) => !isSystemAction(l.action));
-        setLogs(userLogs);
-      })
-      .catch((e) => notifyError(e))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group]);
 
   useSpotlightHotkey(spotlightOpen, setSpotlightOpen);
 
@@ -1223,7 +1239,7 @@ export default function Audit() {
   // al escribir solo quedan las coincidencias, y al elegir una se cierra
   // el overlay con el filtro fijado (el chip lo muestra y lo quita).
   const activeQuery = query.trim();
-  const filteredLogs = applySpotlightQuery(sortedLogs, spotlightResults, query, (l) => `#log-${l._id}`);
+  const filteredLogs = applySpotlightQuery(sortedLogs, spotlightResults, query, (l, i) => `#log-${l._id ?? i}`);
 
   // Acciones rápidas del overlay: fijan el filtro de grupo y cierran.
   const spotlightShortcuts = [
@@ -1238,12 +1254,6 @@ export default function Audit() {
     { id: "actor", label: rt("auditSortActor") },
     { id: "action", label: rt("auditSortAction") },
   ];
-
-  const { reconnect } = useRealtimeAudit({
-    enabled: true,
-    filterSystemActions: true,
-    onAuditCreated: handleAuditCreated,
-  });
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">

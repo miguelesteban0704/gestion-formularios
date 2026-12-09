@@ -91,7 +91,7 @@ email/sub y se registra advertencia en logs. La respuesta guarda
 | DELETE | `/api/admin/access-urls/:id` | super_admin | Eliminar |
 | GET | `/api/access/:slug?ctx=` | — | Resolver contexto (entidad+rol), cuenta uso |
 | GET/PUT | `/api/admin/settings` | super_admin | Configuración global (`site_settings`) |
-| GET | `/api/admin/audit?action&limit&offset` | super_admin | Auditoría |
+| GET | `/api/admin/audit?action&group&limit&offset` | super_admin | Auditoría (`group=user\|entity\|access_url…` filtra por prefijo `user.`…; `action` exacto o por prefijo si termina en `.`) |
 | GET | `/api/admin/public-forms?search&entityId` | super_admin | No privados (públicos + `unlisted`) + `summary` escrito |
 | GET | `/api/admin/public-stats?entityId` | super_admin | Totales + por entidad + por formulario |
 | GET | `/api/admin/public-forms/:id/stats` | super_admin | Analítica (veta privados) |

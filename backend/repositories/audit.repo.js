@@ -1,11 +1,12 @@
 import { query } from "../config/db.js";
+import { buildAuditWhere } from "../utils/auditFilter.js";
 import { broadcastAudit } from "../services/realtimeStats.js";
 
 export async function writeAudit({ actorId, actorRole, action, entityType, entityId, ip, userAgent, details, clientTimestamp }) {
   const createdAt = clientTimestamp ? new Date(clientTimestamp) : new Date();
-  await query(
+  const { rows } = await query(
     `INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, ip, user_agent, details, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
     [
       actorId || null,
       actorRole || null,
@@ -19,8 +20,11 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
     ],
   );
 
-  // Emitir evento SSE para auditoría en tiempo real (best-effort)
+  // Emitir evento SSE para auditoría en tiempo real (best-effort). El log
+  // lleva el `_id` recién creado (misma clave que devuelve el listado):
+  // sin él, el cliente no puede deduplicar el evento ni anclar la fila.
   const log = {
+    _id: rows[0]?.id || null,
     actorId,
     actorRole,
     action,
@@ -34,11 +38,11 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
   broadcastAudit(log).catch(() => {});
 }
 
-export async function listAuditLogs({ actorId = "", action = "", limit = 50, offset = 0 } = {}) {
-  const where = [];
-  const params = [];
-  if (actorId) { params.push(actorId); where.push(`l.actor_id = $${params.length}`); }
-  if (action) { params.push(action); where.push(`l.action = $${params.length}`); }
+export async function listAuditLogs({ actorId = "", action = "", group = "", limit = 50, offset = 0 } = {}) {
+  // `group` filtra por prefijo (`user.` → todas las `user.*`); `action` por
+  // igualdad exacta, salvo el prefijo heredado terminado en `.`
+  // (ver utils/auditFilter.js).
+  const { where, params } = buildAuditWhere({ actorId, action, group });
   params.push(Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200));
   params.push(Math.max(parseInt(offset, 10) || 0, 0));
   const { rows } = await query(
