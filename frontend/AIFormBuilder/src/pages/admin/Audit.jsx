@@ -456,6 +456,17 @@ function AuditDetailModal({ log, onClose, rt }) {
   const ipLabel = formatIP(safeLog.ip || "", rt);
   const system = isSystemAction(safeLog.action || "");
 
+  // Nombre del elemento afectado (formulario, entidad, usuario, etc.) extraído de los detalles.
+  // Se prioriza el nombre legible sobre el ID técnico para que el usuario entienda de qué se trata.
+  const detailsMap = safeLog.details || {};
+  const targetName =
+    detailsMap.formTitle ||
+    detailsMap.entityName ||
+    detailsMap.userName ||
+    detailsMap.name ||
+    detailsMap.title ||
+    null;
+
   const created = useMemo(() => {
     const d = safeLog.createdAt ? new Date(safeLog.createdAt) : null;
     return d && !Number.isNaN(d.getTime()) ? d : null;
@@ -679,22 +690,30 @@ function AuditDetailModal({ log, onClose, rt }) {
               </section>
 
               {/* Objeto afectado */}
-              {(safeLog.entityType || safeLog.entityId) && (
+              {(safeLog.entityType || safeLog.entityId || targetName) && (
                 <section className="adt-card adt-card--wide" style={{ "--i": 5 }}>
                   <h3 className="adt-label">
                     <span className="adt-label-icon"><Target aria-hidden="true" /></span>
                     {L("Objeto afectado", "Affected object")}
                   </h3>
                   <dl className="adt-kv">
+                    {targetName && (
+                      <div className="adt-kv-row">
+                        <dt>{L("elemento", "element")}</dt>
+                        <dd className="adt-row">
+                          <span className="adt-val">{targetName}</span>
+                        </dd>
+                      </div>
+                    )}
                     {safeLog.entityType && (
                       <div className="adt-kv-row">
                         <dt>{L("tipo", "type")}</dt>
-                        <dd>{String(safeLog.entityType)}</dd>
+                        <dd className="adt-row"><span className="adt-mono">{String(safeLog.entityType)}</span></dd>
                       </div>
                     )}
-                    {safeLog.entityId && (
+                    {safeLog.entityId && !targetName && (
                       <div className="adt-kv-row">
-                        <dt>id</dt>
+                        <dt>{L("id", "id")}</dt>
                         <dd className="adt-row">
                           <span className="adt-mono">{String(safeLog.entityId)}</span>
                           <CopyBtn
