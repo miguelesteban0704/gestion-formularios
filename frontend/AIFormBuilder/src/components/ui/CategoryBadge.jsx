@@ -1,12 +1,21 @@
 import { Link2 } from "lucide-react";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { cn } from "../../lib/utils.js";
+import { Tooltip } from "./Tooltip.jsx";
 
 /**
  * Etiqueta de categoría del formulario: puerta abierta (Público), eslabón
  * (Privado, unlisted) o candado (Requiere autenticación, exige IDP), en outline
  * minimalista con iconos SVG. Píldora glassmorphism, tooltip accesible
  * y solo icono en móvil.
+ *
+ * El tooltip es el cristal del sistema (`Tooltip`, portal): el mismo
+ * `cr-tooltip` "holograma HUD" de las tarjetas estadísticas, con su texto de
+ * siempre (`publicTip`/`linkOnlyTip`/`privateTip`). Se usa la versión de
+ * portal —y no la caja de `StatCard`— porque aquella se ancla a la tarjeta
+ * entera y desde una píldora pequeña se estrecharía a su ancho o desbordaría
+ * el borde de la pantalla; esta se mide, voltea y se sujeta al viewport. La
+ * caja negra `.cat-tip` que vivía dentro del badge ha desaparecido.
  */
 export function DoorOpenIcon({ className, strokeWidth = 1.7 }) {
   return (
@@ -59,18 +68,19 @@ export function CategoryBadge({ type = "public", className }) {
   const tip = rt(variant.tip);
   const Icon = variant.icon;
   return (
-    <span
-      className={cn("cat-badge", variant.className, className)}
-      tabIndex={0}
-      aria-label={`${rt("category")}: ${label}`}
-      data-tip={tip}
-    >
-      <Icon />
-      <span className="cat-dot" aria-hidden="true" />
-      <span className="cat-text">{label}</span>
-      <span className="cat-tip" role="tooltip">
-        {tip}
+    /* `className` va a la envoltura del portal (el span que abren los
+       handlers), para que utilidades como `shrink-0` sigan rigiendo el
+       tamaño del badge como flex item; la píldora conserva sus clases. */
+    <Tooltip content={tip} side="bottom" maxWidth={260} className={className}>
+      <span
+        className={cn("cat-badge", variant.className)}
+        tabIndex={0}
+        aria-label={`${rt("category")}: ${label}`}
+      >
+        <Icon />
+        <span className="cat-dot" aria-hidden="true" />
+        <span className="cat-text">{label}</span>
       </span>
-    </span>
+    </Tooltip>
   );
 }

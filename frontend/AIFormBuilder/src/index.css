@@ -3302,7 +3302,8 @@ a.button:not([class*="scale"]):focus-visible {
    superior, halo de color y destello que cruza al pasar el cursor.
    El acento sale de `--cat-fg` (los tokens `--color-public/unlisted/private`
    que ajusta el administrador), así que cambiar un token recolorea todo.
-   NO lleva `overflow: hidden`: el tooltip `.cat-tip` vive dentro. */
+   El tooltip no vive dentro: lo pinta en portal el `Tooltip` del sistema
+   (cristal `cr-tooltip`); ver CategoryBadge.jsx. */
 .cat-badge {
   --cat-fg: var(--color-public);
   --cat-text: color-mix(in srgb, var(--cat-fg) 78%, var(--color-ink, #0f172a));
@@ -3486,50 +3487,9 @@ a.button:not([class*="scale"]):focus-visible {
     inset 0 1px 0 rgb(255 255 255 / 0.26);
 }
 
-/* Tooltip: cristal oscuro con filo del acento de la variante */
-.cat-tip {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: max-content;
-  max-width: 220px;
-  padding: 7px 11px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--cat-fg) 35%, rgb(255 255 255 / 0.08));
-  background: rgba(16, 18, 24, 0.92);
-  color: #f5f5f5;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: normal;
-  line-height: 1.4;
-  text-transform: none;
-  text-shadow: none;
-  box-shadow:
-    0 10px 24px -8px rgba(0, 0, 0, 0.45),
-    0 0 18px -6px color-mix(in srgb, var(--cat-fg) 50%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-3px);
-  transition: opacity 120ms ease-out, transform 120ms ease-out;
-  transition-delay: 200ms;
-  z-index: 50;
-}
-@supports not (backdrop-filter: blur(1px)) {
-  .cat-tip {
-    background: rgba(16, 18, 24, 0.97);
-  }
-}
-@supports (backdrop-filter: blur(1px)) {
-  .cat-tip {
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
-}
-.cat-badge:hover .cat-tip,
-.cat-badge:focus-visible .cat-tip {
-  opacity: 1;
-  transform: none;
-}
+/* Sin tooltip propio: el texto de ayuda lo muestra el `Tooltip` de portal
+   del sistema (mismo cristal `cr-tooltip` de las estadísticas), montado en
+   CategoryBadge.jsx. La caja negra `.cat-tip` que vivía aquí ha desaparecido. */
 @media (max-width: 479px) {
   .cat-badge .cat-text {
     display: none;
@@ -3542,8 +3502,7 @@ a.button:not([class*="scale"]):focus-visible {
   .cat-badge,
   .cat-badge::after,
   .cat-badge svg,
-  .cat-dot::after,
-  .cat-tip {
+  .cat-dot::after {
     animation: none !important;
     transition: none !important;
   }

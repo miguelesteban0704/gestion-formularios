@@ -52,8 +52,16 @@ export function CardBody({ className, ...props }) {
  * el acento sola. También se va el par `text-slate-900 dark:text-slate-100` a
  * `text-fg`: son los mismos valores, pero escritos como el token que hace que el
  * texto siga al tema si algún día cambian.
+ *
+ * La caja no scrollea: sin `max-h` ni `overflow` —la altura la manda el
+ * contenido—, así que nunca salen las barras interior.
+ *
+ * Tampoco se abre con el hover de la tarjeta: se abre solo cuando el ratón (o
+ * el foco) está sobre el icono `Info` de `StatCard`, que pasa `open`. Antes
+ * colgaba del `group-hover` de toda la tarjeta y aparecía al pasar por encima
+ * de cualquier parte de ella.
  */
-export function StatTooltip({ tooltip }) {
+export function StatTooltip({ tooltip, open = false }) {
   // Los hooks van ANTES del `return null`. Con `if (!tooltip) return null`
   // primero, una tarjeta que pierde su tooltip entre dos renders dejaba de
   // llamar a los tres hooks: React no admite eso y tumba el árbol entero. Es un
@@ -78,18 +86,23 @@ export function StatTooltip({ tooltip }) {
   if (!tooltip) return null;
 
   const mobilePosition = mobilePlacement === "above"
-    ? "bottom-full mt-0 mb-3 translate-y-1"
-    : "top-full mt-3 -translate-y-1";
+    ? "bottom-full mb-3"
+    : "top-full mt-3";
 
   return (
     <div
       role="tooltip"
       ref={tooltipRef}
       className={cn(
-        "cr-tooltip pointer-events-none invisible absolute left-0 right-0 z-[var(--z-tooltip)] max-h-[min(24rem,calc(100dvh-2rem))] w-auto translate-x-0 overflow-y-auto p-4 text-left opacity-0 transition-all duration-200",
+        "cr-tooltip pointer-events-none absolute left-0 right-0 z-[var(--z-tooltip)] w-auto p-4 text-left transition-all duration-200",
         mobilePosition,
-        "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
-        "sm:bottom-full sm:left-1/2 sm:right-auto sm:top-auto sm:mb-3 sm:mt-0 sm:w-[min(22rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:translate-y-1"
+        open
+          ? "visible translate-y-0 opacity-100 sm:translate-y-0"
+          : cn(
+              "invisible opacity-0",
+              mobilePlacement === "above" ? "translate-y-1 sm:translate-y-1" : "-translate-y-1 sm:translate-y-1",
+            ),
+        "sm:bottom-full sm:left-1/2 sm:right-auto sm:top-auto sm:mb-3 sm:mt-0 sm:w-[min(22rem,calc(100vw-2rem))] sm:-translate-x-1/2"
       )}
     >
       <span className="cr-hairline" aria-hidden="true" />
@@ -121,6 +134,9 @@ export function StatCard({ icon: Icon, label, value, sublabel, tooltip, classNam
   // escrito a fuego; la variación se retira aquí, en un solo sitio, igual que
   // hace `StatTile` en AdminKit. El relieve del icono lo pone `card-icon`,
   // derivándolo de `--card-accent`.
+  // El tooltip solo se abre con el ratón/foco sobre el icono `Info` (abajo):
+  // este estado es el que lo manda, y el icono enseña el cursor de ayuda.
+  const [tipOpen, setTipOpen] = useState(false);
   return (
     <div
       className={cn("card-surface group relative overflow-visible p-5", className)}
@@ -141,8 +157,13 @@ export function StatCard({ icon: Icon, label, value, sublabel, tooltip, classNam
             {tooltip && (
               <button
                 type="button"
-                className="grid h-7 w-7 place-items-center rounded-full text-slate-400 outline-none transition-colors hover:bg-slate-100 hover:text-brand-600 focus-visible:bg-slate-100 focus-visible:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-brand-400 dark:focus-visible:bg-slate-800"
+                className="grid h-7 w-7 cursor-help place-items-center rounded-full text-slate-400 outline-none transition-colors hover:bg-slate-100 hover:text-brand-600 focus-visible:bg-slate-100 focus-visible:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-brand-400 dark:focus-visible:bg-slate-800"
                 aria-label={`${label}: ${tooltip.title}`}
+                aria-expanded={tipOpen}
+                onMouseEnter={() => setTipOpen(true)}
+                onMouseLeave={() => setTipOpen(false)}
+                onFocus={() => setTipOpen(true)}
+                onBlur={() => setTipOpen(false)}
               >
                 <Info className="h-3.5 w-3.5" />
               </button>
@@ -166,7 +187,7 @@ export function StatCard({ icon: Icon, label, value, sublabel, tooltip, classNam
           </div>
         )}
       </div>
-      <StatTooltip tooltip={tooltip} />
+      <StatTooltip tooltip={tooltip} open={tipOpen} />
     </div>
   );
 }

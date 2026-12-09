@@ -1,5 +1,38 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Badge de Visibilidad (`.cat-badge`): fuera la caja negra `.cat-tip`; el mismo texto, en el cristal del sistema
+
+**Objetivo (petición del usuario):** sustituir el tooltip con fondo negro que aparece al pasar por encima del badge de Visibilidad de los formularios (`.cat-badge`) por el tooltip cristal moderno de las estadísticas, con el mismo texto dentro.
+
+**Causa raíz:** el texto vivía en un `<span class="cat-tip">` dentro de la píldora, pintado en `src/index.css` como caja oscura (`rgba(16, 18, 24, 0.92)`, texto claro) que se encendía con `.cat-badge:hover/:focus-visible .cat-tip`. Era el único tooltip del producto fuera del lenguaje `cr-tooltip`.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/components/ui/CategoryBadge.jsx` — el badge se monta dentro del `Tooltip` de portal del sistema (`side="bottom"`, `maxWidth={260}`) con `content={tip}`: el mismo cristal `cr-tooltip` "holograma HUD" y el mismo texto por variante (`publicTip`/`linkOnlyTip`/`privateTip`, vía `roleI18n`). Se usa la versión de portal y no la caja de `StatCard` porque aquella se ancla a la tarjeta entera (en móvil ocuparía el ancho de la píldora y en escritorio desbordaría junto a los bordes); esta se mide, voltea de lado si no hay sitio y se sujeta al viewport (clamp 8 px), con la flecha al centro del badge. Desaparecen el `<span class="cat-tip">` y el atributo muerto `data-tip`. El `className` del componente pasa a la envoltura del portal para que `shrink-0` de los llamadores siga rigiendo el tamaño como flex item; la píldora conserva `tabIndex={0}` y su `aria-label` («Categoría: …»), así que por teclado el tooltip sale igual (el foco burbujea a la envoltura).
+- `src/index.css` — se retiran el bloque `.cat-tip` (caja negra, `@supports` de `backdrop-filter` y regla de aparición en hover/foco) y su selector en la lista de `prefers-reduced-motion`; el comentario de la píldora ya no dice que el tooltip vive dentro. La píldora no cambia: mismo fondo cristal, filo, destello y punto de estado. Los respaldos `index--.css`/`index---.css`/`index------.css`/`index-.css` no se tocan (no los importa nadie).
+- `qa/category-badge-tooltip.test.js` (nuevo) — fija el contrato: el badge usa el `Tooltip` del sistema con el mismo `tip` por variante, sin `cat-tip` en el marcado ni en la hoja viva y sin el fondo `rgba(16, 18, 24, …)`.
+
+**Alcance:** los tres usos del badge (cabecera de `FormCard`, filas de `PublicFormCard` y de `EntityForms`) heredan el cambio sin tocarse. `VisibilityIcon` (solo icono, sin tooltip) queda como estaba. Sin cursor de ayuda nuevo: el badge mantiene el suyo (`default`), como hasta ahora.
+
+**Contrato intacto:** mismo texto, mismos iconos y `aria-label` por variante; solo cambia la caja que lo muestra y dónde se pinta (portal). Sin cambios de backend ni de persistencia.
+
+**Verificación:** `node --test qa/category-badge-tooltip.test.js qa/stat-tooltip-icon-trigger.test.js qa/form-visibility-dashboard.test.js qa/stat-cards-brand.test.js qa/public-stats-count.test.js` 17/17 · `tsc` 0 · `oxlint` en `CategoryBadge.jsx` 0 · `build` 0 (avisos preexistentes; el chunk principal crece ~3 kB por arrastrar el portal del `Tooltip`) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 104/108: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
+### 2026-12-09 — Tooltip de las `StatCard`: sin scrolls dentro y solo al pasar sobre el icono `Info`, con cursor de ayuda
+
+**Objetivo (petición del usuario):** en el tooltip cristal de las tarjetas estadísticas del panel —Respuestas, Vistas totales, Tasa de conversión de respuestas y Publicados—: (1) eliminar los scrolls horizontal y vertical que salían dentro de la caja; (2) que ya no se muestre al pasar el ratón por encima de la tarjeta, sino solamente sobre el icono de la «i» en un círculo, y que ese icono enseñe el cursor de interrogante al pasar por encima.
+
+**Causa raíz:** las dos cosas vivían en `StatTooltip` (`src/components/ui/Card.jsx`), el primitivo que solo usa `StatCard`. La caja llevaba `max-h-[min(24rem,calc(100dvh-2rem))] + overflow-y-auto` —y por especificación CSS, `overflow-y: auto` fuerza `overflow-x: auto`, de ahí las dos barras—; y la visibilidad colgaba de `group-hover:`/`group-focus-within:` de la tarjeta entera, aunque el botón `Info` ya existía junto a la etiqueta sin disparar nada.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/components/ui/Card.jsx` — `StatTooltip` recibe `open` y la caja pierde `max-h` y todo `overflow`: la altura la manda el contenido y no hay scroll interior en ningún eje. La visibilidad y el desplazamiento de asentado (`translate-y`, también el `sm:`) se calculan desde `open` en vez de las variantes `group-hover:`; la colocación móvil (arriba/abajo según el espacio) no cambia. En `StatCard`, el botón `Info` gana `cursor-help` (el interrogante) y abre/cierra el tooltip con `onMouseEnter`/`onMouseLeave` y —equivalente por teclado— `onFocus`/`onBlur`, sobre el estado `tipOpen` que se pasa como `open`; el botón expone además `aria-expanded`. El `group` de la raíz de la tarjeta se conserva intacto (sigue rigiendo el `group-hover:scale-105` del icono de la métrica).
+- `qa/stat-tooltip-icon-trigger.test.js` (nuevo) — fija el contrato: caja sin `max-h` ni `overflow-*-auto`, fuera el hover de tarjeta completa, y el icono `Info` con `cursor-help` como único disparador.
+
+**Alcance:** solo las cuatro `StatCard` del `Dashboard` llevan tooltip (las de Públicos/Privado/Requiere autenticación no tienen: no hay icono ni caja que acotar). El resto de tooltips del sistema (portal cristal, `KpiCard`) no se tocan. Mismo contenido, textos y animación de entrada; el tooltip es `pointer-events-none`, así que sigue sin poder «atraparse» con el ratón.
+
+**Contrato intacto:** mismos datos y textos del tooltip; solo cambian cuándo se muestra y que la caja ya no scrollea. Sin cambios de backend ni de persistencia.
+
+**Verificación:** `node --test qa/stat-tooltip-icon-trigger.test.js qa/stat-cards-brand.test.js qa/form-card-colors.test.js qa/public-stats-count.test.js` 13/13 · `tsc` 0 · `oxlint` en `Card.jsx` 0 · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 101/105: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
 ### 2026-12-09 — Formularios publicados: azul «Publicados» (`#6f86c9`) desde cero, dorado «Plantillas» (`#bfa23a`) desde plantilla
 
 **Objetivo (petición del usuario):** todo formulario publicado creado desde cero sin usar una plantilla lleva el color del `NavCard` «Publicados»; todo formulario publicado creado a través de una plantilla lleva el del `NavCard` «Plantillas». Vale para los ya creados y para los que se creen. Es el paso siguiente al de borradores (abajo), cuya regla se conserva.
