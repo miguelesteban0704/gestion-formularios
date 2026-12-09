@@ -439,10 +439,10 @@ export default function Users() {
         </AdminHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("usersSummaryLabel")}>
-          <StatTile icon={UsersIcon} label={t("usersCard")} value={users.length} tone="accent" />
-          <StatTile icon={ShieldCheck} label={t("roleSuper")} value={counts.super_admin} tone="info" />
-          <StatTile icon={UserShield} label={t("roleEntity")} value={counts.entity_admin} tone="warning" />
-          <StatTile icon={ClipboardList} label={t("roleCreator")} value={counts.form_creator} tone="success" />
+          <StatTile icon={UsersIcon} label={t("usersCard")} value={users.length} />
+          <StatTile icon={ShieldCheck} label={t("roleSuper")} value={counts.super_admin} />
+          <StatTile icon={UserShield} label={t("roleEntity")} value={counts.entity_admin} />
+          <StatTile icon={ClipboardList} label={t("roleCreator")} value={counts.form_creator} />
         </section>
 
         {/* z-30: eleva el stacking context del panel para que sus

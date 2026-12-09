@@ -1,5 +1,25 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Tarjetas estadísticas `card-surface`: un solo color de fondo, el primordial del sitio
+
+**Objetivo (petición del usuario):** revisar las tarjetas con clase `card-surface` que muestran datos estadísticos —Respuestas, Vistas totales, Tasa de conversión de respuestas, Publicados, Públicos, Privado y Requiere autenticación— y quitar toda variación de color de fondo, dejando solamente el color primordial del sitio. Es el primer paso («empecemos por ahí»).
+
+**Causa raíz:** la variación no la ponía `card-surface` (su fondo es `--card-bg`, neutro), sino el `--card-accent` en línea de cada tarjeta estadística, que tiñe el mesh (`card-mesh`), el filo degradado (`::after`), el aura, el destello (`::before`) y el glow del hover, además del fondo/texto/borde del icono. En el `Dashboard` las siete tarjetas lo pisaban con `accent="green|amber|pink|blue|brand"` (Respuestas/Vistas/Tasa/Públicos/Requiere autenticación); en el panel, `StatTile` hacía lo mismo con `tone="success|warning|info"`.
+
+**Cambios (solo frontend, 13 archivos):**
+- `src/components/ui/Card.jsx` — `StatCard` sin variantes: se retira el mapa `accents` (brand/green/amber/pink/blue/violet con hex a fuego) y la prop `accent`; el tinte fijo es `var(--color-brand-600)` vía `--card-accent` y el icono lleva siempre el `wrap` de marca (`bg-brand-50 text-brand-700 …`). Es el mismo tinte que ya usaba la variante `brand`, así que «Publicados» y «Privado» no cambian; el resto converge a él.
+- `src/components/admin/AdminKit.jsx` — `StatTile` igual: se retira el mapa `tones` (accent/success/warning/info) y la prop `tone`; queda un solo `tint = "var(--color-brand-600)"` para `--card-accent` y para fondo/texto/borde del icono (`color-mix` sobre ese tinte, como antes).
+- Usos vivos sin `accent=`/`tone=`: `src/pages/Dashboard.jsx` (7 `StatCard`: se retiran los 6 `accent=` explícitos; «Publicados» ya iba por defecto), `src/pages/entity-admin/EntityForms.jsx` (5 `StatTile`), `src/pages/entity-admin/EntityUsers.jsx` (4), `src/pages/admin/PublicStats.jsx` (6, ya iban todos en `accent`), `src/pages/admin/Users.jsx` (4), `src/pages/admin/Entities.jsx` (4, incluido el condicional `inactive ? "warning" : "success"`), `src/pages/admin/AccessUrls.jsx` (4) y `src/pages/admin/Audit.jsx` (3, incluido el condicional de «Fallos»).
+- `qa/stat-cards-brand.test.js` (nuevo) — fija el contrato: los dos primitivos no aceptan variante y tiñen con `var(--color-brand-600)`, sin hex de tono; ningún uso vivo de `StatCard`/`StatTile` pasa `accent=`/`tone=`.
+- `qa/public-stats-count.test.js` — la prueba de las seis tarjetas de `PublicStats` ya no exige `tone="accent"` en cada llamada: exige que ninguna lo pase y que el primitivo sea el único color.
+- `qa/brand-audit.js` — se retira la excepción de `Card.jsx` («variantes no-brand de StatCard»), ya sin motivo: no queda ningún `emerald/teal` en ese archivo.
+
+**Fuera de este paso (a propósito):** `KpiCard` (Estadísticas/Respuestas/Insights) no usa `card-surface` — lleva fondo blanco/`slate` propio y orbe por acento—, así que no entra en la petición; el bento `NavCard` del `Dashboard` tampoco es estadístico. Los respaldos inalcanzables (`Audit--.jsx`, `Audit----.jsx`) no se tocan. Las píldoras `Pill` de estado conservan sus tonos semánticos: no son el fondo de estas tarjetas.
+
+**Contrato intacto:** mismos datos, textos, tooltips, iconos y handlers; solo cambian el tinte de fondo de las tarjetas estadísticas y las props `accent`/`tone` de los dos primitivos (retiradas también de sus llamadas). Sin cambios de backend ni de persistencia.
+
+**Verificación:** `node --test qa/stat-cards-brand.test.js qa/public-stats-count.test.js` 6/6 · `tsc` 0 · `oxlint` en los 10 archivos tocados: 0 errores (solo warnings preexistentes) · `build` 0 (avisos preexistentes de `@utility` y tamaño de chunks) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente) · suite `qa/*.test.js` 94/98: los 4 fallos (`auth-role-scenes`, settings de `superadmin-pages-i18n`) ya fallaban igual en el árbol limpio, ajenos a este cambio.
+
 ### 2026-12-09 — Entidades: el filtro Categoría pasa a ChronoSelect, con icono por opción
 
 **Objetivo (petición del usuario, página de Entidades):** revisar qué componente usa el select del filtro Categoría; si no es `ChronoSelect`, cambiarlo a ese componente y poner a cada opción de categoría un icono de entidad de estado o similar.

@@ -273,40 +273,34 @@ export default function PublicStats() {
           label={rt("publicForms")}
           value={formatNumber(safeTotals.forms)}
           hint={selectedEntity}
-          tone="accent"
         />
         <StatTile
           icon={DoorOpenIcon}
           label={rt("visibilityPublic")}
           value={formatNumber(safeTotals.publicForms ?? 0)}
           hint={selectedEntity}
-          tone="accent"
         />
         <StatTile
           icon={Link2}
           label={rt("linkOnlyOne")}
           value={formatNumber(safeTotals.unlistedForms ?? 0)}
           hint={selectedEntity}
-          tone="accent"
         />
         <StatTile
           icon={Lock}
           label={rt("visibilityPrivate")}
           value={formatNumber(safeTotals.privateForms ?? 0)}
           hint={selectedEntity}
-          tone="accent"
         />
         <StatTile
           icon={MessageCircle}
           label={rt("publicFormResponses")}
           value={formatNumber(safeTotals.publicResponses ?? 0)}
-          tone="accent"
         />
         <StatTile
           icon={Eye}
           label={rt("totalViews")}
           value={formatNumber(safeTotals.views)}
-          tone="accent"
         />
       </section>
 

@@ -51,7 +51,6 @@ const EXCEPCIONES = [
   { f: "components/analytics/InsightKpis.jsx", r: /teal/i, m: "identidad de serie emparejada con CHART.teal (tiles compartidos super_admin + entity_admin)" },
   { f: "components/analytics/Charts.jsx", r: /teal|#0e9384|#2ec4b6/i, m: "NO SE IMPORTA: ningun fichero lo trae. Las app reales usan Prism*.jsx" },
   { f: "components/analytics/KpiCard.jsx", r: /emerald|teal/, m: "solo la variante `green`: tono de serie, el `brand` ya va por token" },
-  { f: "components/ui/Card.jsx", r: /emerald|teal/, m: "variantes no-brand de StatCard (tonos de serie)" },
   { f: "components/showcase/CrystalVision.jsx", r: /emerald|teal/, m: "direccion de aspecto del showroom, no el sitio" },
   { f: "components/ui/FormFields.css", r: /./, m: "hoja MUERTA: nadie la importa" },
   { f: "index.css", r: /./, m: "aqui se DEFINE la escala de marca y los tokens semanticos" },

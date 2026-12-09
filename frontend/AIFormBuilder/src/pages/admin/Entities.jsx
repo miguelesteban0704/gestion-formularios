@@ -284,10 +284,10 @@ export default function Entities() {
         </AdminHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("entitiesSummaryLabel")}>
-          <StatTile icon={Building2} label={t("entitiesCard")} value={entities.length} tone="accent" />
-          <StatTile icon={Building2} label={t("entitiesActive")} value={active} tone="success" />
-          <StatTile icon={Layers} label={t("entitiesCategories")} value={byCategory.size} tone="info" />
-          <StatTile icon={Building2} label={t("entitiesInactive")} value={inactive} tone={inactive ? "warning" : "success"} />
+          <StatTile icon={Building2} label={t("entitiesCard")} value={entities.length} />
+          <StatTile icon={Building2} label={t("entitiesActive")} value={active} />
+          <StatTile icon={Layers} label={t("entitiesCategories")} value={byCategory.size} />
+          <StatTile icon={Building2} label={t("entitiesInactive")} value={inactive} />
         </section>
 
         <div className="relative z-30 mt-6">

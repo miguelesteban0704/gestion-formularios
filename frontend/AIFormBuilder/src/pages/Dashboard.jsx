@@ -131,7 +131,6 @@ export default function Dashboard() {
           icon={ClipboardCheck}
           label={t("responses")}
           value={counts.responses}
-          accent="green"
           tooltip={{
             title: t("responsesTooltipTitle"),
             description: t("responsesTooltipDescription"),
@@ -142,7 +141,6 @@ export default function Dashboard() {
           icon={Eye}
           label={t("totalViews")}
           value={counts.views}
-          accent="amber"
           tooltip={{
             title: t("viewsTooltipTitle"),
             description: t("viewsTooltipDescription"),
@@ -153,7 +151,6 @@ export default function Dashboard() {
           icon={TrendingUp}
           label={t("responseConversionRate")}
           value={`${conversion}%`}
-          accent="pink"
           tooltip={{
             title: t("responseConversionTooltipTitle"),
             description: t("responseConversionTooltipDescription"),
@@ -191,19 +188,16 @@ export default function Dashboard() {
           icon={DoorOpenIcon}
           label={rt("visibilityPublic")}
           value={counts.visibility.public}
-          accent="blue"
         />
         <StatCard
           icon={Link2}
           label={rt("linkOnlyOne")}
           value={counts.visibility.unlisted}
-          accent="brand"
         />
         <StatCard
           icon={Lock}
           label={rt("visibilityPrivate")}
           value={counts.visibility.private}
-          accent="amber"
         />
       </section>
 

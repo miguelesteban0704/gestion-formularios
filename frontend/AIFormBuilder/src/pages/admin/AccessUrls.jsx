@@ -275,10 +275,10 @@ export default function AccessUrls() {
         </AdminHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen de URLs">
-          <StatTile icon={Link2} label="URLs" value={urls.length} tone="accent" />
-          <StatTile icon={Check} label="Activas" value={stats.active} tone="success" />
-          <StatTile icon={RefreshCw} label="Accesos" value={stats.uses} tone="info" />
-          <StatTile icon={Link2} label="Sin usar" value={stats.never} tone={stats.never ? "warning" : "success"} />
+          <StatTile icon={Link2} label="URLs" value={urls.length} />
+          <StatTile icon={Check} label="Activas" value={stats.active} />
+          <StatTile icon={RefreshCw} label="Accesos" value={stats.uses} />
+          <StatTile icon={Link2} label="Sin usar" value={stats.never} />
         </section>
 
         {/* z-30: eleva el stacking context para que el dropdown del

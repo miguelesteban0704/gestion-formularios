@@ -247,16 +247,15 @@ export function SelectField({
 /* ── Tarjeta de métrica ─────────────────────────────────────────────────
    Mismo patrón que StatCard de Card.jsx: `card-surface` + `CardSurface`,
    icono en `card-icon` con borde del acento, valor grande en `text-ink`,
-   label en `text-ink-muted`. Los tonos son los mismos semánticos del
-   sitio (brand/green/amber/blue). */
-export function StatTile({ icon: Icon, label, value, hint, tone = "accent", className }) {
-  const tones = {
-    accent: "var(--color-brand-600)",
-    success: "#059669",
-    warning: "#d97706",
-    info: "#2563eb",
-  };
-  const tint = tones[tone] || tones.accent;
+   label en `text-ink-muted`. Sin variantes de tono: todas las tarjetas llevan
+   el color primordial del sitio (`--color-brand-600`, el mismo tinte que ya
+   usaba `tone="accent"`), que tiñe el mesh, el filo, el aura y el destello de
+   `card-surface` vía `--card-accent`, más el fondo del icono. Antes cada
+   tarjeta pintaba un tono distinto (success/warning/info) con hex escrito a
+   fuego; la variación se retira aquí, en un solo sitio — igual que en
+   `StatCard` de Card.jsx. */
+export function StatTile({ icon: Icon, label, value, hint, className }) {
+  const tint = "var(--color-brand-600)";
   return (
     <div
       className={cn("card-surface group relative overflow-visible p-5", className)}

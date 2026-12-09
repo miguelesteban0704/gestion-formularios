@@ -376,10 +376,10 @@ export default function EntityUsers() {
       </AdminHeader>
 
       <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={rt("entityUsers")}>
-        <StatTile icon={UsersIcon} label={rt("entityUsers")} value={counts.total} hint={entityName} tone="accent" />
-        <StatTile icon={Activity} label={rt("active")} value={counts.active} tone="success" />
-        <StatTile icon={Lock} label={rt("inactive")} value={counts.inactive} tone="warning" />
-        <StatTile icon={ClipboardList} label={rt("role")} value={ROLE_LABEL.form_creator} tone="info" />
+        <StatTile icon={UsersIcon} label={rt("entityUsers")} value={counts.total} hint={entityName} />
+        <StatTile icon={Activity} label={rt("active")} value={counts.active} />
+        <StatTile icon={Lock} label={rt("inactive")} value={counts.inactive} />
+        <StatTile icon={ClipboardList} label={rt("role")} value={ROLE_LABEL.form_creator} />
       </section>
 
       <div className="relative z-30 mt-6">

@@ -195,11 +195,11 @@ export default function EntityForms() {
       />
 
       <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5" aria-label={rt("entityForms")}>
-        <StatTile icon={FolderOpen} label={rt("entityForms")} value={formatNumber(counts.total)} hint={user?.entity?.name} tone="accent" />
-        <StatTile icon={DoorOpenIcon} label={rt("visibilityPublic")} value={formatNumber(counts.publics)} tone="success" />
-        <StatTile icon={Link2} label={rt("linkOnlyOne")} value={formatNumber(counts.unlisted)} tone="info" />
-        <StatTile icon={Lock} label={rt("visibilityPrivate")} value={formatNumber(counts.privates)} tone="warning" />
-        <StatTile icon={ClipboardCheck} label={rt("totalResponses")} value={formatNumber(counts.responses)} tone="info" />
+        <StatTile icon={FolderOpen} label={rt("entityForms")} value={formatNumber(counts.total)} hint={user?.entity?.name} />
+        <StatTile icon={DoorOpenIcon} label={rt("visibilityPublic")} value={formatNumber(counts.publics)} />
+        <StatTile icon={Link2} label={rt("linkOnlyOne")} value={formatNumber(counts.unlisted)} />
+        <StatTile icon={Lock} label={rt("visibilityPrivate")} value={formatNumber(counts.privates)} />
+        <StatTile icon={ClipboardCheck} label={rt("totalResponses")} value={formatNumber(counts.responses)} />
       </section>
 
       {/* z-30: eleva el stacking context del panel para que sus controles

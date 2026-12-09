@@ -1269,13 +1269,12 @@ export default function Audit() {
         />
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label={rt("auditSummaryLabel")}>
-          <StatTile icon={ScrollText} label={rt("auditRecords")} value={logs.length} tone="accent" />
-          <StatTile icon={LogIn} label={rt("auditLocalAccess")} value={stats.logins} tone="success" />
+          <StatTile icon={ScrollText} label={rt("auditRecords")} value={logs.length} />
+          <StatTile icon={LogIn} label={rt("auditLocalAccess")} value={stats.logins} />
           <StatTile
             icon={ShieldAlert}
             label={rt("auditFailures")}
             value={stats.failures}
-            tone={stats.failures ? "warning" : "success"}
           />
         </section>
 

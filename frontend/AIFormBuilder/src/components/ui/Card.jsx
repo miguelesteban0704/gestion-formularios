@@ -112,53 +112,19 @@ export function StatTooltip({ tooltip }) {
   );
 }
 
-export function StatCard({ icon: Icon, label, value, sublabel, accent = "brand", tooltip, className }) {
-  const accents = {
-    // Único acento que sigue a la marca. Los de abajo (green/amber/pink/blue)
-    // son tonos semánticos y decorativos: se quedan donde están aunque cambie
-    // el color del sitio, porque "verde = correcto" no puede depender del tema.
-    //
-    // Estas cadenas ya no traen sombra propia: el brillo del contenedor lo pone
-    // `card-icon`, derivándolo de `--card-accent`. Antes iba escrito una vez por
-    // variante y solo en oscuro, así que en claro los seis iconos eran un
-    // círculo de color plano.
-    brand: {
-      wrap: "bg-brand-50 text-brand-700 border-brand-200/60 dark:bg-brand-950/50 dark:text-brand-300 dark:border-brand-800/50",
-      orb: "var(--color-brand-600)",
-      orbDark: "var(--color-brand-400)",
-    },
-    green: {
-      wrap: "bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40",
-      orb: "#059669",
-      orbDark: "#10b981",
-    },
-    amber: {
-      wrap: "bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800/40",
-      orb: "#d97706",
-      orbDark: "#f59e0b",
-    },
-    pink: {
-      wrap: "bg-pink-50 text-pink-600 border-pink-200/60 dark:bg-pink-950/30 dark:text-pink-300 dark:border-pink-800/40",
-      orb: "#db2777",
-      orbDark: "#ec4899",
-    },
-    blue: {
-      wrap: "bg-sky-50 text-sky-700 border-sky-200/60 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40",
-      orb: "#2563eb",
-      orbDark: "#38bdf8",
-    },
-    violet: {
-      wrap: "bg-violet-50 text-violet-700 border-violet-200/60 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800/40",
-      orb: "#7c3aed",
-      orbDark: "#a78bfa",
-    },
-  };
-  const a = accents[accent] || accents.brand;
-
+export function StatCard({ icon: Icon, label, value, sublabel, tooltip, className }) {
+  // Sin variantes de acento: todas las tarjetas estadísticas llevan el color
+  // primordial del sitio (`--color-brand-600`, el mismo tinte que ya usaba la
+  // variante `brand`). Es lo que tiñe el mesh, el filo, el aura y el destello
+  // de `card-surface` vía `--card-accent`, más el fondo del icono. Antes cada
+  // tarjeta pintaba un tono distinto (green/amber/pink/blue/violet) con hex
+  // escrito a fuego; la variación se retira aquí, en un solo sitio, igual que
+  // hace `StatTile` en AdminKit. El relieve del icono lo pone `card-icon`,
+  // derivándolo de `--card-accent`.
   return (
     <div
       className={cn("card-surface group relative overflow-visible p-5", className)}
-      style={{ "--card-accent": a.orb }}
+      style={{ "--card-accent": "var(--color-brand-600)" }}
     >
       <CardSurface />
 
@@ -186,14 +152,14 @@ export function StatCard({ icon: Icon, label, value, sublabel, accent = "brand",
           {sublabel && <p className="mt-1.5 text-xs font-medium text-ink-muted">{sublabel}</p>}
         </div>
         {Icon && (
-          /* `a.wrap` se deja tal cual, con sus clases de fondo, texto y borde:
-             es de donde se leen los tres indicadores que comprueba
-             qa/accent-probe.js para verificar que el acento sigue vivo.
-             Lo que se le añade encima es el relieve, que va en `box-shadow`. */
+          /* Fondo, texto y borde de marca fijos: son las tres clases de las que
+             se leen los indicadores que comprueba qa/accent-probe.js para
+             verificar que el acento sigue vivo. Lo que se les añade encima es
+             el relieve, que va en `box-shadow`. */
           <div
             className={cn(
               "card-icon relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border backdrop-blur-sm transition-transform duration-300 group-hover:scale-105",
-              a.wrap
+              "bg-brand-50 text-brand-700 border-brand-200/60 dark:bg-brand-950/50 dark:text-brand-300 dark:border-brand-800/50"
             )}
           >
             <Icon className="relative h-5 w-5" strokeWidth={1.9} />
