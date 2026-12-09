@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
+import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "../../lib/utils.js";
 import {
@@ -21,7 +22,6 @@ import {
 import {
   AdminHeader,
   AdminPanel,
-  SelectField,
   StatTile,
   useConfirm,
   notifySaved,
@@ -183,10 +183,17 @@ export default function Entities() {
   };
 
   const isCreate = modal?.mode === "create";
-  const categoryOptions = Object.entries(CATEGORY_META).map(([code, meta]) => ({
-    value: code,
-    label: rt(meta.labelKey),
-  }));
+  // Cada categoría con su icono (el de `CATEGORY_META`: Landmark para los
+  // Órganos Estatales, edificio, billete, red y pin de mapa), el mismo que
+  // ya usan la columna Categoría y los resultados del buscador.
+  const categoryOptions = Object.entries(CATEGORY_META).map(([code, meta]) => {
+    const CatIcon = meta.icon;
+    return {
+      value: code,
+      label: rt(meta.labelKey),
+      icon: <CatIcon className="h-3.5 w-3.5" aria-hidden="true" />,
+    };
+  });
   const categoryLabel = (code) => {
     const labelKey = CATEGORY_META[code]?.labelKey;
     return labelKey ? rt(labelKey) : code;
@@ -296,13 +303,18 @@ export default function Entities() {
                 />
               </div>
               <div className="w-[16rem] shrink-0">
-                <SelectField
-                  label={t("entitiesCategoryLabel")}
+                <p className="adm-label">{t("entitiesCategoryLabel")}</p>
+                <ChronoSelect
+                  label=""
+                  icon={null}
+                  options={[
+                    { value: "", label: t("entitiesCategoryAll"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
+                    ...categoryOptions,
+                  ]}
                   value={category}
                   onChange={setCategory}
-                  placeholder={t("entitiesCategoryPlaceholder")}
-                  listboxLabel={t("entitiesFilterByCategory")}
-                  options={[{ value: "", label: t("entitiesCategoryAll") }, ...categoryOptions]}
+                  ariaLabel={t("entitiesFilterByCategory")}
+                  dropdownMinWidth={240}
                 />
               </div>
               <div className="w-[18rem] shrink-0">
@@ -521,7 +533,7 @@ function EntityRow({ entity, index, density, rt, onEdit, onToggleStatus, onDelet
             actions={[
               {
                 id: "edit",
-                label: t("entitiesEditLabel", { name: entity.name }),
+                label: t("entitiesEditLabel", { name: entity.name || rt("entity") }),
                 icon: <Pencil className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 onClick: () => onEdit(entity),
               },
@@ -533,7 +545,7 @@ function EntityRow({ entity, index, density, rt, onEdit, onToggleStatus, onDelet
               },
               {
                 id: "delete",
-                label: t("entitiesDeleteLabel", { name: entity.name }),
+                label: t("entitiesDeleteLabel", { name: entity.name || rt("entity") }),
                 icon: <Trash2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 danger: true,
                 onClick: () => onDelete(entity),

@@ -2433,8 +2433,8 @@ const translations = {
     entitiesStatusAll: "Todos",
     entitiesStatusActive: "Activas",
     entitiesStatusInactive: "Inactivas",
-    entityStatusActive: "Activada",
-    entityStatusInactive: "Inactivada",
+    entityStatusActive: "Activa",
+    entityStatusInactive: "Inactiva",
     entitiesActivate: "Activar",
     entitiesDeactivate: "Desactivar",
     entitiesSpotlightPlaceholder: "Buscar entidades…",
@@ -2507,8 +2507,28 @@ export function LanguageProvider({ children }) {
     if (SUPPORTED_LANGUAGES.includes(nextLanguage)) setLanguage(nextLanguage);
   }, []);
 
+  // `t(clave, params)`: sustituye los `{param}` de la cadena (p. ej.
+  // «Editar {name}») por los valores dados; sin params devuelve la cadena
+  // tal cual. Las entradas que sean función se invocan con los valores
+  // (objeto → argumentos posicionales, escalar → tal cual). Mismo patrón
+  // que el `format` local de `lib/validate.js`.
   const t = useCallback(
-    (key) => dictionary[key] ?? translations.en[key] ?? key,
+    (key, params) => {
+      const raw = dictionary[key] ?? translations.en[key] ?? key;
+      if (typeof raw === "function") {
+        if (params === undefined) return raw;
+        return typeof params === "object" && params !== null && !Array.isArray(params)
+          ? raw(...Object.values(params))
+          : raw(params);
+      }
+      let text = String(raw);
+      if (params && typeof params === "object") {
+        for (const [name, replacement] of Object.entries(params)) {
+          text = text.replaceAll(`{${name}}`, () => String(replacement ?? ""));
+        }
+      }
+      return text;
+    },
     [dictionary],
   );
 

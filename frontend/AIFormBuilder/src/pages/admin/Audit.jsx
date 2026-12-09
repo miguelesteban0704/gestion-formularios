@@ -26,13 +26,13 @@ import {
   ShieldAlert,
   Settings,
   Target,
-  Terminal,
   User,
   UserPlus,
   UserRound,
   UserX,
   Users as UsersIcon,
   X,
+  Zap,
 } from "lucide-react";
 import { adminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
@@ -1282,14 +1282,18 @@ export default function Audit() {
         <div className="relative z-30 mt-6">
           <AdminPanel className="p-5 sm:p-6">
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,auto)] lg:items-end">
-              <div className="flex items-center gap-2">
-              <SpotlightTrigger
-                id={TRIGGER_ID}
-                label={rt("auditSearch")}
-                placeholder={activeQuery || rt("auditSearchPlaceholder")}
-                ariaLabel={rt("auditSearchAria")}
-                onClick={() => setSpotlightOpen(true)}
-              />
+              {/* Envoltorio en bloque (`min-w-0`), como en el resto de páginas
+                  con buscador: el campo ocupa su columna y el placeholder se
+                  ve entero. Un `flex` aquí lo encogía a su contenido y el
+                  texto salía recortado (truncate). */}
+              <div className="min-w-0">
+                <SpotlightTrigger
+                  id={TRIGGER_ID}
+                  label={rt("auditSearch")}
+                  placeholder={activeQuery || rt("auditSearchPlaceholder")}
+                  ariaLabel={rt("auditSearchAria")}
+                  onClick={() => setSpotlightOpen(true)}
+                />
               </div>
               <div className="flex items-end gap-3">
                 <div>
@@ -1299,7 +1303,7 @@ export default function Audit() {
                     value={group}
                     onChange={(v) => setGroup(group === v ? "" : v)}
                     options={[
-                      { id: "", label: rt("auditGroupAll") },
+                      { id: "", label: rt("auditGroupAll"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
                       ...GROUP_DEF.map((g) => ({
                         id: g.key,
                         label: rt(g.labelKey),
@@ -1350,7 +1354,7 @@ export default function Audit() {
             ...(groupLabel ? [{ key: "group", label: groupLabel, onClear: () => setGroup("") }] : []),
           ]}
           columns={[
-            { icon: Terminal, label: rt("auditColumnAction") },
+            { icon: Zap, label: rt("auditColumnAction") },
             { icon: UserRound, label: rt("auditColumnActor") },
             { icon: Globe, label: rt("auditColumnIp") },
             { icon: Files, label: rt("auditColumnDetail") },

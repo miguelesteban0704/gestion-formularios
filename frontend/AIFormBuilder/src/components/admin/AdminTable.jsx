@@ -89,9 +89,10 @@ export function AdminTable({
 }
 
 /* La pastilla se queda aquí porque todas las tablas del panel la usan.
-   Ahora se tiñe con el color que le pide quien la llama, con el mismo
-   patrón que `Badge` de Feedback.jsx: rounded-full, tinte suave, texto
-   compuesto con el color sobre `--fg`.
+   El diseño (cristal teñido, filo de degradado, halo, destello) vive en
+   `adm-pill` de admin.css y sale de un solo color: aquí sólo se fija
+   `--card-accent` según el tono. No pintar border/background/color en
+   línea: taparía el degradado y el modo oscuro.
 
    `tone` acepta los nombres antiguos (muted/green/amber/brand/rose) más el
    `gold` del panel, para no romper los llamantes que ya están escritos. */
@@ -104,17 +105,14 @@ const TONES = {
   gold: accents.gold,
 };
 
-export function Pill({ tone = "muted", dot = false, children, className }) {
+export function Pill({ tone = "muted", dot = false, children, className, style, ...rest }) {
   const tint = TONES[tone] || TONES.muted;
   return (
     <span
+      {...rest}
+      data-tone={tone}
       className={cn("adm-pill", className)}
-      style={{
-        "--card-accent": tint,
-        borderColor: `color-mix(in srgb, ${tint} 26%, transparent)`,
-        backgroundColor: `color-mix(in srgb, ${tint} 11%, transparent)`,
-        color: `color-mix(in srgb, ${tint} 76%, var(--fg))`,
-      }}
+      style={{ "--card-accent": tint, ...style }}
     >
       {dot && <span className="adm-dot" aria-hidden="true" />}
       {children}

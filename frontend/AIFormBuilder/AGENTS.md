@@ -1,5 +1,88 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Entidades: el filtro Categoría pasa a ChronoSelect, con icono por opción
+
+**Objetivo (petición del usuario, página de Entidades):** revisar qué componente usa el select del filtro Categoría; si no es `ChronoSelect`, cambiarlo a ese componente y poner a cada opción de categoría un icono de entidad de estado o similar.
+
+**Hallazgo:** usaba `SelectField` (de `AdminKit.jsx`), no `ChronoSelect`. Las categorías ya tenían icono semántico en `CATEGORY_META` (`EntitySelect.jsx`): `Landmark` (edificio con columnas, la entidad de Estado) para Órganos Estatales, `Building2` para OACE · Ministerios, `Banknote` para Financieras, `Network` para Rectoras y `MapPin` para Poder Popular — los mismos que ya lucen la columna Categoría y los resultados de la búsqueda.
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/admin/Entities.jsx` — el filtro pasa a `ChronoSelect` con el patrón de Usuarios (filtro Rol): etiqueta externa `adm-label` («Categoría», igual que «Estado» en la misma fila), `label=""`, `icon={null}`, `ariaLabel` con «Filtrar por categoría» y `dropdownMinWidth={240}`. Cada opción lleva su icono de `CATEGORY_META` a 14 px (`h-3.5`, `aria-hidden`), y «Todas las categorías» lleva `LayoutGrid`, como el resto de «Todos» del panel. Se retira el import de `SelectField` (quedaba sin uso en la página). El campo `icon` añadido a `categoryOptions` no afecta al `<option>` del modal de crear/editar, que solo lee `value`/`label`.
+
+**Nota de comportamiento:** como en el filtro Rol de Usuarios, el icono de la opción se ve al desplegar la lista; el control cerrado muestra el texto de la categoría elegida.
+
+**Verificación:** `tsc` 0 · `oxlint` en `Entities.jsx` 0 errores (1 warning preexistente) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
+### 2026-12-09 — Entidades: «Activa» en Estado y nombre real en «Editar/Eliminar {name}»
+
+**Objetivo (petición del usuario, página de Entidades):** (1) la columna Estado mostraba «Activada» y debe decir «Activa»; (2) en el menú «+» de Acciones, las acciones salían como «Editar {name}» y «Eliminar {name}» literales, sin el nombre de la entidad.
+
+**Causa raíz:** (1) el diccionario español tenía `entityStatusActive: "Activada"` / `entityStatusInactive: "Inactivada"`. (2) La fila ya pedía `t("entitiesEditLabel", { name: entity.name })`, pero el `t` de `LanguageContext` solo recibía `key` e ignoraba el segundo argumento: devolvía la cadena con `{name}` sin sustituir (mismo defecto en `entitiesActionsOf`, en los resúmenes «{count}…» de Entidades/Usuarios y en el placeholder con `{language}` de FieldSettings; solo `validate.js` interpolaba, con su `format` local).
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/contexts/LanguageContext.jsx` — `entityStatusActive: "Activa"` y su pareja `entityStatusInactive: "Inactiva"` en español (el inglés ya era «Active/Inactive»; el filtro plural «Activas/Inactivas» no cambia). Y `t(clave, params)` ahora sustituye cada `{param}` (con replacer función, inmune a `$&` y similares) y conserva el comportamiento sin parámetros y con entradas-función; queda un solo sitio de interpolación para todo el diccionario.
+- `src/pages/admin/Entities.jsx` — Editar/Eliminar usan `entity.name || rt("entity")`, el mismo respaldo que ya llevaba la etiqueta del desplegable («Acciones de …»), para que una entidad sin nombre no deje la frase coja.
+
+**Efecto colateral sano (misma causa raíz):** quedan arreglados de paso el «Acciones de …» y los resúmenes/chips «{count} coinciden…» de Entidades, y los equivalentes de Usuarios («Editar/Eliminar {name}», «{count} cuentas en el panel») y el placeholder «Etiqueta de la opción en {language}», que salían con las llaves literales.
+
+**Contrato intacto:** mismos textos base (solo cambia «Activada/Inactivada» → «Activa/Inactiva»), mismas claves y mismos handlers; la búsqueda por el texto de estado ahora casa con «activa/inactiva».
+
+**Verificación:** `tsc` 0 · `oxlint` en `Entities.jsx`/`LanguageContext.jsx` 0 errores (warnings preexistentes) · `build` 0 (el bundle trae `entityStatusActive:\`Activa\`` y sin «Activada») · sonda de la lógica de sustitución (nombre con `$&`, count+query) correcta · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
+### 2026-12-09 — URLs de acceso: «Todos» (antes «Todos los roles») en el filtro Rol, con icono
+
+**Objetivo (petición del usuario, página de URLs de acceso):** en el filtro «Rol», acortar el texto «Todos los roles» a «Todos» y darle su icono, como el resto de opciones.
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/admin/AccessUrls.jsx` — la opción `id: ""` del `Segmented` de rol pasa de `{ id: "", label: "Todos los roles" }` (literal fijo, sin icono, la única opción sin él) a `{ id: "", label: rt("allRoles"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> }`: «Todos» en español y «All» en inglés vía `roleI18n` (misma clave que Usuarios), con el mismo `LayoutGrid` a 14 px que llevan «Todos» en Auditoría y en Usuarios. `LayoutGrid` ya estaba importado. Sin cambios de lógica: el valor `""` sigue significando sin filtro de rol, y el resumen/chip solo nombran el rol cuando hay uno elegido.
+
+**Verificación:** `tsc` 0 · `oxlint` en `AccessUrls.jsx` 0 errores (2 warnings preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
+### 2026-12-09 — Auditoría: icono moderno (Zap) para el encabezado «Acción» de la bitácora
+
+**Objetivo (petición del usuario):** buscar un icono más moderno para el encabezado «Acción» de la tabla de la bitácora, relacionado con lo que muestra esa columna.
+
+**Causa / criterio:** la columna «Acción» no muestra comandos de consola, sino acciones ejecutadas por personas en lenguaje humano («Creó el usuario», «Eliminó la entidad», «Editó el formulario…», vía `formatAction` + `Pill` en cada fila). El icono anterior, `Terminal`, sugería código/consola y no casaba con ese contenido. Candidatos descartados por tamaño/lectura a 14 px (`h-3.5`, trazo 1.9 en `ColumnHead`): `MousePointerClick` (cursor + destello, se ensucia a ese tamaño y constriñe a «clic» lo que incluye cualquier ejecución), `Activity` (sugiere monitorización/pulso) y `History` (sugiere fecha/hora, que ya lleva la meta de cada fila).
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/admin/Audit.jsx` — el encabezado `auditColumnAction` pasa de `Terminal` a `Zap` (el rayo de lucide: acción/evento ejecutado al instante, silueta única y legible a 14 px, sin hex de marca — hereda el tono `text-brand-600/75` de `ColumnHead`); se retira el import de `Terminal` (sin otros usos en la página) y se añade `Zap` en orden alfabético. Sin cambios de datos, columnas ni lógica.
+
+**Verificación:** `tsc` 0 · `oxlint` en `Audit.jsx` 0 errores (2 warnings preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
+### 2026-12-09 — Auditoría: el campo Buscar ocupa su columna y el placeholder se ve entero
+
+**Objetivo (petición del usuario):** en la página de auditoría el campo «Buscar» salía muy corto y el texto del placeholder («Buscar en la bitácora…») se recortaba; había que alargarlo lo suficiente para abarcarlo entero, solo en esta página.
+
+**Causa raíz:** Auditoría era la única página que envolvía el `SpotlightTrigger` en un `<div className="flex items-center gap-2">`. Un hijo de un contenedor flex sin `flex-1`/`w-full` se encoge a su contenido, así que el campo no ocupaba su celda de rejilla (`1fr`) y el texto, con `truncate`, salía cortado. El resto de páginas lo ponen como hijo directo de la rejilla o dentro de un `min-w-0`/`flex-1` (Usuarios, Entidades, URLs de acceso, Formularios publicados…).
+
+**Cambio (solo frontend, 1 archivo, solo esta página):**
+- `src/pages/admin/Audit.jsx` — el envoltorio pasa a `<div className="min-w-0">` (bloque), el mismo patrón que Usuarios: el shell del buscador (`w-full` en la cadena `Tooltip → botón`) ocupa ahora toda su columna en escritorio y todo el ancho del panel en móvil, con lo que el placeholder se ve entero en ambos idiomas («Buscar en la bitácora…» / «Search the audit log…» a 15 px ≈ 225 px con icono y rellenos, muy por debajo del ancho de la columna). El componente compartido `SpotlightTrigger`/`ListChrome` no se toca, así que ninguna otra página cambia. Sin cambios de lógica, búsqueda ni atajos ⌘K.
+
+**Verificación:** `tsc` 0 · `oxlint` en `Audit.jsx` 0 errores (2 warnings preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO.
+
+### 2026-12-09 — Auditoría: la opción «Todos» del filtro Grupo lleva icono
+
+**Objetivo (petición del usuario):** en el filtro «Grupo» de la bitácora, Cuentas/Entidades/URLs de acceso llevaban icono pero «Todos» no.
+
+**Cambio (solo frontend, 1 archivo):**
+- `src/pages/admin/Audit.jsx` — la opción `id: ""` del `Segmented` de grupo gana `icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />`, el mismo icono y tamaño que el resto de opciones y el mismo concepto que su atajo en el overlay Spotlight (`auditGroupAll` ya usaba `LayoutGrid`). `LayoutGrid` ya estaba importado. Sin cambios de lógica: el valor, el `onChange` y el filtrado por servidor quedan intactos.
+
+**Verificación:** `tsc` 0 · `oxlint` en `Audit.jsx` 0 errores (2 warnings preexistentes) · `build` 0.
+
+### 2026-12-09 — Auditoría: sombra contenida en Reconectar, Purga manual y Detalle
+
+**Objetivo (petición del usuario):** los botones «Reconectar» y «Ejecutar purga manual» de la toolbar y el botón «Detalle» de cada fila de la bitácora tenían una sombra muy pronunciada; reducirla.
+
+**Causa raíz:** los tres comparten la misma anatomía (`.aud-btn` + aura de `AudGlow`), y su sombra se componía de tres capas que se sumaban: contacto `0 1px 2px` al 8 % con filo superior al 40 %; al pasar el ratón, un halo corporal `0 12px 28px -12px` al 65 % del acento con desplazamiento de 12 px; y el aura trasera con `blur-xl` al 40 %. Además había dos copias de la receta y divergían: `crystal.css` ya estaba suavizada (aura 10 %, halo al 6 %), pero la copia en línea de `Audit.jsx` (40 %/65 %) es la que ganaba en esta página por orden de cascada, así que la suavidad anterior nunca se veía aquí.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/admin/Audit.jsx` — `.aud-btn` en reposo: contacto `0 1px 1px` al 4 % y filo superior al 22 %; hover: tinte de elevación corto `0 4px 12px -6px` al 28 % (antes 12 px/28 px al 65 %); el foco conserva su anillo (accesibilidad) con el contacto ya rebajado; `.aud-aura` al 15 % y el `AudGlow` pasa de `blur-xl` a `blur-lg`. El resto de microinteracciones (borde orbital, destello, velo de peligro, chip que se invierte, punto «en vivo») queda intacto.
+- `src/components/ui/crystal.css` — las mismas cuatro declaraciones en la copia compartida, para que el resultado no dependa del orden de cascada entre ambas hojas.
+
+**Contrato intacto:** sin cambios de rutas, props, handlers ni textos; solo valores geométricos/de opacidad de `box-shadow` y del aura. Los backups inalcanzables (`Audit--.jsx`, `Audit----.jsx`) no se tocan.
+
+**Verificación:** `tsc` 0 · `oxlint` en `Audit.jsx` 0 errores (2 warnings preexistentes) · `build` 0 (el chunk de Auditoría trae ya el aura al 15 % y el halo `4px 12px -6px`) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline preexistente).
+
 ### 2026-12-09 — Auditoría (super_admin): el filtro «Grupo» vuelve a funcionar
 
 **Objetivo (petición del usuario):** en la página de auditoría del panel del super_admin ningún grupo del filtro «Grupo» funcionaba (Cuentas, Entidades y URLs de acceso salían siempre vacíos).

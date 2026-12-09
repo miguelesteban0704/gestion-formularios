@@ -309,7 +309,7 @@ export default function AccessUrls() {
                   value={role}
                   onChange={setRole}
                   options={[
-                    { id: "", label: "Todos los roles" },
+                    { id: "", label: rt("allRoles"), icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> },
                     { id: "entity_admin", label: ROLE_LABEL.entity_admin, icon: <UserShield className="h-3.5 w-3.5" aria-hidden="true" /> },
                     { id: "form_creator", label: ROLE_LABEL.form_creator, icon: <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" /> },
                   ]}
