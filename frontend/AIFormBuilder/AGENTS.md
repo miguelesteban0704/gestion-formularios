@@ -1,5 +1,46 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-09 — Formularios publicados: azul «Publicados» (`#6f86c9`) desde cero, dorado «Plantillas» (`#bfa23a`) desde plantilla
+
+**Objetivo (petición del usuario):** todo formulario publicado creado desde cero sin usar una plantilla lleva el color del `NavCard` «Publicados»; todo formulario publicado creado a través de una plantilla lleva el del `NavCard` «Plantillas». Vale para los ya creados y para los que se creen. Es el paso siguiente al de borradores (abajo), cuya regla se conserva.
+
+**Base verificada:** el origen ya se guarda y no hace falta tocar el backend — la columna `creation_source` (defecto `'blank'`) se escribe al crear (`payload.creationSource || "blank"` en `form.repo.js`) y viaja en `mapForm` (`creationSource`) a todas las listas (`SELECT *`/`f.*`); las plantillas crean con `creationSource: "template"` (`Templates.jsx`) y el constructor con `"ai"|"blank"` (`Builder.jsx`). `updateForm` no admite `creationSource`, así que el origen es inmutable: publicar o editar no lo cambia. El color se deriva al pintar desde `status` + `creationSource`, nunca se guarda en el formulario.
+
+**Cambios (solo frontend, 6 archivos):**
+- `src/lib/formCardAccent.js` (nuevo) — la regla en un solo sitio: borrador → `accents.teal` («Borradores», paso anterior); publicado con `creationSource === "template"` → `accents.gold` (`var(--accent-gold)`, `#bfa23a`, el mismo token y hex que el `NavCard` «Plantillas»); publicado sin plantilla (`blank`, `ai` o sin origen) → `accents.blue` (`var(--accent-blue)`, `#6f86c9`, el del `NavCard` «Publicados»); estado desconocido → el `fallback` de la superficie. Un borrador de plantilla sigue en teal: manda el estado.
+- `src/components/forms/FormCard.jsx` — `const accent = formCardAccent(form, strip.color)`: la parrilla principal tiñe enteras (superficie `card-surface`, cabecera y abanico `CardDecor`, que salen de esa constante) las tarjetas publicadas azules o doradas según su origen. El motivo decorativo sigue alternando por posición.
+- `src/components/admin/PublicFormCard.jsx` — misma llamada sobre su `STRIP`: el listado de estadísticas públicas, que solo recibe publicados, ya separa plantillas (dorado) de desde-cero (azul).
+- `src/pages/entity-admin/EntityForms.jsx` — `EntityFormRow` pasa `accent={formCardAccent(form)}` a `RowShell` (sin `fallback`: `undefined` conserva la paleta por posición ante un estado desconocido); se retira el import de `accents`, ya sin uso.
+- `src/components/admin/ListChrome.jsx` — solo comentario: el `accent` de `RowShell` documenta ahora color por estado y origen.
+- `qa/form-card-colors.test.js` (nuevo; sustituye a `draft-form-card-color.test.js`) — fija el mapeo del helper y que las tres superficies lo aplican sin reimplementar la regla a mano.
+
+**Deliberadamente fuera:** el bento `NavCard` del panel no se toca (es la referencia de color, no el objeto); las píldoras de estado conservan sus tonos; un duplicado nace con origen `blank` (comportamiento previo, no se toca en este paso); en densidad «b» (filas conectadas sin marco) no hay acento que tiña, como ya pasaba con los borradores.
+
+**Contrato intacto:** mismos datos, estados, orígenes y handlers; solo cambia el acento derivado al renderizar. Sin cambios de backend, endpoints ni persistencia.
+
+**Verificación:** `node --test qa/form-card-colors.test.js qa/stat-cards-brand.test.js qa/public-stats-count.test.js` 10/10 · `tsc` 0 · `oxlint` en los 5 archivos tocados: 0 errores (2 warnings preexistentes de `only-export-components` en `ListChrome.jsx`) · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 98/102: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
+### 2026-12-09 — Formularios borrador: el color del `NavCard` «Borradores» (`#2f9e8a`) en todas sus tarjetas
+
+**Objetivo (petición del usuario):** todo formulario que se cree y no se publique —queda como borrador automáticamente— y todo formulario que ya exista como borrador debe llevar el mismo color que el `NavCard` «Borradores» del panel. Ejecutar esto primero.
+
+**Base verificada:** el estado ya es `draft` sin tocar nada — la BD declara `status DEFAULT 'draft'` (`backend/config/db.js`) y la creación guarda `shouldPublish ? "published" : "draft"` (`backend/services/form.service.js`); `FORM_STATUS` solo admite `draft|published`. El color de una tarjeta de formulario se deriva al pintar desde `form.status`, nunca se guarda en el formulario, así que la regla cubre los borradores existentes y los futuros sin migración ni cambios de backend.
+
+**Causa raíz:** las tarjetas de formulario alternaban su acento por posición en la rejilla (`STRIP[index % 8]`, ocho tonos) sin mirar el estado: un borrador podía salir azul, morado o dorado según el puesto que ocupara.
+
+**Cambios (solo frontend, 5 archivos):**
+- `src/components/forms/FormCard.jsx` — si `form.status === "draft"`, el acento es `accents.teal` (`var(--accent-teal)`, `#2f9e8a`, el mismo token y hex que el `NavCard` «Borradores») en vez del tono por posición. De esa constante salen el `--card-accent` de `card-surface` (mesh, filo, aura, destello y hover), el degradado de la cabecera (`hexToRgba(accent, …)`) y el abanico `CardDecor`: el borrador se tiñe entero. El motivo decorativo sigue alternando por posición (`strip.decor`).
+- `src/components/admin/PublicFormCard.jsx` — misma regla sobre su `STRIP`. Hoy el listado de estadísticas solo recibe publicados (el endpoint filtra por `isPublicStatsForm`), así que no cambia nada visible ahí; la regla queda en el componente por si la lista cambia.
+- `src/components/admin/ListChrome.jsx` — `RowShell` acepta `accent` opcional que pisa el tono por posición (`accent ?? STRIP[…]`); sin él, todas las filas conservan la paleta alterna.
+- `src/pages/entity-admin/EntityForms.jsx` — `EntityFormRow` pasa `accent={form.status === "draft" ? accents.teal : undefined}` a `RowShell`: las filas de borrador del gestor de entidad salen en teal y el resto, como siempre.
+- `qa/draft-form-card-color.test.js` (nuevo) — fija el contrato en los tres componentes: borrador ⇒ `accents.teal`, y el tinte llega a superficie, cabecera y abanico.
+
+**Deliberadamente fuera:** la píldora de estado no cambia (gris «Borrador» en `FormCard`, ámbar en `EntityForms`): es el indicador de estado, no el color de la tarjeta, y la petición es sobre el color de la tarjeta. Los publicados conservan su tono por posición en este paso. Los respaldos inalcanzables no se tocan.
+
+**Contrato intacto:** mismos datos, estados y handlers; el color es presentación derivada de `status` al renderizar. Sin cambios de backend, endpoints ni persistencia.
+
+**Verificación:** `node --test qa/draft-form-card-color.test.js qa/stat-cards-brand.test.js qa/public-stats-count.test.js` 9/9 · `tsc` 0 · `oxlint` en los 4 archivos tocados: 0 errores (2 warnings preexistentes de `only-export-components` en `ListChrome.jsx`) · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 97/101: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings), verificados ajenos en el árbol limpio.
+
 ### 2026-12-09 — Tarjetas estadísticas `card-surface`: un solo color de fondo, el primordial del sitio
 
 **Objetivo (petición del usuario):** revisar las tarjetas con clase `card-surface` que muestran datos estadísticos —Respuestas, Vistas totales, Tasa de conversión de respuestas, Publicados, Públicos, Privado y Requiere autenticación— y quitar toda variación de color de fondo, dejando solamente el color primordial del sitio. Es el primer paso («empecemos por ahí»).

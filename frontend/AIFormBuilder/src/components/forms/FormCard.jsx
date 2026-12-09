@@ -26,6 +26,7 @@ import { Dropdown, MenuItem, MenuDivider } from "../ui/Dropdown.jsx";
 import { cn, hexToRgba } from "@/shared/skills";
 import { TimeBadge } from "../ui/TimeBadge.jsx";
 import { accents } from "@/shared/styles/tokens";
+import { formCardAccent } from "../../lib/formCardAccent.js";
 import { CardDecor } from "../dashboard/CardDecor.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
@@ -36,7 +37,10 @@ import { copyText } from "../../lib/clipboard.js";
 import { analyticsPath, builderPath, publicFormPath, responsesPath } from "../../lib/routes.js";
 
 // Curated, muted palette + motif — alternated by card position so the grid
-// has visual rhythm even when many forms share the same brand color.
+// has visual rhythm even when many forms share the same brand color. El color
+// de la tarjeta ya no sale de aquí (lo decide `formCardAccent` por estado y
+// origen); la paleta queda como reserva ante un estado desconocido y el
+// motivo decorativo sí sigue alternando por posición.
 // The first slot is the brand itself: every eighth card lands on it, so the
 // accent shows up in the grid on its own terms instead of being overwritten.
 // Los colores que coinciden con la paleta de tarjeta del bento vienen de
@@ -58,8 +62,16 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const strip = STRIP[index % STRIP.length];
-  const accent = strip.color;
   const published = form.status === "published";
+  /* Color por estado y origen (`formCardAccent`): borrador → teal del
+     `NavCard` «Borradores»; publicado desde plantilla → dorado del `NavCard`
+     «Plantillas»; publicado desde cero → azul del `NavCard` «Publicados». Se
+     deriva al pintar desde `status` + `creationSource` —no se guarda—, así
+     que lo cumplen los formularios ya creados y los que nazcan a partir de
+     ahora. De esta constante salen el `--card-accent` de `card-surface`, el
+     degradado de la cabecera y el abanico decorativo: la tarjeta se tiñe
+     entera. */
+  const accent = formCardAccent(form, strip.color);
   // Modo lectura (público o invitado): sin estrella, sin kebab, sin botón de panel.
   const ro = publicOnly || guestMode;
   const isPrivate = form.visibility === "private";

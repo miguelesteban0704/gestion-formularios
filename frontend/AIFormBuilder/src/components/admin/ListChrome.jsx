@@ -411,8 +411,13 @@ export function ListSection({
  *  - "a" (Espaciado): `Card` independiente con su acento de la paleta.
  *  - "b" (Denso): `li` sin marco, pensada para montarse dentro de un
  *    único panel conectado con `divide-y` (lo pone `ListSection`).
+ *
+ * `accent` pisa el tono por posición cuando la fila manda un color propio por
+ * estado y origen (así tiñe `EntityForms` sus formularios con `formCardAccent`:
+ * teal/dorado/azul según borrador, plantilla o publicación); sin él, la fila
+ * alterna la paleta como siempre.
  */
-export function RowShell({ id, index = 0, density = "a", className, children }) {
+export function RowShell({ id, index = 0, density = "a", accent, className, children }) {
   if (density === "b") {
     return (
       <li
@@ -432,7 +437,7 @@ export function RowShell({ id, index = 0, density = "a", className, children }) 
       hover
       id={id}
       className={cn("group/card relative scroll-mt-24 overflow-visible", className)}
-      style={{ "--card-accent": STRIP[index % STRIP.length].color }}
+      style={{ "--card-accent": accent ?? STRIP[index % STRIP.length].color }}
     >
       <div className="p-4 sm:p-5">{children}</div>
     </Card>

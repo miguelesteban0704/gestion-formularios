@@ -51,6 +51,7 @@ import {
   useSpotlightHotkey,
 } from "../../components/admin/ListChrome.jsx";
 import { formatNumber } from "@/shared/skills";
+import { formCardAccent } from "../../lib/formCardAccent.js";
 import { TimeBadge } from "../../components/ui/TimeBadge.jsx";
 import { countFormVisibility } from "../../lib/formVisibilityCounts.js";
 
@@ -328,7 +329,17 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
   })();
 
   return (
-    <RowShell id={`efm-${form._id || index}`} index={index} density={density}>
+    /* El color de la fila lo decide `formCardAccent` por estado y origen:
+       borrador → teal del `NavCard` «Borradores»; publicado desde plantilla →
+       dorado del `NavCard` «Plantillas»; publicado desde cero → azul del
+       `NavCard` «Publicados». Sin estado reconocido devuelve `undefined` y la
+       fila conserva la paleta alterna de `RowShell`. */
+    <RowShell
+      id={`efm-${form._id || index}`}
+      index={index}
+      density={density}
+      accent={formCardAccent(form)}
+    >
       <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", ENTITY_FORMS_COLS)}>
         <div className="min-w-0 basis-full lg:basis-auto">
           <RowHeading>{form.title || "-"}</RowHeading>

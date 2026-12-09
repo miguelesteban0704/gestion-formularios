@@ -6,6 +6,7 @@ import { CategoryBadge } from "../ui/CategoryBadge.jsx";
 import { cn } from "@/shared/skills";
 import { TimeBadge } from "../ui/TimeBadge.jsx";
 import { accents } from "@/shared/styles/tokens";
+import { formCardAccent } from "../../lib/formCardAccent.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
@@ -18,8 +19,9 @@ import "./admin.css";
 export const PUBLISHED_COLS =
   "lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.90fr)_minmax(0,0.90fr)_minmax(0,0.60fr)_minmax(0,0.95fr)_minmax(0,0.65fr)]";
 
-// Paleta de acentos alternada por posición, la misma del FormCard: la rejilla
-// gana ritmo visual sin que cada formulario tenga que traer su propio color.
+// Paleta de acentos alternada por posición, la misma del FormCard. El color
+// de la tarjeta lo decide `formCardAccent` por estado y origen; esta paleta
+// queda como reserva ante un estado desconocido.
 // Los colores que coinciden con la paleta de tarjeta del bento vienen de
 // `@/shared/styles/tokens` (var(--accent-*)); el resto son tonos propios de
 // la rejilla de formularios (no del sitio) y se dejan como están.
@@ -100,7 +102,12 @@ export function PublicFormCard({
   const rt = useRoleT();
   const navigate = useNavigate();
   const isSpanish = language === "es";
-  const accent = STRIP[index % STRIP.length].color;
+  /* Misma regla que en `FormCard` (`formCardAccent`): borrador → teal del
+     `NavCard` «Borradores»; publicado desde plantilla → dorado del `NavCard`
+     «Plantillas»; publicado desde cero → azul del `NavCard` «Publicados». Hoy
+     el listado de estadísticas solo recibe publicados, pero la regla queda en
+     el componente por si la lista cambia algún día. */
+  const accent = formCardAccent(form, STRIP[index % STRIP.length].color);
 
   const shortId = `#${String(form._id || "").slice(0, 6).toUpperCase()}`;
   const createdDate = (() => {
