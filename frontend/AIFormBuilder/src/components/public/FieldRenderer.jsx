@@ -231,7 +231,11 @@ export function FieldRenderer({
       <div>
         <label className="block text-sm font-medium mb-1 text-fg dark:text-slate-100">{fieldLabel}</label>
         {field.required && <span className="ml-1 text-red-500">*</span>}
+        {/* El id es el destino de la guía (requires) del Municipio; solo
+            existe con el campo interactivo (vista previa/publicación):
+            el canvas monta la fila disabled e inerte. */}
         <ChronoSelect
+          id={!isDisabled ? `form-province-${field.id}` : undefined}
           label=""
           icon={null}
           options={options}
@@ -277,6 +281,20 @@ export function FieldRenderer({
     const options = waitingForProvince
       ? []
       : specialOptionsFor("municipality", { province: provinceAnswer, language: lang });
+    /* Conexión Provincia→Municipio del nuevo ChronoSelect, solo en la
+       vista previa y la publicación (campo interactivo): sin provincia
+       elegida queda bloqueado pero tocable y la guía abre la Provincia;
+       al cambiarla, FormView limpia el municipio (setAnswer). El canvas
+       (disabled e inerte) y los formularios sin campo Provincia no
+       reciben `requires` y conservan el comportamiento anterior. */
+    const provinceQuestion = (questions || []).find((q) => getSpecialFieldType(q) === "province");
+    const provinceOptions = specialOptionsFor("province", { language: lang });
+    const provinceLink = !isDisabled && provinceQuestion ? {
+      id: `form-province-${provinceQuestion.id}`,
+      met: Boolean(provinceAnswer),
+      noun: lang === "es" ? "Municipios" : "Municipalities",
+      selected: provinceOptions.find((p) => p.value === provinceAnswer)?.label,
+    } : undefined;
     const showAdditionalText = checkSameFieldCondition(field, answers);
 
     return (
@@ -289,16 +307,18 @@ export function FieldRenderer({
           options={options}
           value={fieldValue}
           onChange={handleChange}
-          disabled={isDisabled || waitingForProvince}
+          disabled={isDisabled || (!provinceLink && waitingForProvince)}
           placeholder={waitingForProvince ? t("selectProvinceFirst") : t("select")}
           error={!!error}
           required={field.required}
           language={lang}
           t={t}
           searchable
+          tooltip={waitingForProvince ? t("selectProvinceFirst") : undefined}
+          requires={provinceLink}
         />
         {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
-        {waitingForProvince && !error && (
+        {waitingForProvince && !error && !provinceLink && (
           <p className="mt-1 text-xs text-muted/70 dark:text-slate-400/70">
             {t("selectProvinceFirst")}
           </p>

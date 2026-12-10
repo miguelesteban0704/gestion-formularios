@@ -42,10 +42,13 @@ test("premiumSelect_keepsSearchInputMountedWithoutMatches", () => {
     "el buscador no debe condicionarse a que existan coincidencias",
   );
 
+  // PremiumSelect tiene una sola rama de desplegable (ya no hay duplicado
+  // con/sin tooltip): el buscador se monta una vez, antes de mirar si hay
+  // coincidencias, así que sigue visible sin resultados.
   const searchInputs = premiumSelect.match(/\{searchable && \(/g) ?? [];
-  assert.equal(
-    searchInputs.length,
-    2,
-    "las dos ramas del desplegable (con y sin tooltip) deben montar el buscador",
+  assert.equal(searchInputs.length, 1, "la única rama del desplegable monta el buscador");
+  assert.ok(
+    premiumSelect.indexOf("{searchable && (") < premiumSelect.indexOf("filtered.length > 0 ?"),
+    "el buscador va antes del condicional de coincidencias: no desaparece sin resultados",
   );
 });

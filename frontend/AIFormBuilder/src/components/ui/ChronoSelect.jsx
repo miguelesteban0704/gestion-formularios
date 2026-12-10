@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Search, Check, X } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { ChevronDown, Search, Check, X, Lock, Unlock, MapPin } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { getDropdownWidth } from "./chronoSelectUtils.js";
 import { Tooltip } from "./Tooltip.jsx";
@@ -31,6 +31,8 @@ export function ChronoSelect({
   textColor,
   language = "es",
   t,
+  id,
+  requires, // { id, met, noun, selected }: campo previo del que depende
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -45,6 +47,51 @@ export function ChronoSelect({
     const q = query.toLowerCase();
     return String(opt.label).toLowerCase().includes(q);
   });
+
+  // Bloqueo por dependencia (p. ej. municipio sin provincia)
+  const locked = Boolean(requires) && !requires.met;
+  const inactive = disabled && !locked;
+  const calm = useReducedMotion();
+  const en = language === "en";
+  const lockMessage = tooltip || (en ? "Complete the previous field first" : "Completa primero el campo anterior");
+  const readyText = `${requires?.noun ?? (en ? "Options" : "Opciones")} ${en ? "available" : "disponibles"}: ${options.length}`;
+  const [calling, setCalling] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState(false);
+  const wasLocked = useRef(locked);
+  const guided = useRef(false);
+  const guideTimer = useRef(null);
+
+  useEffect(() => {
+    const opened = wasLocked.current && !locked;
+    wasLocked.current = locked;
+    setJustUnlocked(opened);
+    if (locked) setIsOpen(false);
+    if (!opened) return;
+    setCalling(false);
+    if (guided.current) triggerRef.current?.focus({ preventScroll: true });
+    guided.current = false;
+    const timer = setTimeout(() => setJustUnlocked(false), 2200);
+    return () => clearTimeout(timer);
+  }, [locked]);
+
+  useEffect(() => () => clearTimeout(guideTimer.current), []);
+
+  // La chispa vuelve hacia el campo previo, lo ilumina y lo abre
+  const guide = () => {
+    const target = requires?.id && document.getElementById(requires.id);
+    if (!target) return;
+    guided.current = true;
+    setCalling(true);
+    target.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    target.focus({ preventScroll: true });
+    target.dataset.beacon = "true";
+    clearTimeout(guideTimer.current);
+    guideTimer.current = setTimeout(() => {
+      setCalling(false);
+      delete target.dataset.beacon;
+      if (target.getAttribute("aria-expanded") === "false") target.click();
+    }, 650);
+  };
 
   // Close on click outside
   useEffect(() => {
@@ -100,6 +147,7 @@ export function ChronoSelect({
   };
 
   const toggle = () => {
+    if (locked) return guide();
     if (disabled) return;
     setIsOpen((prev) => {
       const next = !prev;
@@ -116,20 +164,105 @@ export function ChronoSelect({
   const triggerClasses = cn(
     "chrono-select-trigger relative flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-base transition-all duration-300 bg-white/60 dark:bg-slate-900/50 backdrop-blur-sm",
     "lumo-select-trigger",
-    disabled
+    inactive
       ? "cursor-not-allowed bg-slate-200/40 text-slate-400 border-slate-300 dark:bg-slate-800/30 dark:border-slate-600 opacity-70"
       : "cursor-pointer hover:border-brand-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
     error
       ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
       : "border-slate-300 dark:border-slate-600",
     required ? "border-brand-500" : "",
-    className
+    className,
+    locked && "cs-locked",
+    locked && error && "cs-locked--error",
+    calling && "cs-calling"
   );
 
   const dropdownClasses = cn(
     "max-h-[300px] overflow-auto rounded-2xl border border-slate-300 bg-white/90 backdrop-blur-xl p-1.5 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.18)] dark:border-slate-600 dark:bg-slate-900/85",
     "lumo-select-panel",
     disabled ? "pointer-events-none opacity-0" : ""
+  );
+
+  // El tooltip clásico solo se usa en campos sin dependencia
+  const wrapped = Boolean(tooltip) && !requires;
+
+  const trigger = (
+    <button
+      ref={triggerRef}
+      id={id}
+      type="button"
+      disabled={inactive && !wrapped}
+      aria-disabled={disabled || locked || undefined}
+      onClick={toggle}
+      className={triggerClasses}
+      aria-label={locked && ariaLabel ? `${ariaLabel}. ${lockMessage}` : ariaLabel}
+      aria-haspopup="listbox"
+      aria-expanded={isOpen}
+    >
+      {locked ? (
+        <span className={cn("cs-route", !Icon && "cs-route--bare")}>
+          <span className="cs-node cs-node--from" aria-hidden="true">
+            <MapPin className="h-4 w-4" />
+          </span>
+          <span className="cs-route-body">
+            <span className="cs-route-title">{lockMessage}</span>
+            <span className="cs-thread" aria-hidden="true"><i /></span>
+          </span>
+          <span className="cs-node cs-node--lock" aria-hidden="true">
+            <Lock className="h-4 w-4" />
+          </span>
+        </span>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 overflow-hidden">
+            {Icon && (
+              <div className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-brand-500/10 dark:bg-brand-900/20 border border-brand-500/20 dark:border-brand-900/30">
+                <motion.span
+                  key={justUnlocked ? "open" : "icon"}
+                  initial={calm || !justUnlocked ? false : { scale: 0.4, rotate: -35 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 16 }}
+                  className="flex text-brand-600 dark:text-brand-400"
+                >
+                  {justUnlocked ? <Unlock className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+                </motion.span>
+              </div>
+            )}
+            <span
+              className={cn(
+                "truncate min-w-0 text-fg dark:text-slate-100 font-medium",
+                !value && !selectedOpt ? "opacity-60 italic" : ""
+              )}
+              style={textStyle}
+            >
+              {selectedOpt?.label || value || (justUnlocked && options.length ? readyText : placeholderText)}
+            </span>
+          </div>
+          <span className="flex shrink-0 items-center gap-2">
+            {requires?.selected && (
+              <motion.span
+                key={requires.selected}
+                className="cs-chip"
+                initial={calm ? false : { opacity: 0, x: -14 }}
+                animate={{ opacity: 1, x: 0 }}
+              >
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{requires.selected}</span>
+              </motion.span>
+            )}
+            <ChevronDown
+              className={cn(
+                "shrink-0 transition-all duration-300",
+                wrapped
+                  ? isOpen ? "text-brand-500 rotate-180 scale-110" : "text-ink-muted"
+                  : isOpen ? "lumo-chevron--open rotate-180 scale-110" : ""
+              )}
+            />
+          </span>
+        </>
+      )}
+      {justUnlocked && <span className="cs-seal" aria-hidden="true" />}
+    </button>
   );
 
   return (
@@ -141,266 +274,105 @@ export function ChronoSelect({
         </label>
       )}
 
-      {tooltip ? (
-        <>
-          <Tooltip content={tooltip} side="top" maxWidth={260} className="w-full">
-          <button
-            ref={triggerRef}
-            type="button"
-            /* Con tooltip, el disparador no se deshabilita de verdad: un <button
-               disabled> no dispara eventos de ratón en varios navegadores y el
-               tooltip no se abriría. Se marca con aria-disabled y `toggle` ya
-               bloquea la apertura cuando `disabled` es true. */
-            disabled={disabled && !tooltip}
-            aria-disabled={disabled || undefined}
-            onClick={toggle}
-            className={triggerClasses}
-            aria-label={ariaLabel}
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-          >
-            <div className="flex items-center gap-3 overflow-hidden">
-              {Icon && (
-                <div className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-brand-500/10 dark:bg-brand-900/20 border border-brand-500/20 dark:border-brand-900/30">
-                  <Icon className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                </div>
-              )}
-              <span
-                className={cn(
-                  "truncate min-w-0 text-fg dark:text-slate-100 font-medium",
-                  !value && !selectedOpt ? "opacity-60 italic" : ""
-                )}
-                style={textStyle}
-              >
-                {selectedOpt?.label || value || placeholderText}
-              </span>
-            </div>
-            <ChevronDown
-              className={cn(
-                "shrink-0 transition-all duration-300",
-                isOpen ? "text-brand-500 rotate-180 scale-110" : "text-ink-muted"
-              )}
-            />
-          </button>
+      {wrapped ? (
+        <Tooltip content={tooltip} side="top" maxWidth={260} className="w-full">
+          {trigger}
         </Tooltip>
-
-        {isOpen && !disabled && rect && (
-          <>
-            {createPortal(
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                transition={{ duration: 0.2 }}
-                data-dropdown="true"
-                className={cn("z-[9999]", dropdownClasses)}
-                style={{
-                  position: "fixed",
-                  left: Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8)),
-                  top: rect.top,
-                  minWidth: dropdownWidth,
-                  width: dropdownWidth,
-                  zIndex: 9999,
-                }}
-              >
-                  {/* El buscador se mantiene montado aunque no haya coincidencias:
-                      si desapareciera con la lista vacía, la persona no podría
-                      borrar lo escrito sin cerrar y reabrir el select. */}
-                  {searchable ? (
-                    <div className="relative mb-2">
-                      <Search
-                        className="absolute left-3 top-3 h-4 w-4 opacity-40"
-                      />
-                      <input
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={t ? t("search") : "Buscar…"}
-                        className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-slate-50/60 dark:bg-slate-800/60 dark:border-slate-600 dark:text-slate-100"
-                        autoFocus
-                      />
-                    </div>
-                  ) : null}
-
-                  {filtered.length > 0 ? (
-                    <AnimatePresence mode="wait">
-                      {filtered.map((opt, i) => {
-                        const isSelected = opt.value === value;
-                        return (
-                          <motion.button
-                            key={opt.value}
-                            type="button"
-                            whileHover={{ scale: 1.02, transition: { duration: 0.02 } }}
-                            onClick={(e) => { e.stopPropagation(); handleSelect(opt); }}
-                            className={cn(
-                              "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-base transition-all duration-200 cursor-pointer text-left",
-                              "lumo-select-option",
-                              optionClassName,
-                              isSelected
-                                ? "lumo-select-option--selected bg-gradient-to-r from-brand-500/10 to-brand-100/30 border border-brand-500/75 text-brand-700 font-medium shadow-[0_0_20px_rgba(59,130,246,0.15)] dark:bg-brand-900/30 dark:border-brand-700/70 dark:text-brand-300"
-                                : "border-slate-300 dark:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
-                            )}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.04, duration: 0.2 }}
-                          >
-                            {isSelected && (
-                              <div className="h-2 w-2 shrink-0 rounded-full bg-brand-600 dark:bg-brand-400" />
-                            )}
-                            <Check
-                              className={cn(
-                                "h-4 w-4 shrink-0",
-                                isSelected
-                                  ? "lumo-select-check--checked text-brand-600 dark:text-brand-400"
-                                  : "opacity-0"
-                              )}
-                            />
-                            {opt.icon ?? null}
-                            <span className="flex-1 truncate" style={textStyle}>
-                              {opt.label}
-                            </span>
-                          </motion.button>
-                        );
-                      })}
-                    </AnimatePresence>
-                  ) : (
-                    <div className="px-4 py-3 text-sm opacity-60 text-center dark:text-slate-400 italic">
-                      {query ? (t ? t("noMatches") : "Sin coincidencias") : (t ? t("noOptions") : "Sin opciones")}
-                    </div>
-                  )}
-                </motion.div>,
-                document.body
-              )}
-            </>
-          )}
-          </>
       ) : (
+        trigger
+      )}
+
+      {isOpen && !disabled && !locked && rect && (
         <>
-          <button
-            ref={triggerRef}
-            type="button"
-            disabled={disabled}
-            onClick={toggle}
-            className={triggerClasses}
-            aria-label={ariaLabel}
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-          >
-            <div className="flex items-center gap-3 overflow-hidden">
-              {Icon && (
-                <div className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-brand-500/10 dark:bg-brand-900/20 border border-brand-500/20 dark:border-brand-900/30">
-                  <Icon className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+          {createPortal(
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              data-dropdown="true"
+              className={cn("z-[9999]", dropdownClasses)}
+              style={{
+                position: "fixed",
+                left: Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8)),
+                top: rect.top,
+                minWidth: dropdownWidth,
+                width: dropdownWidth,
+                zIndex: 9999,
+              }}
+            >
+              {/* El buscador se mantiene montado aunque no haya coincidencias:
+                  si desapareciera con la lista vacía, la persona no podría
+                  borrar lo escrito sin cerrar y reabrir el select. */}
+              {searchable ? (
+                <div className="relative mb-2">
+                  <Search
+                    className="absolute left-3 top-3 h-4 w-4 opacity-40"
+                  />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t ? t("search") : "Buscar…"}
+                    className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-slate-50/60 dark:bg-slate-800/60 dark:border-slate-600 dark:text-slate-100"
+                    autoFocus
+                  />
+                </div>
+              ) : null}
+
+              {filtered.length > 0 ? (
+                <AnimatePresence mode="wait">
+                  {filtered.map((opt, i) => {
+                    const isSelected = opt.value === value;
+                    return (
+                      <motion.button
+                        key={opt.value}
+                        type="button"
+                        whileHover={{ scale: 1.02, transition: { duration: 0.02 } }}
+                        onClick={(e) => { e.stopPropagation(); handleSelect(opt); }}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-base transition-all duration-200 cursor-pointer text-left",
+                          "lumo-select-option",
+                          optionClassName,
+                          isSelected
+                            ? "lumo-select-option--selected bg-gradient-to-r from-brand-500/10 to-brand-100/30 border border-brand-500/75 text-brand-700 font-medium shadow-[0_0_20px_rgba(59,130,246,0.15)] dark:bg-brand-900/30 dark:border-brand-700/70 dark:text-brand-300"
+                            : "border-slate-300 dark:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
+                        )}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.04, duration: 0.2 }}
+                      >
+                        {isSelected && (
+                          <div className="h-2 w-2 shrink-0 rounded-full bg-brand-600 dark:bg-brand-400" />
+                        )}
+                        <Check
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            isSelected
+                              ? "lumo-select-check--checked text-brand-600 dark:text-brand-400"
+                              : "opacity-0"
+                          )}
+                        />
+                        {opt.icon ?? null}
+                        <span className="flex-1 truncate" style={textStyle}>
+                          {opt.label}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </AnimatePresence>
+              ) : (
+                <div className="px-4 py-3 text-sm opacity-60 text-center dark:text-slate-400 italic">
+                  {query ? (t ? t("noMatches") : "Sin coincidencias") : (t ? t("noOptions") : "Sin opciones")}
                 </div>
               )}
-              <span
-                className={cn(
-                  "truncate min-w-0 text-fg dark:text-slate-100 font-medium",
-                  !value && !selectedOpt ? "opacity-60 italic" : ""
-                )}
-                style={textStyle}
-              >
-                {selectedOpt?.label || value || placeholderText}
-              </span>
-            </div>
-            <ChevronDown
-              className={cn(
-                "shrink-0 transition-all duration-300",
-                isOpen ? "lumo-chevron--open rotate-180 scale-110" : ""
-              )}
-            />
-          </button>
-
-          {isOpen && !disabled && rect && (
-            <>
-              {createPortal(
-                <motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                  transition={{ duration: 0.2 }}
-                  data-dropdown="true"
-                  className={cn("z-[9999]", dropdownClasses)}
-                  style={{
-                    position: "fixed",
-                    left: Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8)),
-                    top: rect.top,
-                    minWidth: dropdownWidth,
-                    width: dropdownWidth,
-                    zIndex: 9999,
-                  }}
-                >
-                  {/* El buscador se mantiene montado aunque no haya coincidencias:
-                      si desapareciera con la lista vacía, la persona no podría
-                      borrar lo escrito sin cerrar y reabrir el select. */}
-                  {searchable ? (
-                    <div className="relative mb-2">
-                      <Search
-                        className="absolute left-3 top-3 h-4 w-4 opacity-40"
-                      />
-                      <input
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={t ? t("search") : "Buscar…"}
-                        className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-slate-50/60 dark:bg-slate-800/60 dark:border-slate-600 dark:text-slate-100"
-                        autoFocus
-                      />
-                    </div>
-                  ) : null}
-
-                  {filtered.length > 0 ? (
-                    <AnimatePresence mode="wait">
-                      {filtered.map((opt, i) => {
-                        const isSelected = opt.value === value;
-                        return (
-                          <motion.button
-                            key={opt.value}
-                            type="button"
-                            whileHover={{ scale: 1.02, transition: { duration: 0.02 } }}
-                            onClick={(e) => { e.stopPropagation(); handleSelect(opt); }}
-                            className={cn(
-                              "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-base transition-all duration-200 cursor-pointer text-left",
-                              "lumo-select-option",
-                              optionClassName,
-                              isSelected
-                                ? "lumo-select-option--selected bg-gradient-to-r from-brand-500/10 to-brand-100/30 border border-brand-500/75 text-brand-700 font-medium shadow-[0_0_20px_rgba(59,130,246,0.15)] dark:bg-brand-900/30 dark:border-brand-700/70 dark:text-brand-300"
-                                : "border-slate-300 dark:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
-                            )}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.04, duration: 0.2 }}
-                          >
-                            {isSelected && (
-                              <div className="h-2 w-2 shrink-0 rounded-full bg-brand-600 dark:bg-brand-400" />
-                            )}
-                            <Check
-                              className={cn(
-                                "h-4 w-4 shrink-0",
-                                isSelected
-                                  ? "lumo-select-check--checked text-brand-600 dark:text-brand-400"
-                                  : "opacity-0"
-                              )}
-                            />
-                            {opt.icon ?? null}
-                            <span className="flex-1 truncate" style={textStyle}>
-                              {opt.label}
-                            </span>
-                          </motion.button>
-                        );
-                      })}
-                    </AnimatePresence>
-                  ) : (
-                    <div className="px-4 py-3 text-sm opacity-60 text-center dark:text-slate-400 italic">
-                      {query ? (t ? t("noMatches") : "Sin coincidencias") : (t ? t("noOptions") : "Sin opciones")}
-                    </div>
-                  )}
-                </motion.div>,
-                document.body
-              )}
-            </>
+            </motion.div>,
+            document.body
           )}
         </>
       )}
+
+      <span className="sr-only" role="status">{justUnlocked ? readyText : ""}</span>
 
       {error && (
         <p className="mt-2 text-xs font-medium text-red-500 dark:text-red-400">

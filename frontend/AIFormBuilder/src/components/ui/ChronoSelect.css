@@ -170,3 +170,114 @@
     animation: none;
   }
 }
+
+/* ── Dependencia: el "hilo" entre provincia y municipio ── */
+.chrono-select-trigger.cs-locked,
+.chrono-select-trigger.cs-locked:hover:not(.chrono-select-trigger--disabled) {
+  transform: none;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--color-brand-500) 9%, var(--surface)), var(--surface) 65%);
+  border-color: color-mix(in srgb, var(--color-brand-500) 32%, var(--border));
+}
+.chrono-select-trigger.cs-locked.cs-locked--error { border-color: var(--color-danger); }
+
+.cs-route { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.cs-route-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 7px; text-align: left; }
+.cs-route-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cs-node { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 999px; }
+.cs-route--bare .cs-node { width: 24px; height: 24px; }
+.cs-node--from {
+  background: var(--color-brand-600);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-500) 16%, transparent);
+  transition: transform 0.2s ease;
+}
+.cs-node--lock { border: 1px solid var(--border); background: var(--surface); color: var(--fg-muted); }
+.cs-locked:hover .cs-node--from { transform: scale(1.08); }
+
+.cs-thread {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-brand-500) 35%, transparent) 0 4px, transparent 4px 9px);
+}
+.cs-thread i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--color-brand-500));
+  animation: cs-comet 2.2s ease-in-out 3 both;
+}
+.cs-locked:hover .cs-thread i,
+.cs-locked:focus-visible .cs-thread i { animation-iteration-count: infinite; }
+.cs-locked.cs-calling .cs-thread i { animation: cs-call 0.6s ease-in forwards; }
+
+@keyframes cs-comet {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@keyframes cs-call {
+  from { transform: translateX(250%) scaleX(-1); }
+  to { transform: translateX(0) scaleX(-1); }
+}
+
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 9rem;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-brand-500) 11%, transparent);
+  color: var(--color-brand-700);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.dark .cs-chip { color: var(--color-brand-300); }
+@media (max-width: 420px) { .cs-chip { display: none; } }
+
+/* El hilo se completa al desbloquear */
+.cs-seal {
+  position: absolute;
+  right: 16px;
+  bottom: -1px;
+  left: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-600));
+  box-shadow: 0 0 12px var(--color-brand-400);
+  transform-origin: left;
+  animation: cs-seal 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+@keyframes cs-seal {
+  0% { transform: scaleX(0); opacity: 1; }
+  55% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+button[data-beacon] { animation: cs-beacon 0.65s ease-out; }
+@keyframes cs-beacon {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-500) 60%, transparent); }
+  to { box-shadow: 0 0 0 12px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-thread i, .cs-seal { display: none; }
+  .cs-node--from { transition: none; }
+  button[data-beacon] {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+  }
+}
