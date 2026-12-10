@@ -42,8 +42,8 @@ export const FIELD_TYPE_LABELS = {
  * Una respuesta por pregunta: tarjeta premium dividida en una columna
  * índice izquierda y el contenido. El riel izquierdo (`.ans-rail`, en
  * `answer-item.css`) lleva el nodo numerado en capas con su conector, la
- * espina vertical que desciende y la viñeta rombo de cierre; respondido va
- * lleno y sin responder, hueco y atenuado. A la derecha, etiqueta, chip de
+ * espina vertical que desciende y la viñeta rombo de cierre; todos los
+ * nodos comparten el mismo diseño, respondidos o no. A la derecha, etiqueta, chip de
  * tipo y el valor.
  *
  * Si la respuesta es un array (selección múltiple, casillas), cada opción se
@@ -93,11 +93,7 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
   };
 
   return (
-    <div
-      className={cn("ans-item group", !isAnswered && "ans-item--empty")}
-      style={{ "--ai": index }}
-      data-state={isAnswered ? "answered" : "empty"}
-    >
+    <div className="ans-item group" style={{ "--ai": index }}>
       {/* Riel izquierdo premium: nodo numerado en capas con conector, espina
           vertical y rombo de cierre (ver answer-item.css). */}
       <div className="ans-rail">

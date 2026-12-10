@@ -5,7 +5,7 @@
    degradado de marca, brillo superior y conector hasta el divisor—, la
    espina vertical que desciende desde el nodo con degradado de marca y la
    viñeta rombo de cierre; a la derecha, el contenido de la pregunta.
-   Respondido = nodo lleno; sin responder = nodo hueco y espina atenuada.
+   Todos los nodos comparten el mismo diseño, respondidos o no.
    Usa los tokens de marca del sitio (`--color-brand-*`), como el resto de
    la página de respuestas; el modo oscuro se hereda de las variables.
    ═══════════════════════════════════════════════════════════════════════ */
@@ -115,23 +115,9 @@
 }
 .ans-item:hover .ans-diamond { opacity: 1; transform: rotate(45deg) scale(1.25); }
 
-/* Sin responder: nodo hueco, espina y rombo atenuados. */
-.ans-item--empty .ans-node {
-  color: color-mix(in srgb, var(--fg-muted) 80%, transparent);
-  background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--surface-2) 82%, var(--surface)));
-  box-shadow:
-    inset 0 0 0 1.5px color-mix(in srgb, var(--border) 90%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0 0 5px color-mix(in srgb, var(--fg) 4%, transparent),
-    0 10px 20px -14px rgb(15 23 42 / 0.25);
-}
-.ans-item--empty .ans-node::before { background: linear-gradient(90deg, var(--border), transparent); opacity: 0.7; }
-.ans-item--empty .ans-spine { opacity: 0.35; box-shadow: none; }
-.ans-item--empty .ans-diamond {
-  opacity: 0.28;
-  background: linear-gradient(135deg, var(--border), color-mix(in srgb, var(--border) 70%, transparent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 5%, transparent);
-}
+/* Sin variante «sin responder»: ningún selector por estado degrada el nodo,
+   la espina ni el rombo — todos los medallones lucen el mismo diseño, y el
+   estado de la respuesta se dice en el chip del contenido. */
 
 /* ── Contenido (derecha de la columna índice) ── */
 .ans-body {

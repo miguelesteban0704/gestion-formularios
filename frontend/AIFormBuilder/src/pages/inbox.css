@@ -82,12 +82,6 @@
 .ix-search { position: relative; width: 100%; flex: none; }
 @media (min-width: 640px) { .ix-search { width: 17.5rem; } }
 .ix-search-ico { position: absolute; left: 0.95rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--fg-muted); pointer-events: none; }
-.ix-kbd {
-  position: absolute; right: 0.85rem; top: 50%; transform: translateY(-50%);
-  padding: 0.1rem 0.4rem; border-radius: 0.375rem;
-  font: 500 0.6875rem/1.3 var(--font-mono); color: var(--fg-muted);
-  box-shadow: inset 0 0 0 1px var(--border); pointer-events: none;
-}
 .ix-clear {
   position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
   display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px;
@@ -227,95 +221,138 @@
 .ix-meta-l { margin: 0; font-size: 0.6875rem; font-weight: 500; color: var(--fg-muted); }
 .ix-meta-v { margin: 0.1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Línea de tiempo editorial premium: el riel izquierdo es una columna con
-   pista continua tenue, un haz por tramo en degradado primario, viñeta
-   rombo entre respuestas y un nodo numerado en capas (halo, anillo, núcleo
-   degradado, brillo superior y conector horizontal hasta la tarjeta).
-   Respondido = nodo lleno; sin responder = nodo hueco y haz atenuado. */
+/* Línea de tiempo · riel izquierdo «Cristal y haz».
+   Cada respuesta tiene un nodo-medallón (esfera de cristal con anillo que se
+   dibuja al entrar, halo, número en mono tabular e insignia con el icono del
+   tipo de pregunta) y, hasta el siguiente nodo, un haz de luz con una chispa
+   que lo recorre. Todos los medallones comparten el mismo diseño (esfera,
+   halo, anillo y haz), estén o no respondidas: que una pregunta quedara en
+   blanco se lee en su tarjeta («Sin respuesta»), no degradando el riel.
+   El riel es una columna flex (nodo + haz que se estira), no un pseudo con
+   alturas fijas: aguanta tarjetas de cualquier altura. */
+@property --ix-sweep { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
+
 .ix-answers { position: relative; list-style: none; margin: 0; padding: 0 0 0.25rem; }
-/* Pista continua detrás de todos los tramos: une la secuencia completa. */
-.ix-answers::before {
-  content: ""; position: absolute; left: calc(1.3125rem - 1px); top: 2.1rem; bottom: 1.1rem; width: 2px; border-radius: 2px;
-  background: color-mix(in srgb, var(--border) 75%, transparent);
-}
 .ix-ans {
-  position: relative; display: flex; gap: 0.85rem; padding-bottom: 1.15rem;
+  --ix-node: 2.75rem; --ix-gap: 1.25rem;
+  position: relative; display: flex; gap: 0.95rem; padding-bottom: var(--ix-gap);
   animation: ix-ans-in 0.55s var(--ease-premium) both;
   animation-delay: calc(min(var(--i, 0), 12) * 45ms);
 }
-@keyframes ix-ans-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes ix-node-in { from { opacity: 0; transform: scale(0.45); } to { opacity: 1; transform: scale(1); } }
 .ix-ans:last-child { padding-bottom: 0.1rem; }
-/* Haz del tramo que une un nodo con el siguiente, del color primario a
-   transparente y con un resplandor suave. */
-.ix-ans::before {
-  content: ""; position: absolute; left: calc(1.3125rem - 1.5px); top: 3.15rem; bottom: -0.55rem; width: 3px; border-radius: 3px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ix-primary) 52%, transparent), color-mix(in srgb, var(--ix-primary) 18%, var(--border)), color-mix(in srgb, var(--border) 70%, transparent), transparent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ix-primary) 16%, transparent);
-  transition: opacity 0.3s var(--ease-premium);
+@media (max-width: 480px) { .ix-ans { --ix-node: 2.4rem; gap: 0.75rem; } }
+@keyframes ix-ans-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ix-node-in { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+@keyframes ix-ring-draw { from { --ix-sweep: 0deg; } }
+@keyframes ix-beam-draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes ix-flow { from { transform: translateY(0); } to { transform: translateY(330%); } }
+
+/* Columna del riel: se estira por el hueco hasta tocar el nodo siguiente. */
+.ix-ans-rail {
+  flex: none; display: flex; flex-direction: column; align-items: center;
+  width: var(--ix-node); margin-bottom: calc(var(--ix-gap) * -1); padding-bottom: 0.5rem;
 }
-.ix-ans:last-child::before { display: none; }
-/* Viñeta rombo que separa una respuesta de la siguiente, sobre el riel. */
-.ix-ans:not(:last-child)::after {
-  content: ""; position: absolute; left: calc(1.3125rem - 3.5px); bottom: 0.38rem; width: 7px; height: 7px;
-  transform: rotate(45deg); border-radius: 2px; opacity: 0.65;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 65%, #fff), var(--ix-primary));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ix-primary) 14%, transparent), 0 4px 8px -4px color-mix(in srgb, var(--ix-primary) 60%, transparent);
-  transition: opacity 0.25s, transform 0.3s var(--ease-premium);
-}
-.ix-ans:hover::after, .ix-ans:focus-within::after { opacity: 1; transform: rotate(45deg) scale(1.25); }
+.ix-ans:last-child .ix-ans-rail { margin-bottom: 0; padding-bottom: 0; }
+
+/* Nodo: esfera de cristal en degradado primario. */
 .ix-ans-n {
-  position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 2.625rem; height: 2.625rem; border-radius: 999px;
-  font: 700 0.875rem/1 var(--font-mono); color: #fff;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 72%, #fff), var(--ix-primary) 52%, color-mix(in srgb, var(--ix-primary) 68%, var(--accent-purple)));
+  position: relative; z-index: 1; isolation: isolate; flex: none; display: grid; place-items: center;
+  width: var(--ix-node); height: var(--ix-node); border-radius: 50%; color: #fff;
+  background:
+    radial-gradient(120% 120% at 30% 12%, color-mix(in srgb, var(--ix-primary) 55%, #fff), var(--ix-primary) 56%, color-mix(in srgb, var(--ix-primary) 60%, var(--accent-purple)));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
-    inset 0 -10px 18px -12px color-mix(in srgb, var(--ix-primary) 70%, black),
-    0 0 0 1px color-mix(in srgb, var(--ix-primary) 38%, transparent),
-    0 0 0 6px color-mix(in srgb, var(--ix-primary) 10%, transparent),
-    0 12px 24px -12px color-mix(in srgb, var(--ix-primary) 65%, transparent);
-  animation: ix-node-in 0.5s var(--ease-premium) backwards;
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -12px 18px -12px color-mix(in srgb, var(--ix-primary) 75%, black),
+    0 14px 26px -12px color-mix(in srgb, var(--ix-primary) 70%, transparent);
+  animation: ix-node-in 0.6s var(--ease-spring, var(--ease-premium)) backwards;
   animation-delay: calc(min(var(--i, 0), 12) * 45ms + 90ms);
-  transition: transform 0.3s var(--ease-premium), box-shadow 0.3s var(--ease-premium), color 0.25s, background 0.25s;
+  transition: transform 0.35s var(--ease-premium), box-shadow 0.35s var(--ease-premium);
 }
-/* Conector horizontal del nodo hasta su tarjeta. */
-.ix-ans-n::before {
-  content: ""; position: absolute; left: 100%; top: 50%; width: 0.85rem; height: 2px; transform: translateY(-50%); border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ix-primary) 70%, transparent), color-mix(in srgb, var(--ix-primary) 18%, transparent));
-  opacity: 0.55; transition: opacity 0.25s var(--ease-premium);
+/* Halo difuso detrás de la esfera. */
+.ix-ans-halo {
+  position: absolute; inset: -0.7rem; z-index: -2; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ix-primary) 26%, transparent), transparent);
+  opacity: 0.65; transition: opacity 0.35s var(--ease-premium), transform 0.35s var(--ease-premium);
 }
-/* Brillo superior del nodo: la luz que le da volumen de esfera de cristal. */
+/* Anillo de degradado: se dibuja una vez al entrar (--ix-sweep 0→360°). */
+.ix-ans-ring {
+  position: absolute; inset: -5px; z-index: -1; padding: 2px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from -90deg,
+    var(--ix-primary) 0deg,
+    color-mix(in srgb, var(--accent-purple) 75%, var(--ix-primary)) calc(var(--ix-sweep) * 0.5),
+    var(--ix-primary) var(--ix-sweep),
+    transparent calc(var(--ix-sweep) + 0.1deg));
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+  opacity: 0.85;
+  animation: ix-ring-draw 0.9s var(--ease-premium) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 220ms);
+  transition: opacity 0.3s, filter 0.35s var(--ease-premium);
+}
+/* Brillo superior: la luz que le da volumen de esfera. */
 .ix-ans-n::after {
-  content: ""; position: absolute; inset: 3px 4px auto; height: 38%; border-radius: 999px; pointer-events: none;
+  content: ""; position: absolute; inset: 3px 5px auto; height: 38%; border-radius: 999px; pointer-events: none;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.55), transparent);
 }
+/* Conector hasta la tarjeta: línea que se apaga y punto de enganche. */
+.ix-ans-n::before {
+  content: ""; position: absolute; left: 100%; top: 50%; width: 0.95rem; height: 6px; transform: translateY(-50%); pointer-events: none;
+  background:
+    radial-gradient(circle at calc(100% - 1px) 50%, var(--ix-primary) 0 2.4px, transparent 3px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ix-primary) 75%, transparent), color-mix(in srgb, var(--ix-primary) 25%, transparent)) center / 100% 2px no-repeat;
+  opacity: 0.55; transition: opacity 0.25s var(--ease-premium);
+}
+.ix-ans-num {
+  position: relative; font: 700 0.9rem/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  text-shadow: 0 1px 1px color-mix(in srgb, var(--ix-primary) 70%, black);
+}
+.ix-ans-n[data-len="3"] .ix-ans-num { font-size: 0.75rem; }
+/* Insignia con el icono del tipo de pregunta, en la esquina inferior. */
+.ix-ans-badge {
+  position: absolute; right: -0.3rem; bottom: -0.3rem; z-index: 1; display: grid; place-items: center;
+  width: 1.2rem; height: 1.2rem; border-radius: 50%; color: var(--ix-primary); background: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--ix-primary) 30%, transparent), 0 4px 8px -3px color-mix(in srgb, var(--ix-primary) 55%, transparent);
+  transition: transform 0.35s var(--ease-spring, var(--ease-premium));
+}
+.ix-ans-badge svg { width: 0.62rem; height: 0.62rem; }
+.dark .ix-ans-badge { color: color-mix(in srgb, var(--ix-primary) 55%, #fff); }
+
+/* Haz: pista tenue, relleno en degradado que se dibuja y chispa que lo recorre. */
+.ix-ans-beam {
+  position: relative; flex: 1; width: 3px; min-height: 0.9rem; margin-top: 0.55rem; overflow: hidden; border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+}
+.ix-ans-beam::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; transform-origin: top;
+  background: linear-gradient(180deg, var(--ix-primary), color-mix(in srgb, var(--ix-primary) 60%, var(--accent-purple)) 55%, color-mix(in srgb, var(--ix-primary) 30%, transparent));
+  animation: ix-beam-draw 0.7s var(--ease-premium) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 260ms);
+}
+.ix-ans-beam::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -45%; height: 45%;
+  background: linear-gradient(180deg, transparent, rgb(255 255 255 / 0.85), transparent);
+  animation: ix-flow 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: calc(min(var(--i, 0), 12) * 0.35s + 1s);
+}
+.ix-ans:last-child .ix-ans-beam { display: none; }
+
+/* Interacción: el nodo se eleva, el anillo y el halo se encienden. */
 .ix-ans:hover .ix-ans-n, .ix-ans:focus-within .ix-ans-n {
-  transform: scale(1.07);
+  transform: scale(1.06);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
-    inset 0 -10px 18px -12px color-mix(in srgb, var(--ix-primary) 70%, black),
-    0 0 0 1px color-mix(in srgb, var(--ix-primary) 55%, transparent),
-    0 0 0 9px color-mix(in srgb, var(--ix-primary) 14%, transparent),
-    0 16px 30px -12px color-mix(in srgb, var(--ix-primary) 75%, transparent);
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -12px 18px -12px color-mix(in srgb, var(--ix-primary) 75%, black),
+    0 18px 32px -12px color-mix(in srgb, var(--ix-primary) 80%, transparent);
 }
+.ix-ans:hover .ix-ans-halo, .ix-ans:focus-within .ix-ans-halo { opacity: 1; transform: scale(1.12); }
+.ix-ans:hover .ix-ans-ring, .ix-ans:focus-within .ix-ans-ring { opacity: 1; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ix-primary) 70%, transparent)); }
 .ix-ans:hover .ix-ans-n::before, .ix-ans:focus-within .ix-ans-n::before { opacity: 1; }
-/* Sin responder: nodo hueco con anillo interior y haz atenuado, para que el
-   riel comunique de un vistazo qué preguntas quedaron en blanco. */
-.ix-ans[data-state="empty"] .ix-ans-n {
-  color: color-mix(in srgb, var(--fg-muted) 80%, transparent);
-  background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--surface-2) 82%, var(--surface)));
-  box-shadow:
-    inset 0 0 0 1.5px color-mix(in srgb, var(--border) 90%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0 0 5px color-mix(in srgb, var(--fg) 4%, transparent),
-    0 10px 20px -14px rgb(15 23 42 / 0.25);
-}
-.ix-ans[data-state="empty"] .ix-ans-n::before { background: linear-gradient(90deg, var(--border), transparent); opacity: 0.7; }
-.ix-ans[data-state="empty"]::before { opacity: 0.35; box-shadow: none; }
-.ix-ans[data-state="empty"]:not(:last-child)::after {
-  opacity: 0.28; background: linear-gradient(135deg, var(--border), color-mix(in srgb, var(--border) 70%, transparent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 5%, transparent);
-}
+.ix-ans:hover .ix-ans-badge, .ix-ans:focus-within .ix-ans-badge { transform: scale(1.15); }
+
+/* Sin variante «sin responder»: ningún selector por estado degrada el
+   medallón, el halo, el anillo ni el haz — todos los números lucen el mismo
+   diseño bonito, y el «Sin respuesta» se dice en la tarjeta. */
 .ix-ans-card {
   position: relative; padding: 0.95rem 1rem 1rem; border-radius: 1.15rem;
   background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface-2) 65%, var(--surface)));
@@ -385,6 +422,7 @@
 @media (hover: none) { .ix-copy { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ix-row, .ix-time-dot, .ix-ans, .ix-ans-n { animation: none; }
-  .ix-row::before, .ix-rail, .ix-chev, .ix-chip, .ix-copy, .ix-time, .ix-ans-card, .ix-bullet, .ix-ans-n, .ix-ans::before, .ix-ans::after { transition: none; }
+  .ix-row, .ix-time-dot, .ix-ans, .ix-ans-n, .ix-ans-ring, .ix-ans-beam::before, .ix-ans-beam::after { animation: none; }
+  .ix-ans-beam::after { display: none; }
+  .ix-row::before, .ix-rail, .ix-chev, .ix-chip, .ix-copy, .ix-time, .ix-ans-card, .ix-bullet, .ix-ans-n, .ix-ans-halo, .ix-ans-ring, .ix-ans-badge, .ix-ans-n::before { transition: none; }
 }

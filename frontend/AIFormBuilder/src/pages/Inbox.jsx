@@ -121,21 +121,6 @@ export default function Inbox() {
     return { name: String(name), email: String(email), snippet: String(snippet).slice(0, 90) };
   };
 
-  const searchRef = useRef(null);
-
-  // Atajo "/" para ir al buscador (si no se está escribiendo en otro campo).
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const el = document.activeElement;
-      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
-      e.preventDefault();
-      searchRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
   // Respuestas agrupadas por día (la lista llega ordenada por fecha).
   const groups = useMemo(() => {
     const out = [];
@@ -172,18 +157,15 @@ export default function Inbox() {
         <div className="ix-search">
           <Search className="ix-search-ico" aria-hidden="true" />
           <Input
-            ref={searchRef}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("searchResponses")}
             className="h-11 rounded-full pl-10 pr-10"
           />
-          {searchInput ? (
+          {searchInput && (
             <button type="button" className="ix-clear" onClick={() => setSearchInput("")} aria-label={t("close")}>
               <X className="h-4 w-4" />
             </button>
-          ) : (
-            <kbd className="ix-kbd" aria-hidden="true">/</kbd>
           )}
         </div>
       </div>
@@ -291,7 +273,7 @@ export default function Inbox() {
             </div>
             <ol className="ix-answers" aria-label={t("answers")}>
               {active.answers.map((a, i) => (
-                <AnswerItem key={a.questionId ?? i} index={i} style={{ "--i": i }} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
+                <AnswerItem key={a.questionId ?? i} index={i} total={active.answers.length} style={{ "--i": i }} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
               ))}
             </ol>
           </div>
@@ -831,11 +813,11 @@ const FIELD_TYPE_LABELS = {
 /**
  * Una respuesta por pregunta, dispuesta como línea de tiempo editorial: el
  * número es real (las preguntas son una secuencia) y va en un nodo con
- * degradado primario sobre el riel que une las tarjetas; entre respuesta y
- * respuesta el riel lleva una viñeta rombo. Las selecciones múltiples son
+ * medallón de cristal con anillo y la insignia de su tipo; entre nodo y nodo
+ * el riel es un haz de luz que se dibuja al entrar. Las selecciones múltiples son
  * una lista de viñetas y el botón de copiar aparece al pasar el cursor.
  */
-function AnswerItem({ index, style, question, answer, copyHandler }) {
+function AnswerItem({ index, total = 0, style, question, answer, copyHandler }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
@@ -862,9 +844,6 @@ function AnswerItem({ index, style, question, answer, copyHandler }) {
     : [];
 
   const valueText = answer ? answerDisplay(answer, t) : "";
-  /* Estado del nodo del riel izquierdo: lleno si hubo respuesta, hueco si
-     la pregunta quedó sin contestar (ver `.ix-ans[data-state]` en inbox.css). */
-  const isAnswered = items.length > 0 || valueText !== "";
 
   const handleCopy = async () => {
     if (!valueText) return;
@@ -876,8 +855,19 @@ function AnswerItem({ index, style, question, answer, copyHandler }) {
   };
 
   return (
-    <li className="ix-ans" style={style} data-state={isAnswered ? "answered" : "empty"}>
-      <span className="ix-ans-n" aria-hidden="true">{index + 1}</span>
+    <li className="ix-ans" style={style}>
+      {/* Riel izquierdo: nodo-medallón (halo, anillo, número, insignia del tipo)
+          y haz de luz hasta la siguiente respuesta. Decorativo: la <ol> ya
+          numera para los lectores de pantalla. */}
+      <div className="ix-ans-rail" aria-hidden="true">
+        <span className="ix-ans-n" data-len={String(index + 1).length >= 3 ? "3" : undefined}>
+          <span className="ix-ans-halo" />
+          <span className="ix-ans-ring" />
+          <span className="ix-ans-num">{total >= 10 ? String(index + 1).padStart(2, "0") : index + 1}</span>
+          <span className="ix-ans-badge"><Icon /></span>
+        </span>
+        <span className="ix-ans-beam" />
+      </div>
       <div className="ix-ans-card min-w-0 flex-1">
         <div className="ix-ans-head">
           <p className="ix-ans-q">{label}</p>

@@ -172,14 +172,16 @@ test("responseDetailIsPremiumTimelineWithBulletSeparators", () => {
   assert.match(src, /<div className="ix-ans-head">/, "pregunta y tipo comparten cabecera");
   assert.match(src, /<ul className="ix-bullets">/, "las selecciones múltiples son una lista de viñetas");
   assert.match(src, /<span className="ix-bullet-dot" aria-hidden="true" \/>/, "cada viñeta monta su punto");
-  assert.match(css, /\.ix-ans-n \{[^}]*background: linear-gradient\(135deg/, "el nodo numerado usa el degradado del color primordial");
-  assert.match(css, /\.ix-ans:not\(:last-child\)::after \{[^}]*transform: rotate\(45deg\)/, "una viñeta rombo separa cada respuesta de la siguiente");
+  assert.match(css, /\.ix-ans-n \{[^}]*radial-gradient\(120% 120% at 30% 12%/, "el medallón numerado es una esfera en degradado del color primordial");
+  assert.match(css, /\.ix-ans-halo \{/, "el medallón lleva su halo difuso");
+  assert.match(css, /\.ix-ans-ring \{/, "el medallón lleva su anillo que se dibuja al entrar");
+  assert.match(css, /\.ix-ans-beam::before \{/, "el haz rellena en degradado hasta el siguiente nodo");
   assert.match(css, /\.ix-ans-card \{[^}]*--shadow-soft\)/, "la tarjeta de respuesta tiene cuerpo en reposo");
   assert.match(css, /\.ix-bullet-dot \{/, "la viñeta de opción existe como pieza propia");
-  assert.match(src, /data-state=\{isAnswered \? "answered" : "empty"\}/, "el nodo del riel comunica si la pregunta quedó sin responder");
-  assert.match(css, /\.ix-answers::before \{/, "una pista continua une toda la secuencia del riel izquierdo");
+  assert.doesNotMatch(src, /data-state=/, "ningún medallón cambia por el estado de su respuesta");
+  assert.doesNotMatch(css, /\[data-state="empty"\]/, "sin respuesta el medallón, el halo, el anillo y el haz conservan el mismo diseño bonito");
+  assert.match(css, /\.ix-ans-rail \{/, "la columna del riel se estira hueco a hueco hasta el nodo siguiente");
   assert.match(css, /\.ix-ans-n::before \{/, "el nodo lleva su conector horizontal hasta la tarjeta");
-  assert.match(css, /\.ix-ans\[data-state="empty"\] \.ix-ans-n \{/, "sin respuesta el nodo va hueco y atenuado");
 });
 
 test("sharedAnswerItemHasPremiumLeftIndexRail", () => {
@@ -195,11 +197,12 @@ test("sharedAnswerItemHasPremiumLeftIndexRail", () => {
   assert.match(shared, /import "\.\/answer-item\.css";/, "el detalle por formulario importa sus estilos del riel");
   assert.match(shared, /<div className="ans-rail">/, "la tarjeta se divide con la columna índice izquierda");
   assert.match(shared, /<span className="ans-node">\{index \+ 1\}<\/span>/, "el nodo numerado vive en el riel, ya no flotando sobre la tarjeta");
-  assert.match(shared, /"ans-item--empty"/, "sin respuesta la tarjeta entera atenúa su riel");
+  assert.doesNotMatch(shared, /ans-item--empty|data-state=/, "ningún medallón cambia por el estado de su respuesta");
+  assert.doesNotMatch(sharedCss, /--empty/, "sin respuesta el nodo, la espina y el rombo conservan el mismo diseño");
   assert.match(sharedCss, /\.ans-node \{[^}]*background: linear-gradient\(135deg/, "el nodo usa el degradado de marca en capas");
   assert.match(sharedCss, /\.ans-node::before \{/, "el nodo lleva su conector hasta el divisor");
   assert.match(sharedCss, /\.ans-spine \{/, "la espina vertical desciende desde el nodo");
-  assert.match(sharedCss, /\.ans-item--empty \.ans-node \{/, "sin respuesta el nodo va hueco");
+  assert.match(sharedCss, /\.ans-diamond \{/, "la espina cierra con su viñeta rombo en todos los nodos");
   assert.match(sharedCss, /@media \(prefers-reduced-motion: reduce\)/, "el movimiento del riel respeta reduced-motion");
 });
 

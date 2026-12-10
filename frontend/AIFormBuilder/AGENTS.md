@@ -1,5 +1,19 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-10 — Bandeja: buscador sin el distintivo «/»
+
+Se retira el `<kbd className="ix-kbd">/</kbd>` del buscador de la bandeja de entrada (`src/pages/Inbox.jsx`), su estilo `.ix-kbd` de `src/pages/inbox.css` y, con él, el atajo de teclado «/» para enfocar el campo (efecto y `searchRef` eliminados): ya no queda ningún rastro del distintivo. La X de limpiar el texto se conserva y aparece solo cuando hay búsqueda escrita. Verificación: `qa/inbox-local-components` 12/12 · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0.
+
+### 2026-12-10 — Respuestas: todos los medallones del riel con el mismo diseño bonito
+
+**Problema (reporte del usuario):** en el detalle de la bandeja, solo algunos medallones numerados lucían el diseño bonito con su riel (1, 6–9, 11) y otros no (2–5, 10, 12, 13).
+
+**Causa raíz:** el rediseño anterior dejaba una variante por estado de respuesta. En `src/pages/inbox.css`, el bloque `.ix-ans[data-state="empty"]` (alimentado por `data-state` en el `AnswerItem` integrado de `Inbox.jsx`) dejaba huecos el medallón, ocultaba el halo, sustituía el anillo por uno punteado, apagaba el conector, la insignia y el relleno/chispa del haz en toda pregunta **sin responder** — exactamente los números que el usuario veía «sin diseño». El detalle por formulario tenía la misma variante (`.ans-item--empty` en `answer-item.css`).
+
+**Corrección (solo presentación):** se eliminan ambas variantes por estado — desaparecen el bloque `[data-state="empty"]` de `inbox.css`, el `data-state`/`isAnswered` del riel en `Inbox.jsx`, el bloque `.ans-item--empty` de `answer-item.css` y la clase/atributo equivalentes en el `AnswerItem` compartido. Todos los medallones conservan ahora la esfera en degradado, halo, anillo, insignia, conector y haz con chispa; que una pregunta quedara en blanco se sigue leyendo en su tarjeta («Sin respuesta» / chip de estado), no degradando el riel. `qa/inbox-local-components.test.js` fija la ausencia de selectores por estado y se alinean sus aserciones con el diseño vigente (halo, anillo, haz).
+
+**Verificación:** sin selectores `[data-state="empty"]`/`--empty` en el riel (grep en `src` sin coincidencias) · `qa/inbox-local-components + localized-stored-labels + superadmin-pages-i18n` 22 pass / 1 fail (el preexistente de `settings`) · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline).
+
 ### 2026-12-10 — Respuestas: riel izquierdo premium en ambos detalles
 
 **Objetivo (petición del usuario):** dar un diseño mucho más moderno, profesional y premium a la sección izquierda de las respuestas (la columna de numeración de cada respuesta en el detalle).
