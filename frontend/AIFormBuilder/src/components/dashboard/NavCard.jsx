@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { CardDecor } from "./CardDecor.jsx";
 import { CardSurface } from "../ui/CardSurface.jsx";
@@ -5,21 +6,42 @@ import { cn } from "../../lib/utils.js";
 import { accents } from "@/shared/styles/tokens";
 
 /**
- * Tarjeta del bento del panel.
+ * Tarjeta del bento del panel · diseño «Aperture».
  *
  * La superficie (borde, fondo translúcido, sombras en cuatro capas, mesh, grano
  * y el glow del hover) está definida una sola vez en `src/index.css` con las
  * utilidades `card-surface`, `card-mesh`, `card-grain` y `card-rim`. Aquí solo
- * se dice qué variante es cada tarjeta y se pinta el contenido. Es lo que
- * permite que las tarjetas de formularios compartan exactamente el mismo
- * lenguaje sin que nadie tenga que acordarse de mantenerlo.
+ * se dice qué variante es cada tarjeta y se pinta el contenido.
  *
  * `--accent` es el color de la tarjeta y lo heredan todas sus capas; la
- * insignia no lo pongo y usa el de la marca, porque `card-surface` lo declara
+ * insignia no lo pone y usa el de la marca, porque `card-surface` lo declara
  * como valor por defecto.
  *
+ * Lo que distingue a estas cinco tarjetas (todo en `index.css`, bloque
+ * «NavCard · Aperture», colgado de `.dashboard-nav-card`):
+ *   · PROFUNDIDAD: la inclinación 3D se acompaña de parallax por capas. El
+ *     abanico del fondo se mueve contra el cursor, el icono y el dial a favor:
+ *     tres planos que se separan al mover el ratón.
+ *   · FOIL: un destello especular (`.nc-foil`) cuya posición va ligada al
+ *     cursor, más un foco de luz y una cuadrícula «de plano» bajo el puntero.
+ *   · Un haz de luz que recorre el filo de la tarjeta mientras está en hover.
+ *   · El icono lleva un satélite en órbita; el dial es magnético: la flecha
+ *     gira de ↗ a → y un anillo se dibuja alrededor.
+ *   · Marcas de esquina tipo visor y una barra de luz en el borde izquierdo.
+ *   · La insignia respira: un barrido de luz la cruza cada pocos segundos.
+ * El hover y el foco de teclado producen exactamente el mismo estado.
+ *
  * Nada de esto cambia el contrato del componente: mismos props, mismo
- * `onClick`, mismo botón, mismas capas de texto.
+ * `onClick`, mismo botón, mismas capas de texto. El seguimiento del cursor
+ * escribe variables CSS directamente en el nodo (sin estado ni renders).
+ *
+ * La raíz lleva además la clase propia `dashboard-nav-card`: la usan las
+ * cinco tarjetas del bento del panel (Crear formulario, Plantillas, Todos
+ * los formularios, Publicados y Borradores) y las tarjetas de formularios
+ * (`FormCard`, las de «Tus formularios» en esta misma página y las de Mis
+ * Formularios), que comparten así el sistema Aperture. Todo cuelga de ahí
+ * sin tocar la utilidad compartida `card-surface` ni las tarjetas de
+ * estadísticas (`StatCard`).
  */
 export function NavCard({
   title,
@@ -32,9 +54,46 @@ export function NavCard({
   badge,
   className,
 }) {
+  const ref = useRef(null);
+
+  // Posición del cursor y leve inclinación. Solo con ratón: en táctil no hay
+  // «hover» real y la inclinación se vería como un salto al tocar.
+  const handlePointerMove = (event) => {
+    if (event.pointerType !== "mouse") return;
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    el.style.setProperty("--nc-mx", `${x}px`);
+    el.style.setProperty("--nc-my", `${y}px`);
+    // −1…1 desde el centro: alimenta inclinación y parallax; `--nc-fx` es la
+    // posición (en %) del destello especular.
+    const px = (x / rect.width - 0.5) * 2;
+    const py = (y / rect.height - 0.5) * 2;
+    el.style.setProperty("--nc-px", px.toFixed(3));
+    el.style.setProperty("--nc-py", py.toFixed(3));
+    el.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
+    el.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
+    el.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+  };
+
+  // Al salir se borran las variables: el CSS vuelve a sus valores de reposo.
+  const handlePointerLeave = () => {
+    const el = ref.current;
+    if (!el) return;
+    ["--nc-mx", "--nc-my", "--nc-rx", "--nc-ry", "--nc-px", "--nc-py", "--nc-fx"].forEach((name) =>
+      el.style.removeProperty(name)
+    );
+  };
+
   return (
     <button
+      ref={ref}
       onClick={onClick}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      data-variant={hero ? "hero" : "tile"}
       /* La insignia no pone su color de acento: su degradado es de marca, así
          que el mesh, el filo y el glow salen del cian de la cuenta. Con el oro
          por defecto el resplandor del hover salía dorado sobre una tarjeta
@@ -45,25 +104,30 @@ export function NavCard({
         "--card-accent": hero ? "var(--color-brand-500)" : accent,
       }}
       className={cn(
-        "group relative flex aspect-[4/2.95] flex-col overflow-hidden p-7 text-left",
+        "dashboard-nav-card group relative flex aspect-[4/2.95] flex-col overflow-hidden p-7 text-left",
         "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500",
         /* La insignia también pasa por `card-surface`: su `background-color`
            queda tapado por el degradado de `bg-brand-hero`, que va en
            `background-image`, y a cambio gana el mismo borde, las mismas
-           cuatro sombras y el mismo hover que las otras cinco. Un solo
-           comportamiento de elevate en las seis, no dos. */
+           cuatro sombras y el mismo hover que las otras cinco. */
         "card-surface",
         hero && "bg-brand-hero text-white",
         className
       )}
     >
       {/* Mesh + grano + filo. En la insignia el mesh lo aporta el propio
-          `bg-brand-hero` y el grano sí suma, así que solo van esos dos: tres
-          capas sobre un degradado plano se leen como una mancha. */}
+          `bg-brand-hero` y el grano sí suma, así que solo van esos dos. */}
       <CardSurface mesh={!hero} />
 
-      {/* El brillo superior: 1px que se apaga hacia los lados. Separa la tarjeta
-          del fondo en los casos en que la sombra no llega. */}
+      {/* Cuadrícula de puntos «de plano»: tenue arriba a la izquierda y
+          revelada bajo el cursor mientras hay hover. */}
+      <span aria-hidden="true" className="nc-dots" />
+
+      {/* Destello especular (foil): una banda de luz ligada a la posición del
+          cursor; en la insignia además cruza sola cada pocos segundos. */}
+      <span aria-hidden="true" className="nc-foil" />
+
+      {/* El brillo superior: 1px que se apaga hacia los lados. */}
       <div
         aria-hidden="true"
         className={cn(
@@ -74,10 +138,13 @@ export function NavCard({
         )}
       />
 
+      {/* Marcas de esquina tipo visor y barra de luz del borde izquierdo. */}
+      <span aria-hidden="true" className="nc-ticks" />
+      <span aria-hidden="true" className="nc-edge" />
+
       {/* El motivo de la esquina: el mismo abanico de `CardDecor` que llevan las
-          tarjetas de formularios. Lo que se ha ido son los orbes planos que lo
-          acompañaban; en su lugar está el mesh de arriba. */}
-      <div className="pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
+          tarjetas de formularios. */}
+      <div className="nc-layer-decor pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
         <CardDecor variant={hero ? "hero" : decor} color={accent} />
       </div>
 
@@ -88,12 +155,14 @@ export function NavCard({
       )}
 
       {/* Contenedor del icono: relieve de cristal, no un círculo de color plano.
-          En la insignia el cristal es claro y el trazo va en tinta profunda:
-          un icono blanco sobre vidrio blanco medía 1.7:1 sobre el cian. */}
+          En la insignia el cristal es claro y el trazo va en tinta profunda.
+          Conserva `card-icon`, `card-accent-ink` y el `backgroundColor` en
+          línea: son lo que lee el QA de acento (qa/accent-probe.js). El
+          movimiento del hover vive en `.dashboard-nav-card .card-icon`. */}
       {Icon && (
         <div
           className={cn(
-            "card-icon relative ml-auto grid h-10 w-10 place-items-center rounded-2xl border backdrop-blur-sm transition-all duration-300 group-hover:scale-105",
+            "card-icon relative ml-auto grid h-10 w-10 place-items-center rounded-2xl border backdrop-blur-sm",
             hero
               ? "border-white/25 bg-white/16 text-brand-950"
               : "card-icon-frame card-accent-ink"
@@ -104,7 +173,8 @@ export function NavCard({
         </div>
       )}
 
-      {/* Título y descripción */}
+      {/* Título y descripción. La línea que se alarga bajo el título es el
+          `::after` de este `h3` (CSS), no un elemento más. */}
       <div className="relative mt-auto max-w-[76%]">
         <h3
           className={cn(
@@ -126,23 +196,25 @@ export function NavCard({
         )}
       </div>
 
-      {/* Pie: flecha + píldora */}
+      {/* Pie: dial + píldora */}
       <div className="relative mt-5 flex items-center gap-3">
         <span
           className={cn(
-            "grid h-9 w-9 place-items-center rounded-full border text-[13px]",
+            "nc-dial-btn relative grid h-9 w-9 place-items-center rounded-full border text-[13px]",
             hero
               ? "card-arrow border-white bg-white text-brand-700 group-hover:scale-105 dark:bg-white dark:text-brand-800"
               /* `card-arrow` / `card-arrow-on` llevan relleno, glifo y relieve
                  como un solo par de utilidades, y `--card-accent` ya viene
-                 puesto en la raíz de la tarjeta: aquí no hace falta el `style`
-                 en línea que antes fijaba el relleno al 9% y lo dejaba fijo en
-                 hover. El glifo oscuro conserva contraste en todos los acentos
-                 del panel y el círculo toma el color de la tarjeta. */
+                 puesto en la raíz de la tarjeta. El glifo oscuro conserva
+                 contraste en todos los acentos del panel. */
               : "card-arrow group-hover:card-arrow-on group-hover:scale-105"
           )}
         >
-          <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-[1px]" />
+          {/* Anillo que se dibuja alrededor del botón al hover/foco. */}
+          <svg className="nc-dial" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+            <circle cx="20" cy="20" r="18.5" pathLength="1" />
+          </svg>
+          <ArrowRight className="nc-arrow-glyph h-4 w-4" />
         </span>
         {badge != null &&
           (hero ? (

@@ -5578,3 +5578,545 @@ a.button:not([class*="scale"]):focus-visible {
   .ac-st-mark { animation: none; stroke-dashoffset: 0; }
   .ac-st-dot { animation: none; opacity: 1; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NAVCARD · «APERTURE» — las cinco tarjetas del bento del panel y las
+   tarjetas de formularios (`FormCard`: «Tus formularios» y Mis Formularios)
+   ───────────────────────────────────────────────────────────────────────────
+   Todo cuelga de `.dashboard-nav-card` (NavCard.jsx y FormCard.jsx), así que
+   la utilidad compartida `card-surface` y las tarjetas de estadísticas
+   (`StatCard`) NO cambian. Va sin
+   capa a propósito: gana a las utilidades de Tailwind (que viven en
+   `@layer utilities`) sin depender del orden ni de la especificidad.
+
+   Tres planos de profundidad + luz que reacciona al cursor:
+     PROFUNDIDAD  inclinación 3D de ±4.5° y parallax por capas con la propiedad
+                  `translate` (que se compone con el `scale`/`rotate` que ya
+                  ponen las utilidades, sin pisarlos): el abanico del fondo va
+                  CONTRA el cursor; el icono y el dial, A FAVOR.
+     FOIL         `.nc-foil`: banda especular ligada a `--nc-fx` (posición X del
+                  cursor) con una segunda línea de cáustica. En la insignia
+                  cruza sola cada pocos segundos (`--nc-fx` registrada, animada).
+     FOCO         `::before`: foco radial bajo el cursor. `.nc-dots`: cuadrícula
+                  «de plano» revelada bajo el cursor.
+     FILO         `::after` (el aro de `card-surface`): un haz recorre el borde
+                  con un ángulo registrado (`--nc-angle`) y una intensidad
+                  registrada (`--nc-beam`) que se enciende y se apaga suave.
+     DETALLES     marcas de esquina tipo visor, barra de luz lateral, satélite
+                  en órbita alrededor del icono, línea que se alarga bajo el
+                  título, dial magnético (flecha ↗→→ y anillo que se dibuja).
+
+   Hover y foco de teclado producen el MISMO estado (`:is(:hover, :focus-visible)`).
+   Lo que lee el QA de acento (`background-color` inline y `color` de
+   `.card-icon`) no se toca. Todo el color sale de `--card-accent` / `--fg`
+   (la insignia usa blanco). Movimiento reducido: sin inclinación, parallax,
+   haz, barrido ni transiciones. */
+@property --nc-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --nc-spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --nc-beam {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --nc-fx {
+  syntax: "<percentage>";
+  initial-value: -40%;
+  inherits: true;
+}
+
+.dashboard-nav-card {
+  /* Reposo: cursor «fuera» de la tarjeta, sin inclinación ni parallax. El JSX
+     pisa estas variables en línea y las borra al salir. */
+  --nc-mx: -240px;
+  --nc-my: -240px;
+  --nc-rx: 0deg;
+  --nc-ry: 0deg;
+  --nc-px: 0;
+  --nc-py: 0;
+  --nc-beam: 0;
+
+  transition:
+    transform 420ms var(--ease-premium),
+    box-shadow var(--transition-slow) var(--ease-premium),
+    border-color var(--transition-fast) ease,
+    background-color var(--transition-fast) ease,
+    --nc-beam 600ms var(--ease-premium);
+}
+
+/* La insignia mantiene un hilo de luz en el filo incluso en reposo. Va ANTES
+   de la regla de hover: misma especificidad, gana la última. */
+.dashboard-nav-card[data-variant="hero"] {
+  --nc-beam: 0.4;
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) {
+  --nc-beam: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-nav-card:hover {
+    transform: perspective(1100px) translateY(-5px) rotateX(var(--nc-rx)) rotateY(var(--nc-ry));
+  }
+}
+
+.dashboard-nav-card:active {
+  transform: perspective(1100px) translateY(-2px) scale(0.992);
+}
+
+/* ── Profundidad: tres planos con `translate` ─────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-nav-card:hover .nc-layer-decor {
+    translate: calc(var(--nc-px) * -12px) calc(var(--nc-py) * -9px);
+  }
+
+  .dashboard-nav-card:hover .card-icon {
+    translate: calc(var(--nc-px) * 7px) calc(var(--nc-py) * 6px);
+  }
+
+  .dashboard-nav-card:hover .nc-dial-btn {
+    translate: calc(var(--nc-px) * 4px) calc(var(--nc-py) * 3px);
+  }
+}
+
+/* ── Foco que sigue al cursor ─────────────────────────────────────────── */
+.dashboard-nav-card::before {
+  background:
+    radial-gradient(340px circle at var(--nc-mx) var(--nc-my),
+      color-mix(in srgb, var(--card-accent) 22%, transparent),
+      transparent 64%) no-repeat;
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+
+.dashboard-nav-card:hover::before {
+  background-position: 0 0;
+  opacity: 1;
+}
+
+.dark .dashboard-nav-card::before {
+  background-image: radial-gradient(340px circle at var(--nc-mx) var(--nc-my),
+      color-mix(in srgb, var(--card-accent) 30%, transparent),
+      transparent 64%);
+}
+
+.dashboard-nav-card[data-variant="hero"]::before,
+.dark .dashboard-nav-card[data-variant="hero"]::before {
+  background-image: radial-gradient(360px circle at var(--nc-mx) var(--nc-my),
+      rgb(255 255 255 / 0.3),
+      transparent 62%);
+}
+
+/* ── Foil: banda especular ligada al cursor ───────────────────────────── */
+.nc-foil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: soft-light;
+  background:
+    linear-gradient(112deg,
+      transparent calc(var(--nc-fx) - 22%),
+      rgb(255 255 255 / 0.95) var(--nc-fx),
+      transparent calc(var(--nc-fx) + 22%)),
+    linear-gradient(112deg,
+      transparent calc(var(--nc-fx) + 28%),
+      rgb(255 255 255 / 0.55) calc(var(--nc-fx) + 30%),
+      transparent calc(var(--nc-fx) + 33%));
+  transition: opacity 420ms ease;
+}
+
+.dashboard-nav-card:hover .nc-foil {
+  opacity: 1;
+}
+
+.dark .nc-foil {
+  mix-blend-mode: overlay;
+}
+
+.dark .dashboard-nav-card:hover .nc-foil {
+  opacity: 0.55;
+}
+
+/* Insignia: el foil cruza sola cada pocos segundos y, con el cursor encima,
+   pasa a seguirlo (la animación se retira y manda `--nc-fx` del JSX). */
+.dashboard-nav-card[data-variant="hero"] .nc-foil {
+  opacity: 1;
+  animation: nc-sweep 9s ease-in-out 1.2s infinite;
+}
+
+.dashboard-nav-card[data-variant="hero"]:hover .nc-foil {
+  animation: none;
+}
+
+@keyframes nc-sweep {
+  0% {
+    --nc-fx: -40%;
+  }
+
+  42%,
+  100% {
+    --nc-fx: 140%;
+  }
+}
+
+/* ── Cuadrícula «de plano», revelada bajo el cursor ───────────────────── */
+.nc-dots {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px,
+      color-mix(in srgb, var(--card-accent) 34%, transparent) 1px,
+      transparent 1.5px);
+  background-size: 18px 18px;
+  -webkit-mask-image:
+    radial-gradient(150px circle at var(--nc-mx) var(--nc-my), #000, transparent 72%),
+    radial-gradient(72% 62% at 0% 0%, rgb(0 0 0 / 0.5), transparent 72%);
+  mask-image:
+    radial-gradient(150px circle at var(--nc-mx) var(--nc-my), #000, transparent 72%),
+    radial-gradient(72% 62% at 0% 0%, rgb(0 0 0 / 0.5), transparent 72%);
+}
+
+.dashboard-nav-card[data-variant="hero"] .nc-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.5) 1px, transparent 1.5px);
+}
+
+/* ── Filo: haz de luz que recorre el borde ────────────────────────────── */
+.dashboard-nav-card::after {
+  background:
+    conic-gradient(from var(--nc-angle),
+      transparent 0 56%,
+      color-mix(in srgb, var(--card-accent) calc(var(--nc-beam) * 85%), transparent) 74%,
+      color-mix(in srgb,
+        color-mix(in srgb, #ffffff 60%, var(--card-accent)) calc(var(--nc-beam) * 95%),
+        transparent) 81%,
+      transparent 92% 100%),
+    linear-gradient(145deg,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-a), transparent) 0%,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-b), transparent) 36%,
+      transparent 62%,
+      color-mix(in srgb, var(--card-accent) var(--cs-ring-c), transparent) 100%);
+  animation: nc-orbit 3.6s linear infinite paused;
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible)::after {
+  animation-play-state: running;
+}
+
+.dashboard-nav-card[data-variant="hero"]::after {
+  background:
+    conic-gradient(from var(--nc-angle),
+      transparent 0 56%,
+      rgb(255 255 255 / calc(var(--nc-beam) * 0.55)) 76%,
+      rgb(255 255 255 / calc(var(--nc-beam) * 0.95)) 82%,
+      transparent 93% 100%),
+    linear-gradient(145deg,
+      rgb(255 255 255 / 0.5) 0%,
+      rgb(255 255 255 / 0.12) 36%,
+      transparent 62%,
+      rgb(255 255 255 / 0.28) 100%);
+}
+
+@keyframes nc-orbit {
+  to {
+    --nc-angle: 360deg;
+  }
+}
+
+/* ── Marcas de esquina y barra de luz del borde ───────────────────────── */
+.nc-ticks {
+  --nc-tick: color-mix(in srgb, var(--card-accent) 82%, var(--fg));
+  position: absolute;
+  inset: 20px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 0 0 / 10px 1px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 0 0 / 1px 10px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 0 / 10px 1px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 0 / 1px 10px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 0 100% / 10px 1px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 0 100% / 1px 10px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 100% / 10px 1px no-repeat,
+    linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 100% / 1px 10px no-repeat;
+  transition:
+    inset 520ms var(--ease-premium),
+    opacity 380ms ease;
+}
+
+.dashboard-nav-card[data-variant="hero"] .nc-ticks {
+  --nc-tick: rgb(255 255 255 / 0.85);
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .nc-ticks {
+  inset: 12px;
+  opacity: 0.8;
+}
+
+.nc-edge {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 1;
+  width: 3px;
+  height: 46%;
+  pointer-events: none;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, transparent, var(--card-accent), transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--card-accent) 80%, transparent);
+  transform: translateY(-50%) scaleY(0);
+  transition: transform 520ms var(--ease-premium);
+}
+
+.dashboard-nav-card[data-variant="hero"] .nc-edge {
+  background: linear-gradient(180deg, transparent, #ffffff, transparent);
+  box-shadow: 0 0 16px rgb(255 255 255 / 0.7);
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .nc-edge {
+  transform: translateY(-50%) scaleY(1);
+}
+
+/* ── El icono: elevación + satélite en órbita ─────────────────────────── */
+.dashboard-nav-card .card-icon {
+  transition:
+    transform 480ms var(--ease-spring),
+    translate 380ms var(--ease-premium),
+    box-shadow 380ms var(--ease-premium);
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .card-icon {
+  transform: translateY(-2px) rotate(-5deg) scale(1.06);
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 72%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 7%, transparent),
+    0 12px 26px -10px color-mix(in srgb, var(--card-accent) 65%, transparent);
+}
+
+/* Aro con un satélite luminoso que gira alrededor del icono. */
+.dashboard-nav-card .card-icon::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: calc(var(--radius-2xl) + 6px);
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(from var(--nc-spin),
+      transparent 0 60%,
+      color-mix(in srgb, var(--card-accent) 70%, transparent) 82%,
+      color-mix(in srgb, #ffffff 70%, var(--card-accent)) 90%,
+      transparent 91% 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  animation: nc-spin 2.8s linear infinite paused;
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .card-icon::after {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.dashboard-nav-card[data-variant="hero"] .card-icon::after {
+  background: conic-gradient(from var(--nc-spin),
+      transparent 0 60%,
+      rgb(255 255 255 / 0.55) 82%,
+      #ffffff 90%,
+      transparent 91% 100%);
+}
+
+@keyframes nc-spin {
+  to {
+    --nc-spin: 360deg;
+  }
+}
+
+/* ── Línea que se alarga bajo el título ───────────────────────────────── */
+.dashboard-nav-card h3 {
+  position: relative;
+}
+
+.dashboard-nav-card h3::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(100% + 3px);
+  width: 1.25rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--card-accent), transparent);
+  opacity: 0.55;
+  transition:
+    width 620ms var(--ease-premium),
+    opacity 380ms ease;
+}
+
+.dashboard-nav-card[data-variant="hero"] h3::after {
+  background: linear-gradient(90deg, #ffffff, transparent);
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) h3::after {
+  width: 3.25rem;
+  opacity: 1;
+}
+
+/* ── El dial: magnético, flecha que gira, anillo que se dibuja ────────── */
+.dashboard-nav-card .nc-dial-btn {
+  transition:
+    background-color var(--transition-slow) var(--ease-premium),
+    color var(--transition-slow) var(--ease-premium),
+    border-color var(--transition-fast) ease,
+    box-shadow var(--transition-slow) var(--ease-premium),
+    translate 360ms var(--ease-premium),
+    scale 360ms var(--ease-spring);
+}
+
+.nc-dial {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.nc-dial circle {
+  fill: none;
+  stroke: var(--card-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  /* En reposo oculto del todo: un trazo de longitud cero con extremo redondo
+     deja un punto visible arriba del botón. */
+  opacity: 0;
+  transition:
+    stroke-dashoffset 820ms var(--ease-premium),
+    opacity 200ms ease;
+}
+
+.dashboard-nav-card[data-variant="hero"] .nc-dial circle {
+  stroke: #ffffff;
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .nc-dial circle {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.nc-arrow-glyph {
+  transform: rotate(-45deg);
+  transition: transform 520ms var(--ease-spring);
+}
+
+.dashboard-nav-card:is(:hover, :focus-visible) .nc-arrow-glyph {
+  transform: rotate(0deg) translateX(1px);
+}
+
+/* La píldora gana un punto de acento con halo. */
+.dashboard-nav-card .card-pill::before {
+  content: "";
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--card-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 18%, transparent);
+}
+
+/* ── Foco interior: las tarjetas de formularios (`FormCard`) no son un botón,
+   el foco de teclado vive dentro (título, estrella, menú…), así que
+   `:focus-within` enciende el mismo estado que el hover. En las `NavCard` el
+   botón ya era `:focus-visible`; esto no les cambia nada. ──────────────── */
+.dashboard-nav-card:focus-within {
+  --nc-beam: 1;
+}
+
+.dashboard-nav-card:focus-within::after {
+  animation-play-state: running;
+}
+
+.dashboard-nav-card:focus-within .nc-ticks {
+  inset: 12px;
+  opacity: 0.8;
+}
+
+.dashboard-nav-card:focus-within .nc-edge {
+  transform: translateY(-50%) scaleY(1);
+}
+
+.dashboard-nav-card:focus-within h3::after {
+  width: 3.25rem;
+  opacity: 1;
+}
+
+/* ── Táctil: sin hover real, las marcas quedan en reposo visible ──────── */
+@media (hover: none) {
+  .nc-ticks {
+    inset: 14px;
+    opacity: 0.4;
+  }
+
+  .nc-edge {
+    transform: translateY(-50%) scaleY(0.6);
+  }
+}
+
+/* ── Movimiento reducido ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+
+  .dashboard-nav-card,
+  .dashboard-nav-card::before,
+  .dashboard-nav-card .card-icon,
+  .dashboard-nav-card .card-icon::after,
+  .dashboard-nav-card .nc-dial-btn,
+  .dashboard-nav-card h3::after,
+  .nc-foil,
+  .nc-ticks,
+  .nc-edge,
+  .nc-dial circle,
+  .nc-arrow-glyph {
+    transition: none;
+  }
+
+  .dashboard-nav-card::after,
+  .dashboard-nav-card .card-icon::after,
+  .dashboard-nav-card[data-variant="hero"] .nc-foil {
+    animation: none;
+  }
+
+  .dashboard-nav-card:hover,
+  .dashboard-nav-card:active {
+    transform: none;
+  }
+
+  .dashboard-nav-card:hover .nc-layer-decor,
+  .dashboard-nav-card:hover .card-icon,
+  .dashboard-nav-card:hover .nc-dial-btn {
+    translate: none;
+  }
+
+  .dashboard-nav-card:is(:hover, :focus-visible) .card-icon {
+    transform: none;
+  }
+}

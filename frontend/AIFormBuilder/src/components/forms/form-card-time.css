@@ -1,0 +1,63 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Badge de tiempo relativo de las tarjetas de formularios (`FormCard`).
+
+   Espejo exacto del badge de la bandeja de entrada (`.ix-time` +
+   `.ix-time-dot` de `src/pages/inbox.css`): píldora tintada en el color
+   primordial con brillo superior, borde de luz y punto pulsante. Mismos
+   valores uno a uno; solo cambian el nombre de clase y el selector de
+   hover — en la bandeja la fila es un <button> (`.ix-row`), aquí la
+   raíz de la tarjeta (`.dashboard-nav-card`, con `:focus-within` como
+   el bloque Aperture de `index.css`).
+
+   El token `--ix-primary` vive en `inbox.css`, que no se carga en las
+   páginas de formularios, así que el color se escribe literal
+   (`#001eff`, su mismo valor). Los tokens `--surface` y
+   `--ease-premium` se heredan de `index.css`, igual que en la bandeja.
+
+   No se replica la ocultación <640 px de la bandeja: allí obedece a la
+   fila estrecha de respuestas; en la tarjeta el tiempo se ve siempre.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.form-card-time {
+  display: inline-flex; align-items: center; gap: 0.45rem; flex: none;
+  padding: 0.34rem 0.72rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.15;
+  white-space: nowrap; color: #001eff;
+  background: linear-gradient(135deg, color-mix(in srgb, #001eff 17%, var(--surface)), color-mix(in srgb, #001eff 7%, var(--surface)));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #001eff 30%, transparent),
+    0 6px 16px -10px color-mix(in srgb, #001eff 55%, transparent);
+  transition: box-shadow 0.25s var(--ease-premium);
+}
+.dark .form-card-time {
+  color: color-mix(in srgb, #001eff 55%, #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, #001eff 27%, transparent), color-mix(in srgb, #001eff 12%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #001eff 42%, transparent),
+    0 6px 16px -10px color-mix(in srgb, #001eff 60%, transparent);
+}
+.dashboard-nav-card:hover .form-card-time,
+.dashboard-nav-card:focus-within .form-card-time {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #001eff 55%, transparent),
+    0 8px 20px -10px color-mix(in srgb, #001eff 65%, transparent);
+}
+.form-card-time-dot {
+  width: 0.42rem; height: 0.42rem; flex: none; border-radius: 999px;
+  background: #001eff;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #001eff 45%, transparent);
+  animation: form-card-time-pulse 2.4s ease-out infinite;
+}
+@keyframes form-card-time-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, #001eff 45%, transparent); }
+  70% { box-shadow: 0 0 0 0.45rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-card-time-dot { animation: none; }
+  .form-card-time { transition: none; }
+}

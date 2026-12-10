@@ -24,7 +24,8 @@ import { Card } from "../ui/Card.jsx";
 import { Badge } from "../ui/Feedback.jsx";
 import { Dropdown, MenuItem, MenuDivider } from "../ui/Dropdown.jsx";
 import { cn, hexToRgba } from "@/shared/skills";
-import { TimeBadge } from "../ui/TimeBadge.jsx";
+import { TimeAgo } from "../ui/TimeAgo.jsx";
+import "./form-card-time.css";
 import { accents } from "@/shared/styles/tokens";
 import { formCardAccent } from "../../lib/formCardAccent.js";
 import { CardDecor } from "../dashboard/CardDecor.jsx";
@@ -113,16 +114,57 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
     toast.success(t("publicLinkCopied"));
   };
 
+  /* Mismo seguimiento del cursor que `NavCard` (bloque «Aperture» de
+     `index.css`): el puntero escribe las variables `--nc-*` directamente en
+     el nodo de la tarjeta —sin estado ni renders— y alimenta la inclinación
+     3D, el parallax por capas, el foco y el foil. Solo con ratón; al salir se
+     borran y el CSS vuelve a reposo. Va con `currentTarget` porque la raíz la
+     pinta `Card`, que no reenvía `ref`. */
+  const handlePointerMove = (event) => {
+    if (event.pointerType !== "mouse") return;
+    const el = event.currentTarget;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    el.style.setProperty("--nc-mx", `${x}px`);
+    el.style.setProperty("--nc-my", `${y}px`);
+    // −1…1 desde el centro: inclinación y parallax. `--nc-fx` es la posición
+    // (en %) del destello especular.
+    const px = (x / rect.width - 0.5) * 2;
+    const py = (y / rect.height - 0.5) * 2;
+    el.style.setProperty("--nc-px", px.toFixed(3));
+    el.style.setProperty("--nc-py", py.toFixed(3));
+    el.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
+    el.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
+    el.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+  };
+
+  const handlePointerLeave = (event) => {
+    const el = event.currentTarget;
+    ["--nc-mx", "--nc-my", "--nc-rx", "--nc-ry", "--nc-px", "--nc-py", "--nc-fx"].forEach((name) =>
+      el.style.removeProperty(name)
+    );
+  };
+
   return (
     <Card
-      hover
       data-testid="form-card"
+      data-variant="tile"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       /* El acento vive en la tarjeta, no en cada capa: el mesh, el filo y el
          glow del hover salen de aquí. Es lo que hace que estas tarjetas y las
-         seis del panel se comporten igual sin código repetido. */
-      style={{ "--card-accent": accent }}
+         del panel se comporten igual sin código repetido. La clase
+         `dashboard-nav-card` suma el sistema «Aperture» de las cinco del
+         bento (inclinación, foil, haz del filo, marcas de esquina…) sobre
+         este mismo acento —`formCardAccent`, sin cambiar la filosofía de
+         color—, y hace innecesario el `hover` de `Card`, cuya elevación ya
+         trae el bloque Aperture. El menú sigue montándose en portal, fuera
+         de esta raíz. */
+      style={{ "--accent": accent, "--card-accent": accent }}
       className={cn(
-        "group relative flex flex-col overflow-visible",
+        "dashboard-nav-card group relative flex flex-col overflow-visible",
         menuOpen && "z-30"
       )}
     >
@@ -132,6 +174,18 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px opacity-0 transition-opacity duration-500 group-hover:opacity-100"
         style={{ background: `linear-gradient(90deg, transparent, ${accent} 50%, transparent)` }}
       />
+
+      {/* Capas «Aperture» de las `NavCard` (CSS en `index.css`): cuadrícula de
+          puntos revelada bajo el cursor, banda especular ligada a su
+          posición, marcas de esquina tipo visor y barra de luz del borde
+          izquierdo. El foco radial y el haz del filo van en los `::before` /
+          `::after` de `.dashboard-nav-card`, y el mesh/grano/filo ya los pone
+          `Card` vía `CardSurface`. Solo decoración: el contenido y las
+          acciones de la tarjeta no cambian. */}
+      <span aria-hidden="true" className="nc-dots" />
+      <span aria-hidden="true" className="nc-foil" />
+      <span aria-hidden="true" className="nc-ticks" />
+      <span aria-hidden="true" className="nc-edge" />
 
       {/* Cabecera — hero con degradado + mesh + grano + motivo */}
       <div className="relative h-28 w-full overflow-hidden rounded-t-[var(--card-radius)]">
@@ -148,8 +202,9 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             utilidades y mismo acento que el panel. */}
         <div aria-hidden className="card-mesh pointer-events-none absolute inset-0" />
         <div aria-hidden className="card-grain pointer-events-none absolute inset-0" />
-        {/* El motivo "respira" al hover de la tarjeta */}
-        <div className="pointer-events-none absolute -bottom-3 right-1 opacity-60 transition-all duration-700 ease-out group-hover:-rotate-6 group-hover:scale-110 group-hover:opacity-90">
+        {/* El motivo "respira" al hover de la tarjeta y, con `nc-layer-decor`,
+            además se mueve CONTRA el cursor (parallax del bloque Aperture). */}
+        <div className="nc-layer-decor pointer-events-none absolute -bottom-3 right-1 opacity-60 transition-all duration-700 ease-out group-hover:-rotate-6 group-hover:scale-110 group-hover:opacity-90">
           <CardDecor variant={strip.decor} color={accent} className="h-32 w-32 drop-shadow-[0_2px_10px_rgba(16,24,40,0.10)]" />
         </div>
         {/* línea divisoria con degradado de acento */}
@@ -197,12 +252,20 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             min-w-0 + break-words dejan que envuelva y que una palabra suelta
             (un id, una URL) no desborde ni empuje el kebab fuera de la tarjeta.
           */}
-          <button
-            onClick={() => navigate(ro ? publicFormPath(form.slug) : builderPath(language, form._id, {}, entityCode))}
-            className="min-w-0 break-words text-left text-[15px] font-bold tracking-tight text-ink transition-colors hover:text-brand-600 dark:hover:text-brand-300"
-          >
-            {form.title}
-          </button>
+          {/* El `h3` es el que lee el bloque Aperture para la línea de acento
+              que se alarga bajo el título al hover/foco; el botón conserva el
+              mismo destino, tamaño y envoltura de palabras de siempre. Al
+              pasar el ratón por encima del título, su texto se tiñe del color
+              primordial #001eff (en oscuro, aclarado con blanco vía color-mix
+              para mantener el contraste, como en la bandeja de entrada). */}
+          <h3 className="relative min-w-0 flex-1">
+            <button
+              onClick={() => navigate(ro ? publicFormPath(form.slug) : builderPath(language, form._id, {}, entityCode))}
+              className="w-full min-w-0 break-words text-left text-[15px] font-bold leading-snug tracking-tight text-ink transition-colors hover:text-[#001eff] dark:hover:text-[color-mix(in_srgb,#001eff_55%,#fff)]"
+            >
+              {form.title}
+            </button>
+          </h3>
 
           {/*
             Kebab accesible:
@@ -261,8 +324,9 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
           )}
         </div>
 
-        {/* Descripción entera: sin line-clamp ni alto mínimo. */}
-        <p className="mt-1.5 break-words text-sm leading-relaxed text-ink-muted">
+        {/* Descripción entera: sin line-clamp ni alto mínimo. El margen deja
+            respirar la línea del `h3` (bloque Aperture) sobre el texto. */}
+        <p className="mt-3 break-words text-sm leading-relaxed text-ink-muted">
           {form.description || t("noDescription")}
         </p>
 
@@ -287,7 +351,14 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             <Eye className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" aria-hidden="true" />
             <span aria-label={`${form.views || 0} ${t("views") ?? "views"}`}>{form.views || 0}</span>
           </span>
-          <span className="ml-auto truncate text-ink-muted"><TimeBadge date={form.updatedAt} /></span>
+          {/* Tiempo relativo con el mismo badge de la bandeja de entrada
+              (`.ix-time`): píldora tintada en #001eff con punto pulsante
+              (`form-card-time.css`), en vez del `TimeBadge` sólido
+              compartido, que queda para el resto del sitio. */}
+          <span className="form-card-time ml-auto">
+            <span className="form-card-time-dot" aria-hidden="true" />
+            <TimeAgo date={form.updatedAt} />
+          </span>
         </div>
 
         {/* Botón de estadísticas — pie de la tarjeta */}
