@@ -1,5 +1,136 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-10 — Respuestas: riel izquierdo premium en ambos detalles
+
+**Objetivo (petición del usuario):** dar un diseño mucho más moderno, profesional y premium a la sección izquierda de las respuestas (la columna de numeración de cada respuesta en el detalle).
+
+**Cambios (solo presentación, sin datos ni textos nuevos):**
+- `src/components/responses/AnswerItem.jsx` (detalle por formulario, el que usa `Responses.jsx`) — se sustituye el círculo de número flotante sobre la tarjeta por una columna índice integrada (`.ans-rail`): la tarjeta es ahora un flex de dos zonas, riel izquierdo fijo y contenido a la derecha.
+- `src/components/responses/answer-item.css` (nuevo, importado por `AnswerItem.jsx`) — el riel: nodo numerado en capas (núcleo degradado de marca, brillo superior, anillo y halo), conector horizontal hasta el divisor, espina vertical con degradado que desciende ocupando el alto de la tarjeta y viñeta rombo de cierre. Hover/foco: el nodo crece con resplandor y la tarjeta refuerza borde y sombra. Se importa con tokens `--color-brand-*` del sitio, no hex de marca nuevos.
+- `src/pages/Inbox.jsx` + `src/pages/inbox.css` (detalle de la bandeja) — el mismo lenguaje visual en su línea de tiempo: pista continua tenue tras toda la secuencia, haz por tramo con resplandor, nodo más grande en capas con conector a la tarjeta, rombo con luz al hover y aparición en cascada del nodo (respeta `prefers-reduced-motion`).
+- **Estado respondido/sin responder:** en ambos detalles el riel comunica si la pregunta quedó en blanco — respondido = nodo lleno en degradado; sin responder = nodo hueco con anillo interior y espina/haz atenuados (`data-state="answered"|"empty"` en la bandeja, `.ans-item--empty` en el detalle por formulario).
+- `qa/inbox-local-components.test.js` — aserciones nuevas del contrato del riel en ambos detalles.
+
+**Verificación:** `qa/inbox-local-components + localized-stored-labels + superadmin-pages-i18n` 22 pass / 1 fail (el preexistente de `settings`) · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline).
+
+### 2026-12-10 — Respuestas: los nombres de pregunta guardados («Edad», «¿Cuál es su género?», «Provincia», «Municipio»…) se localizan con `LanguageContext`
+
+**Objetivo (petición del usuario):** quedaban nombres fijos de preguntas sin integrar con `LanguageContext` —«Edad», «Cuál es su género», «Provincia», «Municipio»— en la sección de respuestas.
+
+**Causa raíz:** las etiquetas viajan guardadas en el formulario/respuesta con el idioma de creación (plantillas e IA) y el detalle las pintaba tal cual, sin pasarlas por el idioma activo. El desglose de estadísticas ya resolvía un caso (etiqueta igual al defecto en inglés de `FIELD_DEFS`), pero las etiquetas de plantilla en español y las frases-pregunta no tenían tratamiento.
+
+**Cambios (solo frontend, 6 archivos):**
+- `src/lib/i18n.js` — nuevo `localizedStoredLabel(label, type, t)`: (1) si la etiqueta es una conocida de plantilla/diccionario (en cualquiera de los dos idiomas, con comparación insensible a mayúsculas, tildes y signos ¿?¡!), se muestra con su clave de `LanguageContext`; (2) si sigue siendo el defecto de su tipo en `FIELD_DEFS`, se muestra el nombre de tipo localizado (`field_<type>`); (3) una pregunta redactada por la persona se respeta tal cual. Sin etiqueta, cae al nombre de tipo localizado.
+- `src/contexts/LanguageContext.jsx` — 18 claves `label*` en inglés y español junto a los `field_*`: `labelAge`, `labelGenderQuestion`, `labelAgeQuestion`, `labelName`, `labelFullName`, `labelLastName`, `labelMobilePhone`, `labelFullAddress`, `labelCity`, `labelPostalCode`, `labelCountry`, `labelDateOfBirth`, `labelSex`, `labelOccupation`, `labelCompany`, `labelPosition`, `labelComments`, `labelObservations`. («Provincia»/«Municipio»/«Género» reutilizan `field_province`/`field_municipality`/`field_gender` ya existentes.)
+- `src/pages/Inbox.jsx` (AnswerItem integrado), `src/components/responses/AnswerItem.jsx` (detalle por formulario, cubre `Responses.jsx`) y `src/components/analytics/QuestionChart.jsx` (desglose, sustituye la comparación anterior) — la etiqueta visible sale de `localizedStoredLabel`. Sin cambios de datos: lo guardado no se modifica, solo cambia lo mostrado.
+- `qa/localized-stored-labels.test.js` — prueba nueva construyendo `t` desde el propio `LanguageContext.jsx`: los cuatro ejemplos del usuario en ambos idiomas, defectos en inglés guardados, defectos por tipo y respeto a preguntas redactadas.
+- `qa/superadmin-pages-i18n.test.js` — aserción al nuevo marcado.
+
+**Alcance:** la exportación CSV del backend conserva las etiquetas guardadas (dato histórico); solo se localiza lo mostrado en pantalla.
+
+**Verificación:** sonda real en ambos idiomas (Edad→Age/Edad, ¿Cuál es su género?→What is your gender?, Provincia→Province/Provincia, Municipio→Municipality/Municipio, pregunta libre intacta) · `qa/localized-stored-labels + inbox-local-components + superadmin-pages-i18n` 21 pass / 1 fail (el preexistente de `settings`) · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline).
+
+### 2026-12-10 — Respuestas: sin textos fijos fuera de `LanguageContext`
+
+**Objetivo (petición del usuario):** en la sección de respuestas (detalle de la bandeja y detalle por formulario) aparecían textos fijos no integrados en `LanguageContext`; había que arreglarlo.
+
+**Auditoría:** todas las claves `t("…")` directas e indirectas (tipos de campo) ya existían en ambos idiomas. Los literales visibles eran cinco: el «Yes»/«No» de las respuestas booleanas (en las dos copias de `answerDisplay`), el «Anonymous» de reserva en `Responses.jsx`, el «Unknown» de reserva del dispositivo y los `alt` «Foto de …»/«Foto de perfil» de Avatar (integrado y compartido), más el «Untitled form» de reserva del backend de la bandeja.
+
+**Cambios (8 archivos):**
+- `src/contexts/LanguageContext.jsx` — claves nuevas `profilePhoto` y `photoOf` («Photo of {name}») en inglés y español, junto a `yes`/`no`.
+- `src/lib/responseDisplay.js` y la copia integrada en `src/pages/Inbox.jsx` — `answerDisplay(answer, t)`: el booleano se pinta con `t("yes")`/`t("no")` (las claves ya existían); el inglés queda solo como respaldo si un llamador no pasa `t`. Todos los llamadores de la sección pasan `t` (detalle de bandeja, extracto de tarjeta, `AnswerItem` compartido y tabla de `Responses.jsx` vía `formatValue(a, t)`).
+- `src/pages/Responses.jsx` — la identidad de reserva usa `t("anonymous")` y el respaldo de `shortUA` usa `t("unknownBrowser")` (los nombres de navegador/sistema son nombres propios, iguales en ambos idiomas).
+- `src/components/ui/Avatar.jsx` y el Avatar integrado en `Inbox.jsx` — el `alt` usa `t("photoOf", { name })` / `t("profilePhoto")`.
+- `backend/services/insights.service.js` — `getInbox` ya no fija «Untitled form»: devuelve `formTitle: ""` y la bandeja muestra `t("untitledForm")` (clave existente) en chips, píldora de la tarjeta y subtítulo del drawer.
+- `qa/inbox-local-components.test.js` — prueba nueva que fija la ausencia de esos literales y la presencia de las claves; `qa/superadmin-pages-i18n.test.js` actualizado al nuevo marcado.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js qa/superadmin-pages-i18n.test.js` 17 pass / 1 fail (el preexistente de `settings`) · backend `inbox-all-questions` 5/5 y `node --check` 0 · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO.
+
+### 2026-12-10 — Bandeja de entrada: el detalle muestra TODAS las preguntas del formulario, contestadas o no
+
+**Objetivo (petición del usuario):** en un formulario de muchas preguntas, el detalle de la bandeja solo enseñaba las primeras; se deben mostrar todas las preguntas con sus respectivas respuestas.
+
+**Causa raíz:** lo guardado en cada respuesta solo contiene lo contestado y visible al enviar (`submitResponse` en `backend/services/response.service.js` omite las vacías —`if (isEmpty) continue`— y las ocultas por condición), y el detalle de la bandeja pintaba `answers` tal cual, sin las preguntas del formulario. La página de respuestas por formulario (`Responses.jsx`) no tenía el problema porque ya cruzaba las preguntas del formulario con las respuestas.
+
+**Cambios (3 archivos):**
+- `backend/services/insights.service.js` — nueva `mergeInboxAnswers(stored, questions)`: cruza las preguntas actuales del formulario (sin tipos estáticos) con lo guardado, en el orden del formulario; lo no contestado viaja con `value: null` (el detalle lo pinta como «sin respuesta» con su viñeta hueca) y las respuestas huérfanas de preguntas borradas se conservan al final. `getInbox` aplica la fusión al mapear cada respuesta; la búsqueda sigue operando sobre lo guardado antes de fusionar. Sin cambios de persistencia ni de analítica.
+- `backend/qa/inbox-all-questions.test.js` — 5 pruebas de la fusión: orden y completitud, exclusión de tipos estáticos, preservación tal cual (incl. `otherText`), huérfanas al final y entradas inválidas.
+- `frontend/AIFormBuilder/src/pages/Inbox.jsx` — el cuerpo del drawer gana `overscroll-contain` para desplazarse por todas las tarjetas sin encadenar al fondo. El detalle ya sabía pintar el vacío (`AnswerItem`) y numerar por su índice real, así que con la fusión cada pregunta muestra su número correcto (1…N).
+
+**Verificación:** `node --test qa/inbox-all-questions.test.js` 5/5 · `node --check backend/services/insights.service.js` 0 · `node --test backend/qa/analytics-question-totals.test.js` (junto a la nueva) 9/9 · frontend `qa/inbox-local-components.test.js` 10/10 · `build` 0.
+
+### 2026-12-10 — Bandeja de entrada: el detalle de respuestas del drawer como línea de tiempo premium con viñetas
+
+**Objetivo (petición del usuario):** rediseñar la sección de respuestas de cada formulario que se abre al hacer clic en una tarjeta (el drawer lateral), con un diseño super bonito, moderno y premium, separando con viñetas las distintas respuestas por pregunta, elegante y creativo, tomando como referencia el nuevo diseño de la bandeja.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/pages/Inbox.jsx` — `AnswerItem` se reestructura: cada respuesta va en su tarjeta (`.ix-ans-card`) con cabecera pregunta + píldora de tipo (`.ix-ans-head`); las selecciones múltiples pasan de píldoras a lista de viñetas (`.ix-bullets`/`.ix-bullet` con `.ix-bullet-dot`); el índice de entrada escalonada viaja como `--i`.
+- `src/pages/inbox.css` — línea de tiempo editorial: nodo numerado grande con degradado del color primordial (a violeta) y sombra de color, riel vertical en degradado primario→borde que une los nodos, y viñeta rombo (`::after` rotado 45°) sobre el riel separando cada respuesta de la siguiente. La tarjeta pinta en reposo (superficie degradada, filete lateral primario, borde y sombra suave) y se eleva al hover; la respuesta de texto va en caja hundida con acento primario a la izquierda conservando el botón copiar, y el «sin respuesta» es una caja discontinua con viñeta hueca. Entrada escalonada por respuesta (`ix-ans-in`) desactivada con `prefers-reduced-motion`. Sin cambios de datos, textos ni lógica de `answerDisplay`/`copyText`.
+- `qa/inbox-local-components.test.js` — fija la estructura (tarjeta, cabecera, viñetas), el nodo en degradado, el rombo separador y la sombra en reposo.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 10/10 · `tsc` 0 · `oxlint` exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO.
+
+### 2026-12-10 — Bandeja de entrada: el tiempo relativo como badge premium en el color primordial
+
+**Objetivo (petición del usuario):** rediseñar el tiempo relativo (`TimeAgo`) como un badge super moderno y premium, usando el color primordial.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/pages/inbox.css` — `.ix-time` deja de ser texto plano y pasa a píldora badge: fondo degradado tintado en `--ix-primary` (mezclado con la superficie en claro y translúcido en oscuro, con el texto aclarado en oscuro para mantener contraste), borde de luz del primario, brillo superior interior y sombra de color; al pasar el cursor por la tarjeta el badge refuerza borde y sombra. Nuevo punto pulsante (`.ix-time-dot` + `@keyframes ix-time-pulse`) junto al texto, desactivado con `prefers-reduced-motion`.
+- `src/pages/Inbox.jsx` — `TimeBadge` monta el punto pulsante antes del texto; la lógica de `TimeAgo` no cambia.
+- `qa/inbox-local-components.test.js` — fija que el badge usa el color primordial, es píldora y tiene su pulso.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 9/9 · `build` 0 · `qa:brand` TODO CORRECTO.
+
+### 2026-12-10 — Bandeja de entrada: la información de cada tarjeta organizada en segmentos con prioridad
+
+**Objetivo (petición del usuario):** organizar bien la información dentro de cada tarjeta para que se vea todo correctamente.
+
+**Problema:** el nombre no llevaba `min-w-0` y podía empujar la insignia de verificado; en la segunda línea el título del formulario (hasta el 40–55 % del ancho) competía con el correo/extracto, y el correo *o* el extracto se mostraban alternativamente, nunca ambos.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/pages/Inbox.jsx` — el nombre gana `min-w-0 flex-1` y `title` completo al truncar; la segunda línea se ordena en segmentos — píldora del formulario (punto de color + título, con `title` completo), separador, correo como segmento propio cuando existe, y extracto siempre visible tras él (antes correo *o* extracto), también con `title`.
+- `src/pages/inbox.css` — `.ix-form` es una píldora tintada con el color del formulario (`--rail`) de ancho acotado (10 rem, 13 rem en escritorio, 8.5 rem en móvil); `.ix-mail` acotado (9/11 rem); `.ix-text` es el segmento flexible (`flex: 1 1 0%`) que se trunca el último. Bajo 640 px el correo y su separador se ocultan para que mande el extracto.
+- `qa/inbox-local-components.test.js` y `qa/superadmin-pages-i18n.test.js` — fijan la nueva estructura de la tarjeta y su marcado actual.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js qa/superadmin-pages-i18n.test.js` 15 pass / 1 fail (el preexistente de `settings`) · `build` 0.
+
+### 2026-12-10 — Bandeja de entrada: todos los filtros de formulario visibles, sin cortarse con el buscador
+
+**Objetivo (petición del usuario):** organizar la sección de filtros de formularios para que se vean todos y no se corten con el campo del buscador.
+
+**Causa raíz:** doble recorte — el JSX limitaba los chips a los 6 primeros formularios (`forms.slice(0, 6)`) y `.ix-filters` tenía scroll horizontal con máscara de desvanecido, así que los chips sobrantes quedaban ocultos tras el buscador (que ocupa 17.5 rem fijos a la derecha).
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/pages/Inbox.jsx` — un chip por cada formulario presente (`forms.map`), sin límite.
+- `src/pages/inbox.css` — `.ix-filters` pasa a `flex: 1 1 auto` con `flex-wrap: wrap`: los chips ocupan todo el espacio junto al buscador y saltan de línea si no caben, sin scroll, sin máscara y sin invadir el buscador; la toolbar en escritorio se alinea arriba (`align-items: flex-start`). En móvil la columna ya apilaba filtros y buscador a ancho completo.
+- `qa/inbox-local-components.test.js` — fija que no hay recorte de la lista ni scroll/máscara en los filtros y que el buscador conserva su ancho.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 8/8 · `build` 0.
+
+### 2026-12-10 — Bandeja de entrada: `.ix-page` más ancha (`max-w-6xl`)
+
+**Objetivo (petición del usuario):** que la carcasa `.ix-page` abarque más ancho para que todo el contenido interior se vea bien.
+
+**Cambio (solo frontend, 2 archivos):** `src/pages/Inbox.jsx` — la carcasa pasa de `max-w-4xl` (896 px) a `max-w-6xl` (1152 px), manteniendo el centrado (`mx-auto`) y el aire interior (`px-5 py-9 sm:px-8 lg:px-10`); en pantallas estrechas sigue ocupando todo el ancho útil con su padding. `qa/inbox-local-components.test.js` fija el nuevo ancho.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 7/7 · `build` 0.
+
+### 2026-12-10 — Bandeja de entrada: color primordial `#001eff`, tarjetas con cuerpo en reposo, carcasa redondeada y la «X» del buscador ya no salta en hover
+
+**Objetivo (petición del usuario):** en el rediseño de la Bandeja de entrada (`src/pages/Inbox.jsx` + `src/pages/inbox.css`), usar el color primordial `#001eff`; que las tarjetas no se vean tan lisas sin pasar el cursor; que `.ix-page` tenga un radio de borde más bonito; y arreglar el botón «X» del buscador, que se desplazaba al pasar el ratón por encima.
+
+**Causa raíz (la «X»):** la regla global de escala de botones de `src/index.css:1534` (`button:not([class*="scale"]):hover { transform: scale(1.03) }`) tiene más especificidad que `.ix-clear` y pisaba su `transform: translateY(-50%)` en hover/foco: la «X» perdía el desplazamiento vertical y saltaba hacia abajo. No era un problema del icono ni del layout del buscador.
+
+**Cambios (solo frontend, 4 archivos):**
+- `src/pages/inbox.css` — nuevo token `--ix-primary: #001eff` en `:root` (en `:root` porque el drawer va en portal fuera de `.ix-page` y sus piezas también lo usan) que sustituye a los acentos `--color-brand-*` de la página: resplandor, chip activo (fondo primario con texto blanco), contornos de foco, buscador (borde hover/foco y anillo), verificado IDP, orbe del estado vacío, iconos de metas, numeración de respuestas y botón copiar (en oscuro, aclarado con blanco vía `color-mix` para mantener contraste). `.ix-page` pasa a ser una tarjeta con radio `2rem`, fondo de superficie degradado, borde inset, sombra de tarjeta y `overflow: clip` (el resplandor queda anclado dentro y recortado al radio). `.ix-row` ya no aparece solo en hover: en reposo pinta superficie con degradado, tinte del color de su formulario (`--rail`) siguiendo al cursor, borde, sombra suave, separación entre tarjetas (`margin-top: 0.55rem`, sin la antigua línea divisoria) y riel lateral visible al 50 %; el hover solo refuerza el borde (primario al 38 %) y la sombra. Corrección de la «X»: regla `.ix-search button.ix-clear` más específica que mantiene `translateY(-50%)` en reposo, hover y foco. De paso, `transform` entra en la transición de chip y copiar para que la escala global no dé saltos.
+- `src/pages/Inbox.jsx` — la carcasa gana aire interior (`px-5 py-9 sm:px-8 lg:px-10`), el tono por defecto de una respuesta sin color de formulario es `var(--ix-primary)`, la fila expone `--rail` con ese tono para su fondo y riel, y el anillo de foco del botón cerrar del drawer usa `#001eff`.
+- `qa/inbox-local-components.test.js` — actualizado al rediseño `ix-*` y ampliado: token primordial y ausencia de `brand` en `inbox.css`, radio de `.ix-page`, tarjeta con sombra en reposo sin `opacity: 0`, y regla anti-salto de la «X».
+- `qa/superadmin-pages-i18n.test.js` — la aserción del título de formulario en la fila apunta al marcado actual (`ix-form`); el rediseño previo la había dejado buscando el antiguo `Badge`.
+
+**Alcance:** el color por formulario (`formColor`) se sigue usando tal cual viene de los datos (punto, riel y aro); el primario tiñe los acentos de la página y es el tono de reserva. El botón del drawer y el resto del sistema conservan sus tokens globales. `RespondentCard` y su `respondent.css` no se tocan. Sin cambios de datos, API ni textos.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 7/7 · `tsc` 0 · `oxlint` en `Inbox.jsx` y la prueba exit 0 (solo avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO (0 conflictos semánticos pese al nuevo `#001eff`, acotado a `inbox.css`) · `qa:routes` 124/2 (baseline) · `qa/superadmin-pages-i18n.test.js` 6 pass / 1 fail (el preexistente de `settings`).
+
 ### 2026-12-10 — Bandeja de entrada: toda la estructura integrada en `Inbox.jsx` (excepto `RespondentCard`)
 
 **Objetivo (petición del usuario):** que toda la estructura de la página de Bandeja de entrada quede integrada en `src/pages/Inbox.jsx`, sin omitir nada, excepto `RespondentCard.jsx`, que sigue importado. Completa la integración parcial de la entrada anterior (solo tarjetas y filtro).

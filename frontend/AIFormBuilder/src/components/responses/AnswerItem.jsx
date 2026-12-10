@@ -5,6 +5,8 @@ import { cn } from "../../lib/utils.js";
 import { copyText } from "../../lib/clipboard.js";
 import { answerDisplay } from "../../lib/responseDisplay.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { localizedStoredLabel } from "../../lib/i18n.js";
+import "./answer-item.css";
 
 const TYPE_ICONS = {
   short_text: SlidersHorizontal,
@@ -37,8 +39,12 @@ export const FIELD_TYPE_LABELS = {
 };
 
 /**
- * Una respuesta por pregunta: tarjeta premium de cristal con número de
- * pregunta destacado, etiqueta, chip de tipo y el valor.
+ * Una respuesta por pregunta: tarjeta premium dividida en una columna
+ * índice izquierda y el contenido. El riel izquierdo (`.ans-rail`, en
+ * `answer-item.css`) lleva el nodo numerado en capas con su conector, la
+ * espina vertical que desciende y la viñeta rombo de cierre; respondido va
+ * lleno y sin responder, hueco y atenuado. A la derecha, etiqueta, chip de
+ * tipo y el valor.
  *
  * Si la respuesta es un array (selección múltiple, casillas), cada opción se
  * renderiza como una fila con viñeta premium alineada verticalmente con el
@@ -48,7 +54,10 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
-  const label = question.label || t("fieldQuestion");
+  /* Etiqueta guardada localizada: «Edad», «Provincia» o la frase por
+     defecto de su tipo se muestran con su clave de LanguageContext en el
+     idioma activo; una pregunta redactada por la persona se respeta. */
+  const label = localizedStoredLabel(question.label, question.type, t);
   const typeKey = FIELD_TYPE_LABELS[question.type] || "fieldQuestion";
   const typeLabel = t(typeKey);
   const Icon = TYPE_ICONS[question.type] || SlidersHorizontal;
@@ -73,7 +82,7 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
       })
     : [];
 
-  const valueText = answer ? answerDisplay(answer) : "";
+  const valueText = answer ? answerDisplay(answer, t) : "";
 
   const handleCopy = async () => {
     if (!valueText) return;
@@ -85,18 +94,19 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
 
   return (
     <div
-      className={cn(
-        "relative rounded-2xl border border-default bg-surface-2/40 p-4 overflow-hidden group",
-        "hover:border-brand-500/30 hover:bg-brand-50/10 dark:hover:border-brand-500/10 dark:hover:bg-brand-50/5",
-        "transition-[border-color,background-color] duration-200"
-      )}
+      className={cn("ans-item group", !isAnswered && "ans-item--empty")}
+      style={{ "--ai": index }}
+      data-state={isAnswered ? "answered" : "empty"}
     >
-      {/* Número de pregunta destacado: círculo de marca con el número centrado */}
-      <div className="absolute top-4 left-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/25 dark:shadow-brand-900/20">
-        <span className="text-[13px] font-bold leading-none">{index + 1}</span>
+      {/* Riel izquierdo premium: nodo numerado en capas con conector, espina
+          vertical y rombo de cierre (ver answer-item.css). */}
+      <div className="ans-rail">
+        <span className="ans-node">{index + 1}</span>
+        <span className="ans-spine" aria-hidden="true" />
+        <span className="ans-diamond" aria-hidden="true" />
       </div>
 
-      <div className="relative pl-14 pr-10 pt-3 pb-2">
+      <div className="ans-body relative">
         {/* Etiqueta de la pregunta */}
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted mb-0.5">
           {t("fieldQuestion")}

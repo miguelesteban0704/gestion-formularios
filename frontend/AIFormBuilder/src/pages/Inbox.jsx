@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Loader2,
   X,
+  ChevronRight,
 } from "lucide-react";
 import { insightsApi } from "../services/index.js";
 import { useDebounce } from "../hooks/useDebounce.js";
@@ -27,9 +28,11 @@ import { useTheme } from "../hooks/useTheme.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { responsesPath } from "../lib/routes.js";
+import { localizedStoredLabel } from "../lib/i18n.js";
 // El cristal del drawer (`.drawer-shell`) vivía en crystal.css, importado por
 // Drawer.jsx; al integrarlo aquí, la página lo importa directamente.
 import "../components/ui/crystal.css";
+import "./inbox.css";
 
 export default function Inbox() {
   const navigate = useNavigate();
@@ -112,38 +115,93 @@ export default function Inbox() {
     const email = (idp && r.respondentEmail) || emailed?.value || "";
     const snippet = r.answers
       .filter((a) => !["short_text", "email"].includes(a.type))
-      .map((a) => answerDisplay(a))
+      .map((a) => answerDisplay(a, t))
       .filter(Boolean)
       .join(" · ");
     return { name: String(name), email: String(email), snippet: String(snippet).slice(0, 90) };
   };
 
-  return (
-    <div className="animate-page-enter mx-auto max-w-5xl px-4 py-8 lg:px-8">
-      <PageHeader icon={InboxIcon} title={t("inbox")} subtitle={t("recentResponses")} />
+  const searchRef = useRef(null);
 
-      {/* Toolbar */}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
+  // Atajo "/" para ir al buscador (si no se está escribiendo en otro campo).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Respuestas agrupadas por día (la lista llega ordenada por fecha).
+  const groups = useMemo(() => {
+    const out = [];
+    let n = 0;
+    shown.forEach((r) => {
+      const label = dayLabel(r.submittedAt, language);
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.items.push(r);
+      else out.push({ label, items: [r], offset: n });
+      n += 1;
+    });
+    return out;
+  }, [shown, language]);
+
+  return (
+    <div className="ix-page mx-auto max-w-6xl px-5 py-9 sm:px-8 lg:px-10">
+      <PageHeader
+        title={t("inbox")}
+        subtitle={t("recentResponses")}
+        right={!loading && <span className="ix-count" aria-hidden="true">{shown.length}</span>}
+      />
+
+      <div className="ix-toolbar">
+        <div className="ix-filters" role="group">
           <FilterChip active={formFilter === "all"} onClick={() => setFormFilter("all")}>
             {t("allFormsFilter")}
           </FilterChip>
-          {forms.slice(0, 6).map((f) => (
+          {forms.map((f) => (
             <FilterChip key={f.id} active={formFilter === f.id} onClick={() => setFormFilter(f.id)} color={f.color}>
-              {f.title}
+              {f.title || t("untitledForm")}
             </FilterChip>
           ))}
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t("searchResponses")} className="h-9 pl-9" />
+        <div className="ix-search">
+          <Search className="ix-search-ico" aria-hidden="true" />
+          <Input
+            ref={searchRef}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={t("searchResponses")}
+            className="h-11 rounded-full pl-10 pr-10"
+          />
+          {searchInput ? (
+            <button type="button" className="ix-clear" onClick={() => setSearchInput("")} aria-label={t("close")}>
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <kbd className="ix-kbd" aria-hidden="true">/</kbd>
+          )}
         </div>
       </div>
 
-      {/* Feed */}
-      <div className="mt-4 space-y-2.5">
+      <div aria-busy={loading}>
         {loading ? (
-          Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)
+          <div className="mt-8">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4 px-5 py-3.5">
+                <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+                <Skeleton className="hidden h-3 w-16 sm:block" />
+              </div>
+            ))}
+          </div>
         ) : shown.length === 0 ? (
           <EmptyState
             icon={InboxIcon}
@@ -151,36 +209,61 @@ export default function Inbox() {
             description={searchInput ? t("searchFormsHint") : t("responsesWillAppear")}
           />
         ) : (
-          shown.map((r) => {
-            const { name, email, snippet } = primaryAnswer(r);
-            return (
-              <button
-                key={r._id}
-                onClick={() => setActive(r)}
-                className="group flex w-full items-center gap-4 rounded-lg border border-default bg-surface p-4 text-left shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-card"
-              >
-                <Avatar name={name} color={r.formColor} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-medium text-fg">{name}</p>
-                    {!r.isAnonymous && r.respondentSub && (
-                      <span
-                        role="img"
-                        aria-label={t("idpVerified")}
-                        title={t("idpVerified")}
-                        className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300"
-                      >
-                        <ShieldCheck className="h-3 w-3" strokeWidth={2.2} />
+          groups.map((g) => (
+            <section key={`${g.label}-${g.offset}`}>
+              <h2 className="ix-day">
+                <span>{g.label}</span>
+                <span className="ix-day-n">{g.items.length}</span>
+              </h2>
+              <div>
+                {g.items.map((r, i) => {
+                  const { name, email, snippet } = primaryAnswer(r);
+                  const tone = r.formColor || "var(--ix-primary)";
+                  const formTitle = r.formTitle || t("untitledForm");
+                  return (
+                    <button
+                      key={r._id}
+                      onClick={() => setActive(r)}
+                      onPointerMove={spotlight}
+                      className="ix-row"
+                      style={{ "--i": g.offset + i, "--rail": tone }}
+                    >
+                      <span className="ix-rail" style={{ "--rail": tone }} />
+                      <span className="ix-avatar" style={{ "--ring": tone }}>
+                        <Avatar name={name} color={r.formColor} />
                       </span>
-                    )}
-                    <Badge variant="brand">{r.formTitle}</Badge>
-                  </div>
-                  <p className="mt-0.5 truncate text-sm text-muted">{email || snippet || t("noAnswers")}</p>
-                </div>
-                <span className="hidden whitespace-nowrap text-xs text-muted sm:block"><TimeBadge date={r.submittedAt} /></span>
-              </button>
-            );
-          })
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="min-w-0 flex-1 truncate font-semibold tracking-[-0.01em] text-fg" title={name}>{name}</p>
+                          {!r.isAnonymous && r.respondentSub && (
+                            <span role="img" aria-label={t("idpVerified")} title={t("idpVerified")} className="ix-verified">
+                              <ShieldCheck className="h-3 w-3" strokeWidth={2.2} />
+                            </span>
+                          )}
+                        </div>
+                        <p className="ix-line">
+                          <span className="ix-form" title={formTitle}>
+                            <span className="ix-dot" style={{ background: tone }} />
+                            <span className="truncate">{formTitle}</span>
+                          </span>
+                          <span className="ix-sep" />
+                          {email && (
+                            <>
+                              <span className="ix-mail" title={email}>{email}</span>
+                              <span className="ix-sep ix-sep-mail" />
+                            </>
+                          )}
+                          <span className="ix-text" title={snippet || undefined}>{snippet || t("noAnswers")}</span>
+                        </p>
+                      </div>
+                      <TimeBadge date={r.submittedAt} />
+                      <ChevronRight className="ix-chev" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))
         )}
       </div>
 
@@ -189,7 +272,7 @@ export default function Inbox() {
         open={!!active}
         onClose={() => setActive(null)}
         title={active ? primaryAnswer(active).name : t("response")}
-        subtitle={active?.formTitle}
+        subtitle={active ? active.formTitle || t("untitledForm") : undefined}
         footer={
           active && (
             <Button variant="secondary" size="sm" className="w-full" onClick={() => navigate(responsesPath(language, active.formId))}>
@@ -199,26 +282,55 @@ export default function Inbox() {
         }
       >
         {active && (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {!active.isAnonymous && active.respondentSub && <RespondentCard response={active} />}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <Meta icon={Calendar} label={t("submitted")} value={formatDate(active.submittedAt)} />
               <Meta icon={Clock} label={t("completion")} value={formatDuration(active.completionTime)} />
+              {active.meta?.userAgent && <Meta icon={Monitor} label={t("device")} value={device(active.meta.userAgent, t)} wide />}
             </div>
-            {active.meta?.userAgent && <Meta icon={Monitor} label={t("device")} value={device(active.meta.userAgent, t)} wide />}
-            <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("answers")}</p>
-              {active.answers.map((a) => (
-                <div key={a.questionId}>
-                  <AnswerItem index={active.answers.indexOf(a)} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
-                </div>
+            <ol className="ix-answers" aria-label={t("answers")}>
+              {active.answers.map((a, i) => (
+                <AnswerItem key={a.questionId ?? i} index={i} style={{ "--i": i }} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
               ))}
-            </div>
+            </ol>
           </div>
         )}
       </Drawer>
     </div>
   );
+}
+
+// Foco de luz que sigue al cursor dentro de cada fila.
+function spotlight(e) {
+  const el = e.currentTarget;
+  const b = el.getBoundingClientRect();
+  el.style.setProperty("--mx", `${e.clientX - b.left}px`);
+  el.style.setProperty("--my", `${e.clientY - b.top}px`);
+}
+
+// Etiqueta de día con Intl: «Hoy», «Ayer» o «Martes, 3 de noviembre»
+// según el idioma activo (sin añadir claves de traducción).
+function dayLabel(date, lang) {
+  const d = new Date(date);
+  const now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  let s;
+  try {
+    s =
+      diff >= 0 && diff < 2
+        ? new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-diff, "day")
+        : new Intl.DateTimeFormat(lang, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+          }).format(d);
+  } catch {
+    s = d.toLocaleDateString();
+  }
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /* ── Componentes integrados en esta página ──
@@ -246,6 +358,7 @@ const Input = forwardRef(function Input({ className, invalid, ...props }, ref) {
 // Avatar (de components/ui/Avatar.jsx): iniciales con el color del formulario.
 function Avatar({ name = "", color, avatarUrl, size = "md", className, text }) {
   const { accent } = useTheme();
+  const { t } = useLanguage();
   const [imageFailed, setImageFailed] = useState(false);
   const sizes = { sm: "h-7 w-7 text-xs", md: "h-9 w-9 text-sm", lg: "h-12 w-12 text-base" };
   return (
@@ -260,7 +373,7 @@ function Avatar({ name = "", color, avatarUrl, size = "md", className, text }) {
       {avatarUrl && !imageFailed && (
         <img
           src={avatarUrl}
-          alt={name ? `Foto de ${name}` : "Foto de perfil"}
+          alt={name ? t("photoOf", { name }) : t("profilePhoto")}
           className="h-full w-full rounded-full object-cover"
           onError={() => setImageFailed(true)}
         />
@@ -272,7 +385,7 @@ function Avatar({ name = "", color, avatarUrl, size = "md", className, text }) {
   );
 }
 
-// Feedback (de components/ui/Feedback.jsx): Skeleton, Badge y EmptyState del feed.
+// Feedback (de components/ui/Feedback.jsx): Skeleton y EmptyState del feed.
 /* 🆕 Shimmer en vez de pulse: se siente "producto real" en dashboards */
 function Skeleton({ className }) {
   return (
@@ -280,50 +393,16 @@ function Skeleton({ className }) {
   );
 }
 
-const BADGE_VARIANTS = {
-  default:
-    "border border-line bg-surface-2 text-ink-muted",
-  brand:
-    "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200",
-  green:
-    "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  amber:
-    "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
-  gray:
-    "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
-};
-
-function Badge({ variant = "default", className, children }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
-        BADGE_VARIANTS[variant],
-        className
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 function EmptyState({ icon: Icon, title, description, action, className }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center px-6 py-16 text-center",
-        className
-      )}
-    >
+    <div className={cn("ix-empty", className)}>
       {Icon && (
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-500 dark:bg-brand-900/30">
-          <Icon className="h-7 w-7" />
+        <div className="ix-orb">
+          <Icon className="h-7 w-7" strokeWidth={1.6} />
         </div>
       )}
-      <h3 className="text-lg font-semibold text-ink">{title}</h3>
-      {description && (
-        <p className="mt-1.5 max-w-sm text-sm text-ink-muted">{description}</p>
-      )}
+      <h3 className="font-display text-xl font-medium tracking-tight text-fg">{title}</h3>
+      {description && <p className="mt-2 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>
   );
@@ -358,33 +437,23 @@ function TimeAgo({ date }) {
 
 function TimeBadge({ date, className = "" }) {
   return (
-    <span className={className}>
-      <span
-        className="inline-flex items-center gap-1 rounded-full border border-brand-500/30 bg-brand-500 text-white px-2 py-0.5 text-[10px] font-semibold tracking-tight transition-all duration-200 shadow-lg shadow-brand-500/25 dark:shadow-brand-900/20 hover:bg-brand-600 hover:border-brand-400 hover:shadow-brand-500/40 dark:hover:bg-brand-400"
-      >
-        <TimeAgo date={date} />
-      </span>
+    <span className={cn("ix-time", className)}>
+      <span className="ix-time-dot" aria-hidden="true" />
+      <TimeAgo date={date} />
     </span>
   );
 }
 
-// PageHeader (de pages/Insights.jsx): cabecera de la página (icono + título).
-function PageHeader({ icon: Icon, title, subtitle, right }) {
+// PageHeader: título display grande; `right` recibe el contador.
+function PageHeader({ title, subtitle, right }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex items-center gap-3">
-        {Icon && (
-          <span className="grid h-11 w-11 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm backdrop-blur-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-brand-300">
-            <Icon className="h-5 w-5" />
-          </span>
-        )}
-        <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-white">{title}</h1>
-          {subtitle && <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{subtitle}</p>}
-        </div>
+    <header className="ix-head">
+      <div className="min-w-0">
+        <h1 className="ix-title">{title}</h1>
+        {subtitle && <p className="ix-sub">{subtitle}</p>}
       </div>
       {right}
-    </div>
+    </header>
   );
 }
 
@@ -545,18 +614,18 @@ function Drawer({ open, onClose, title, subtitle, children, footer, width = "max
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/20" />
         <div className="flex items-start justify-between gap-3 border-b border-slate-900/5 px-5 py-5 dark:border-white/5">
           <div className="min-w-0">
-            {title && <h2 className="truncate text-base font-semibold tracking-tight text-fg">{title}</h2>}
+            {title && <h2 className="truncate font-display text-lg font-medium tracking-tight text-fg">{title}</h2>}
             {subtitle && <p className="mt-0.5 truncate text-xs text-muted">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
             aria-label={t("close")}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/70 bg-white/70 text-slate-600 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/70"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/70 bg-white/70 text-slate-600 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#001eff]/70"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-thin">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 scrollbar-thin">{children}</div>
         {footer && (
           <div className="border-t border-slate-900/5 bg-white/45 px-5 py-4 backdrop-blur-md dark:border-white/5 dark:bg-slate-900/30">
             {footer}
@@ -648,7 +717,7 @@ function isOtherLabel(value) {
   return typeof value === "string" && OTHER_LABELS.has(value.trim().toLowerCase());
 }
 
-function answerDisplay(answer) {
+function answerDisplay(answer, t) {
   if (!answer) return "";
   const value = answer.value;
   const otherText =
@@ -693,7 +762,9 @@ function answerDisplay(answer) {
 
   if (value === undefined || value === null || value === "") return "";
   if (Array.isArray(value)) return value.join(", ");
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  /* Sí/No localizado (claves `yes`/`no` de LanguageContext); inglés solo
+     como respaldo si un llamador no pasa `t`. */
+  if (typeof value === "boolean") return value ? (t ? t("yes") : "Yes") : t ? t("no") : "No";
   return String(value);
 }
 
@@ -758,20 +829,21 @@ const FIELD_TYPE_LABELS = {
 };
 
 /**
- * Una respuesta por pregunta: tarjeta premium de cristal con número de
- * pregunta destacado, etiqueta, chip de tipo y el valor.
- *
- * Si la respuesta es un array (selección múltiple, casillas), cada opción se
- * renderiza como una fila con viñeta premium alineada verticalmente con el
- * texto, en lugar de un texto pegado por comas ("punto y seguido").
+ * Una respuesta por pregunta, dispuesta como línea de tiempo editorial: el
+ * número es real (las preguntas son una secuencia) y va en un nodo con
+ * degradado primario sobre el riel que une las tarjetas; entre respuesta y
+ * respuesta el riel lleva una viñeta rombo. Las selecciones múltiples son
+ * una lista de viñetas y el botón de copiar aparece al pasar el cursor.
  */
-function AnswerItem({ index, question, answer, copyHandler }) {
+function AnswerItem({ index, style, question, answer, copyHandler }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
-  const label = question.label || t("fieldQuestion");
-  const typeKey = FIELD_TYPE_LABELS[question.type] || "fieldQuestion";
-  const typeLabel = t(typeKey);
+  /* Etiqueta guardada localizada (ver detalle en lib/i18n.js): las
+     conocidas de plantilla («Edad», «Provincia», «¿Cuál es su género?»…)
+     y las de por defecto de su tipo se muestran con LanguageContext. */
+  const label = localizedStoredLabel(question.label, question.type, t);
+  const typeLabel = t(FIELD_TYPE_LABELS[question.type] || "fieldQuestion");
   const Icon = TYPE_ICONS[question.type] || SlidersHorizontal;
 
   const rawValue = answer ? answer.value : null;
@@ -781,121 +853,71 @@ function AnswerItem({ index, question, answer, copyHandler }) {
       : "";
 
   const isArray = Array.isArray(rawValue);
-  const isAnswered =
-    answer &&
-    (isArray ? rawValue.length > 0 : rawValue !== undefined && rawValue !== null && rawValue !== "");
-
   const items = isArray
     ? rawValue.map((v, i) => {
-        const label = String(v ?? "");
-        const isOther = /^(otro|otra|otros|otras|other|others)$/i.test(label.trim());
-        const display = isOther && otherText ? otherText : label;
-        return { key: `${question.id ?? index}-${i}`, label: display, isOther };
+        const text = String(v ?? "");
+        const isOther = /^(otro|otra|otros|otras|other|others)$/i.test(text.trim());
+        return { key: `${question.id ?? index}-${i}`, label: isOther && otherText ? otherText : text };
       })
     : [];
 
-  const valueText = answer ? answerDisplay(answer) : "";
+  const valueText = answer ? answerDisplay(answer, t) : "";
+  /* Estado del nodo del riel izquierdo: lleno si hubo respuesta, hueco si
+     la pregunta quedó sin contestar (ver `.ix-ans[data-state]` en inbox.css). */
+  const isAnswered = items.length > 0 || valueText !== "";
 
   const handleCopy = async () => {
     if (!valueText) return;
     const ok = await copyText(valueText);
     setCopied(!!ok);
+    if (ok) window.setTimeout(() => setCopied(false), 1600);
     toast[ok ? "success" : "error"](ok ? t("copied") : t("copyFailed"));
     copyHandler?.(valueText);
   };
 
   return (
-    <div
-      className={cn(
-        "relative rounded-2xl border border-default bg-surface-2/40 p-4 overflow-hidden group",
-        "hover:border-brand-500/30 hover:bg-brand-50/10 dark:hover:border-brand-500/10 dark:hover:bg-brand-50/5",
-        "transition-[border-color,background-color] duration-200"
-      )}
-    >
-      {/* Número de pregunta destacado: círculo de marca con el número centrado */}
-      <div className="absolute top-4 left-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/25 dark:shadow-brand-900/20">
-        <span className="text-[13px] font-bold leading-none">{index + 1}</span>
-      </div>
-
-      <div className="relative pl-14 pr-10 pt-3 pb-2">
-        {/* Etiqueta de la pregunta */}
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted mb-0.5">
-          {t("fieldQuestion")}
-        </p>
-        <p className="text-sm font-semibold text-fg leading-snug break-words">{label}</p>
-
-        {/* Chip de tipo + estado de respuesta */}
-        <div className="mt-3 flex items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-default/50 bg-surface-2/70 dark:bg-slate-900/60 px-2 py-0.5 text-[10px] font-medium text-muted">
-            <Icon className="h-3 w-3 text-brand-500 dark:text-brand-400" />
-            <span>{typeLabel}</span>
+    <li className="ix-ans" style={style} data-state={isAnswered ? "answered" : "empty"}>
+      <span className="ix-ans-n" aria-hidden="true">{index + 1}</span>
+      <div className="ix-ans-card min-w-0 flex-1">
+        <div className="ix-ans-head">
+          <p className="ix-ans-q">{label}</p>
+          <span className="ix-ans-type"><Icon className="h-3 w-3" aria-hidden="true" />{typeLabel}</span>
+        </div>
+        {isArray && items.length > 0 ? (
+          <ul className="ix-bullets">
+            {items.map((item) => (
+              <li key={item.key} className="ix-bullet">
+                <span className="ix-bullet-dot" aria-hidden="true" />
+                <span className="ix-bullet-text">{item.label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : valueText ? (
+          <div className="ix-ans-v">
+            <p className="whitespace-pre-wrap break-words">{valueText}</p>
+            <button
+              onClick={handleCopy}
+              disabled={copied}
+              data-done={copied || undefined}
+              aria-label={t("copyAnswer")}
+              title={t("copyAnswer")}
+              className="ix-copy"
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            </button>
           </div>
-          <span className={cn(
-            "inline-flex h-5 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none",
-            isAnswered
-              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800/50"
-              : "bg-surface-2/50 text-muted border border-default/50"
-          )}>
-            {isAnswered ? t("answered") : t("noAnswer")}
-          </span>
-        </div>
-
-        {/* Valor de la respuesta */}
-        <div className="mt-3">
-          {isArray && items.length > 0 ? (
-            <ul className="space-y-2">
-              {items.map((item) => (
-                <li key={item.key} className="flex items-center gap-3">
-                  {/* Viñeta premium: anillo de marca con punto central */}
-                  <div className="relative shrink-0">
-                    <div className="h-3.5 w-3.5 rounded-full border border-brand-500/40 bg-brand-50/60 dark:bg-brand-950/40 dark:border-brand-500/30" />
-                    <div className="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-full border border-brand-500 bg-transparent" />
-                    <div className="absolute top-[30%] left-[30%] h-1 w-1 rounded-full bg-brand-600 dark:bg-brand-400" />
-                  </div>
-                  <span className="text-sm text-fg leading-relaxed break-words min-w-0">{item.label}</span>
-                </li>
-              ))}
-            </ul>
-          ) : valueText ? (
-            <div className="relative break-words text-base text-fg leading-relaxed">
-              <p className="whitespace-pre-wrap">{valueText}</p>
-              <button
-                onClick={handleCopy}
-                disabled={copied}
-                aria-label={t("copyAnswer")}
-                title={t("copyAnswer")}
-                className={cn(
-                  "absolute right-0 top-0 -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-full border border-default bg-white/90 text-muted transition-all duration-200",
-                  "hover:bg-brand-50 hover:text-brand-600 dark:bg-white/10 dark:border-white/20 dark:text-slate-400 dark:hover:bg-brand-500 dark:hover:text-white",
-                  copied ? "bg-brand-500 text-white border-brand-500" : ""
-                )}
-              >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-          ) : (
-            <p className="text-base text-muted/60 italic">{t("noAnswer")}</p>
-          )}
-        </div>
+        ) : (
+          <p className="ix-ans-empty">{t("noAnswer")}</p>
+        )}
       </div>
-    </div>
+    </li>
   );
 }
 
 function FilterChip({ active, onClick, color, children }) {
   return (
-    <button
-      onClick={onClick}
-      className={
-        "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
-        (active ? "bg-brand-600 text-on-brand-600 shadow-soft" : "border border-default text-muted hover:text-fg")
-      }
-    >
-      {color && <span className="h-2 w-2 rounded-full" style={{ background: active ? "#fff" : color }} />}
+    <button onClick={onClick} aria-pressed={!!active} data-active={active || undefined} className="ix-chip">
+      {color && <span className="ix-chip-dot" style={{ background: color }} />}
       <span className="max-w-[10rem] truncate">{children}</span>
     </button>
   );
@@ -903,15 +925,11 @@ function FilterChip({ active, onClick, color, children }) {
 
 function Meta({ icon: Icon, label, value, wide }) {
   return (
-    <div className={wide ? "col-span-2" : ""}>
-      <div className="flex items-center gap-2.5 rounded-xl border border-default bg-surface-2/50 p-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300">
-          <Icon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-muted">{label}</p>
-          <p className="truncate text-sm font-medium text-fg">{value}</p>
-        </div>
+    <div className={cn("ix-meta", wide && "col-span-2")}>
+      <Icon aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="ix-meta-l">{label}</p>
+        <p className="ix-meta-v">{value}</p>
       </div>
     </div>
   );

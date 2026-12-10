@@ -225,15 +225,16 @@ test("inbox and response details localize fixed text while retaining submitted d
   assert.match(inboxPage, /placeholder=\{t\("searchResponses"\)\}/);
   assert.match(inboxPage, /title=\{searchInput \? t\("noMatchingResponses"\) : t\("inboxEmpty"\)\}/);
   assert.match(inboxPage, /description=\{searchInput \? t\("searchFormsHint"\) : t\("responsesWillAppear"\)\}/);
-  assert.match(inboxPage, /<Badge variant="brand">\{r\.formTitle\}<\/Badge>/);
-  assert.match(inboxPage, /\{f\.title\}/);
+  assert.match(inboxPage, /<span className="ix-form" title=\{formTitle\}>/);
+  assert.match(inboxPage, /<span className="truncate">\{formTitle\}<\/span>/);
+  assert.match(inboxPage, /\{f\.title \|\| t\("untitledForm"\)\}/);
   assert.match(inboxPage, /respondentName/);
   assert.match(inboxPage, /respondentEmail/);
   assert.doesNotMatch(inboxPage, /:\s*"Browser"/);
   assert.match(inboxPage, /t\("unknownBrowser"\)/);
 
-  assert.match(answerItem, /question\.label \|\| t\("fieldQuestion"\)/);
-  assert.match(answerItem, /answerDisplay\(answer\)/);
+  assert.match(answerItem, /localizedStoredLabel\(question\.label, question\.type, t\)/);
+  assert.match(answerItem, /answerDisplay\(answer, t\)/);
   assert.match(answerItem, /aria-label=\{t\("copyAnswer"\)\}/);
   assert.match(answerItem, /title=\{t\("copyAnswer"\)\}/);
   assert.doesNotMatch(answerItem, /No se pudo copiar/);

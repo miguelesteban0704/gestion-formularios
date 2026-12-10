@@ -160,7 +160,7 @@ export default function Responses() {
     const byId = new Map(r.answers.map((a) => [a.questionId, a]));
     const name = nameQ && byId.get(nameQ.id)?.value;
     const email = emailQ && byId.get(emailQ.id)?.value;
-    return { name: name || "Anonymous", email: email || "", byId };
+    return { name: name || t("anonymous"), email: email || "", byId };
   };
 
   if (loading) {
@@ -269,7 +269,7 @@ export default function Responses() {
                         </td>
                         {extraCols.map((c) => (
                           <td key={c.id} className="hidden max-w-[12rem] truncate px-4 py-3 text-muted lg:table-cell">
-                            {formatValue(byId.get(c.id)) || "—"}
+                            {formatValue(byId.get(c.id), t) || "—"}
                           </td>
                         ))}
                         <td className="hidden whitespace-nowrap px-4 py-3 text-muted sm:table-cell">
@@ -351,7 +351,7 @@ function ResponseDetail({ response, questions }) {
         <MetaTile icon={Clock} label={t("completion")} value={formatDuration(response.completionTime)} />
       </div>
       {response.meta?.userAgent && (
-        <MetaTile icon={Monitor} label={t("device")} value={shortUA(response.meta.userAgent)} wide />
+        <MetaTile icon={Monitor} label={t("device")} value={shortUA(response.meta.userAgent, t)} wide />
       )}
 
       {/* Answers */}
@@ -386,12 +386,14 @@ function MetaTile({ icon: Icon, label, value, wide }) {
   );
 }
 
-function shortUA(ua) {
+function shortUA(ua, t) {
   const m = ua.match(/(Chrome|Firefox|Safari|Edg|Edge|Opera)[/ ]?([\d.]+)?/);
   const os = /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
-  return [m?.[1], os].filter(Boolean).join(" · ") || "Unknown";
+  /* Los nombres de navegador/sistema son nombres propios (iguales en ambos
+     idiomas); el respaldo sí va localizado con la clave existente. */
+  return [m?.[1], os].filter(Boolean).join(" · ") || (t ? t("unknownBrowser") : "Unknown");
 }
 
-function formatValue(a) {
-  return answerDisplay(a);
+function formatValue(a, t) {
+  return answerDisplay(a, t);
 }

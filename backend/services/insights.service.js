@@ -1,6 +1,7 @@
 import * as formRepo from "../repositories/form.repo.js";
 import * as responseRepo from "../repositories/response.repo.js";
 import { asActor } from "./form.service.js";
+import { STATIC_FIELD_TYPES } from "../utils/constants.js";
 
 /** Scope de formularios para estadísticas: la entidad entera o lo propio. */
 async function scopedForms(actorOrId, { archived = false } = {}) {
@@ -149,6 +150,34 @@ export async function computeInsights(forms) {
   };
 }
 
+/**
+ * La bandeja muestra TODAS las preguntas del formulario con su respuesta.
+ *
+ * Lo guardado en cada respuesta solo contiene lo contestado y visible al
+ * enviar (`submitResponse` omite las vacías y las ocultas por condición),
+ * así que pintar `answers` tal cual dejaba fuera las preguntas sin
+ * contestar —en un formulario largo se veían solo las primeras—. Aquí se
+ * cruzan las preguntas actuales del formulario (sin tipos estáticos) con
+ * lo guardado, en el orden del formulario: lo no contestado viaja con
+ * `value: null` y el detalle lo pinta como «sin respuesta». Las respuestas
+ * guardadas cuya pregunta ya no existe en el formulario se conservan al
+ * final, para no perder ningún dato.
+ */
+export function mergeInboxAnswers(stored = [], questions = []) {
+  const list = Array.isArray(stored) ? stored : [];
+  const byId = new Map(list.map((a) => [a?.questionId, a]));
+  const asked = (Array.isArray(questions) ? questions : []).filter(
+    (q) => q && q.id && !STATIC_FIELD_TYPES.includes(q.type),
+  );
+  const merged = asked.map(
+    (q) =>
+      byId.get(q.id) || { questionId: q.id, label: q.label, type: q.type, value: null },
+  );
+  const askedIds = new Set(asked.map((q) => q.id));
+  const orphans = list.filter((a) => a && !askedIds.has(a.questionId));
+  return [...merged, ...orphans];
+}
+
 export async function getInbox(actorOrId, { search = "" } = {}) {
   const actor = asActor(actorOrId);
   let forms;
@@ -220,8 +249,13 @@ export async function getInbox(actorOrId, { search = "" } = {}) {
     const form = formMap.get(r.form);
     return {
       ...r,
+      /* Cada respuesta viaja con todas las preguntas de su formulario (ver
+         mergeInboxAnswers): el detalle de la bandeja las muestra todas. */
+      answers: mergeInboxAnswers(r.answers, form?.questions),
       formId: r.form,
-      formTitle: form?.title || "Untitled form",
+      /* Sin título de reserva en el backend: el texto visible lo pone el
+         cliente con su clave `untitledForm` (LanguageContext). */
+      formTitle: form?.title || "",
       formColor: form?.settings?.primaryColor || "#0c8b7c",
     };
   });

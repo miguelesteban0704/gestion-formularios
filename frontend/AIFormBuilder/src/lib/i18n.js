@@ -1,3 +1,5 @@
+import { FIELD_DEFS } from "./fieldTypes.js";
+
 export const commonFormDictionary = {
   // Field labels
   "Nombre": { es: "Nombre", en: "Name" },
@@ -252,4 +254,120 @@ export function setQuestionI18nValue(questionI18n, path, lang, text) {
   };
 
   return updateAtPath(questionI18n, 0);
+}
+
+/* ── Etiquetas de pregunta guardadas frente a LanguageContext ──────────
+   Las etiquetas viajan guardadas en el formulario/respuesta con el idioma
+   con el que se creó (plantillas e IA), así que al mostrarlas hay que
+   pasarlas por el idioma activo —como ya hacía el desglose de estadísticas
+   con las etiquetas por defecto en inglés—. Este ayudante resuelve la
+   etiqueta visible de una pregunta ya almacenada:
+
+   1. Si es una etiqueta conocida de plantilla/diccionario común («Edad»,
+      «Provincia», «¿Cuál es su género?», en cualquiera de los dos idiomas),
+      se muestra con su clave de LanguageContext (`labelAge`,
+      `field_province`, `labelGenderQuestion`…), integrada en ambos idiomas.
+   2. Si sigue siendo el valor por defecto de su tipo en FIELD_DEFS
+      («Province», «Texto corto», «Multiple Choice»…), se muestra el nombre
+      de tipo localizado (`field_<type>`).
+   3. En cualquier otro caso (pregunta redactada por la persona) se respeta
+      tal cual la escribió.
+
+   La comparación ignora mayúsculas, tildes, espacios y signos de
+   interrogación/exclamación/de cierre, para casar variantes de redacción
+   habituales sin tocar la etiqueta mostrada cuando no hay coincidencia. */
+export function normalizeLabelText(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/^[¿¡]+/, "")
+    .replace(/[¿?¡!:]+$/, "")
+    .trim();
+}
+
+const KNOWN_LABEL_KEYS = {
+  nombre: "labelName",
+  name: "labelName",
+  "nombre completo": "labelFullName",
+  "full name": "labelFullName",
+  apellidos: "labelLastName",
+  "last name": "labelLastName",
+  surname: "labelLastName",
+  "telefono movil": "labelMobilePhone",
+  "mobile phone": "labelMobilePhone",
+  "direccion completa": "labelFullAddress",
+  "full address": "labelFullAddress",
+  ciudad: "labelCity",
+  city: "labelCity",
+  "codigo postal": "labelPostalCode",
+  "postal code": "labelPostalCode",
+  pais: "labelCountry",
+  country: "labelCountry",
+  "fecha de nacimiento": "labelDateOfBirth",
+  "date of birth": "labelDateOfBirth",
+  edad: "labelAge",
+  age: "labelAge",
+  sexo: "labelSex",
+  sex: "labelSex",
+  "cual es su genero": "labelGenderQuestion",
+  "cual es tu genero": "labelGenderQuestion",
+  "what is your gender": "labelGenderQuestion",
+  "cual es su edad": "labelAgeQuestion",
+  "cual es tu edad": "labelAgeQuestion",
+  "what is your age": "labelAgeQuestion",
+  ocupacion: "labelOccupation",
+  occupation: "labelOccupation",
+  empresa: "labelCompany",
+  company: "labelCompany",
+  cargo: "labelPosition",
+  position: "labelPosition",
+  comentarios: "labelComments",
+  comments: "labelComments",
+  observaciones: "labelObservations",
+  observations: "labelObservations",
+  provincia: "field_province",
+  province: "field_province",
+  municipio: "field_municipality",
+  municipality: "field_municipality",
+  genero: "field_gender",
+  gender: "field_gender",
+  "correo electronico": "field_email",
+  email: "field_email",
+  telefono: "field_phone",
+  phone: "field_phone",
+  direccion: "field_address",
+  address: "field_address",
+  "nivel de escolaridad": "field_education_level",
+  "education level": "field_education_level",
+  escolaridad: "field_education_level",
+  education: "field_education_level",
+};
+
+export function localizedStoredLabel(label, type, t) {
+  const raw = typeof label === "string" ? label.trim() : "";
+  const typeKey = type ? `field_${type}` : null;
+  const typeName = typeKey && t ? t(typeKey) : null;
+  const typeLocalized = typeName && typeName !== typeKey ? typeName : null;
+
+  if (!raw) return typeLocalized || (t ? t("fieldQuestion") : "");
+
+  const knownKey = KNOWN_LABEL_KEYS[normalizeLabelText(raw)];
+  if (knownKey && t) {
+    const known = t(knownKey);
+    if (known && known !== knownKey) return known;
+  }
+
+  const defaultLabel = type ? FIELD_DEFS[type]?.label : undefined;
+  if (
+    defaultLabel &&
+    normalizeLabelText(raw) === normalizeLabelText(defaultLabel) &&
+    typeLocalized
+  ) {
+    return typeLocalized;
+  }
+
+  return raw;
 }

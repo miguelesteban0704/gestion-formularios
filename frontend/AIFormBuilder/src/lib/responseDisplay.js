@@ -17,7 +17,7 @@ function isOtherLabel(value) {
   return typeof value === "string" && OTHER_LABELS.has(value.trim().toLowerCase());
 }
 
-export function answerDisplay(answer) {
+export function answerDisplay(answer, t) {
   if (!answer) return "";
   const value = answer.value;
   const otherText =
@@ -62,6 +62,8 @@ export function answerDisplay(answer) {
 
   if (value === undefined || value === null || value === "") return "";
   if (Array.isArray(value)) return value.join(", ");
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  /* Sí/No localizado: las claves `yes`/`no` ya viven en LanguageContext;
+     el inglés queda solo como respaldo si un llamador no pasa `t`. */
+  if (typeof value === "boolean") return value ? (t ? t("yes") : "Yes") : t ? t("no") : "No";
   return String(value);
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { initials } from "../../lib/utils.js";
 import { cn } from "../../lib/utils.js";
 import { useTheme } from "../../hooks/useTheme.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 
 /**
  * Avatar — las iniciales de respaldo usan el color de acento preferido del
@@ -10,6 +11,7 @@ import { useTheme } from "../../hooks/useTheme.js";
  */
 export function Avatar({ name = "", color, avatarUrl, size = "md", className, text }) {
   const { accent } = useTheme();
+  const { t } = useLanguage();
   const [imageFailed, setImageFailed] = useState(false);
   const sizes = { sm: "h-7 w-7 text-xs", md: "h-9 w-9 text-sm", lg: "h-12 w-12 text-base" };
   return (
@@ -24,7 +26,7 @@ export function Avatar({ name = "", color, avatarUrl, size = "md", className, te
       {avatarUrl && !imageFailed && (
         <img
           src={avatarUrl}
-          alt={name ? `Foto de ${name}` : "Foto de perfil"}
+          alt={name ? t("photoOf", { name }) : t("profilePhoto")}
           className="h-full w-full rounded-full object-cover"
           onError={() => setImageFailed(true)}
         />

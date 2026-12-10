@@ -6,6 +6,7 @@ import { PrismBars } from "./PrismBars.jsx";
 import { PRISM_PALS } from "./PrismPalette.js";
 import { Tooltip } from "../ui/Tooltip.jsx";
 import { FIELD_DEFS, RATING_TYPES } from "../../lib/fieldTypes.js";
+import { localizedStoredLabel } from "../../lib/i18n.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 
 /**
@@ -26,12 +27,12 @@ export function QuestionChart({ question }) {
   const Icon = def?.icon || MessageSquareText;
   const typeKey = `field_${question.type}`;
   const typeLabel = t(typeKey) !== typeKey ? t(typeKey) : def?.label || question.type;
-  /* Si la etiqueta de la pregunta sigue siendo el valor por defecto en inglés
-     (p. ej. «Province», «Municipality» creados por IA/plantillas), se muestra
-     el nombre de tipo ya traducido por LanguageContext en su lugar. Así el
-     desglose no presenta en inglés campos que el resto de la UI ve en español. */
-  const isDefaultLabel = !question.label || question.label === def?.label;
-  const title = isDefaultLabel ? typeLabel : question.label;
+  /* Si la etiqueta de la pregunta sigue siendo un valor por defecto (en
+     inglés, «Province», o en español de plantilla, «Provincia»/«Edad»/
+     «¿Cuál es su género?»), se muestra su forma localizada de
+     LanguageContext. Así el desglose no presenta textos fijos en otro
+     idioma; una pregunta redactada por la persona se respeta tal cual. */
+  const title = localizedStoredLabel(question.label, question.type, t);
   /* Total de respuestas REALES de esta pregunta (quienes la contestaron), no el
      total de la encuesta. El subtítulo debe reflejar cuántas personas respondieron
      realmente esta pregunta, excluyendo a las que la dejaron en blanco. */

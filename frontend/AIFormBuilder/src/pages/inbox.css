@@ -1,0 +1,390 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   INBOX · rediseño
+   Color primordial de la página: #001eff (--ix-primary). Se define en
+   :root porque el drawer va en portal fuera de .ix-page y sus piezas
+   (metas, numeración, botón copiar) también lo necesitan. El resto de
+   tokens (--surface, --border, --fg, --font-display, --ease-premium…)
+   se heredan de index.css, así el modo oscuro se sigue heredando.
+   Lo memorable: cada tarjeta tiene un foco de luz que sigue al cursor
+   y, en reposo, superficie con degradado, borde, sombra suave y el
+   riel de color de su formulario siempre visible.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root { --ix-primary: #001eff; }
+
+.ix-page {
+  position: relative; isolation: isolate;
+  overflow: clip;
+  border-radius: 2rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--surface-2) 55%, transparent)),
+    var(--app-bg);
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-card);
+}
+.ix-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 -3rem auto;
+  height: 26rem;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38rem 16rem at 10% 0%, color-mix(in srgb, var(--ix-primary) 15%, transparent), transparent 70%),
+    radial-gradient(30rem 14rem at 92% 6%, color-mix(in srgb, var(--accent-purple) 11%, transparent), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+
+/* ── Cabecera ── */
+.ix-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.ix-title,
+.ix-count {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5.5vw, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  margin: 0;
+}
+.ix-title { color: var(--fg); }
+.ix-count {
+  color: color-mix(in srgb, var(--fg) 20%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.ix-sub { margin: 0.65rem 0 0; font-size: 0.9375rem; color: var(--fg-muted); }
+
+/* ── Barra de herramientas ── */
+.ix-toolbar { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.75rem; }
+@media (min-width: 640px) {
+  .ix-toolbar { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+}
+/* Todos los formularios visibles: los chips fluyen en su propio espacio
+   (flex 1) y saltan de línea si no caben; nunca quedan bajo el buscador
+   ni recortados con scroll horizontal. */
+.ix-filters {
+  display: flex; flex-wrap: wrap; gap: 0.375rem;
+  min-width: 0; flex: 1 1 auto;
+}
+.ix-chip {
+  display: inline-flex; flex: none; align-items: center; gap: 0.45rem;
+  height: 2.25rem; padding: 0 0.95rem; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.005em;
+  color: var(--fg-muted); background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: color 0.2s, background-color 0.25s var(--ease-premium), box-shadow 0.25s, transform 0.25s var(--ease-premium);
+  cursor: pointer;
+}
+.ix-chip:hover { color: var(--fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 25%, var(--border)); }
+.ix-chip[data-active] { color: #fff; background: var(--ix-primary); box-shadow: none; }
+.ix-chip:focus-visible, .ix-clear:focus-visible { outline: 2px solid var(--ix-primary); outline-offset: 2px; }
+.ix-chip-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 25%, transparent); }
+
+.ix-search { position: relative; width: 100%; flex: none; }
+@media (min-width: 640px) { .ix-search { width: 17.5rem; } }
+.ix-search-ico { position: absolute; left: 0.95rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--fg-muted); pointer-events: none; }
+.ix-kbd {
+  position: absolute; right: 0.85rem; top: 50%; transform: translateY(-50%);
+  padding: 0.1rem 0.4rem; border-radius: 0.375rem;
+  font: 500 0.6875rem/1.3 var(--font-mono); color: var(--fg-muted);
+  box-shadow: inset 0 0 0 1px var(--border); pointer-events: none;
+}
+.ix-clear {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px;
+  color: var(--fg-muted); transition: background-color 0.2s, color 0.2s; cursor: pointer;
+}
+.ix-clear:hover { color: var(--fg); background: var(--surface-2); }
+
+/* Color primordial en el buscador (pisa los bordes de marca del Input). */
+.ix-search input:hover { border-color: color-mix(in srgb, var(--ix-primary) 45%, var(--border)); }
+.ix-search input:focus { border-color: var(--ix-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ix-primary) 14%, transparent); }
+
+/* La regla global de index.css escala todo button al hover
+   (`button:not([class*="scale"]):hover { transform: scale(1.03) }`), con más
+   especificidad que `.ix-clear`: pisaba el translateY(-50%) y la «X» del
+   buscador saltaba hacia abajo al pasar el cursor. Esta regla, más
+   específica, mantiene el mismo transform en reposo, hover y foco. */
+.ix-search button.ix-clear,
+.ix-search button.ix-clear:hover,
+.ix-search button.ix-clear:focus-visible { transform: translateY(-50%); }
+
+/* ── Feed agrupado por día ── */
+.ix-day { display: flex; align-items: center; gap: 0.75rem; margin: 2rem 0.25rem 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--fg-muted); }
+.ix-day::after { content: ""; order: 1; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+.ix-day-n { order: 2; font-variant-numeric: tabular-nums; font-weight: 500; opacity: 0.7; }
+
+.ix-row {
+  --mx: 50%; --my: 50%;
+  position: relative; isolation: isolate;
+  display: flex; width: 100%; align-items: center; gap: 1rem;
+  margin-top: 0.55rem;
+  padding: 0.9rem 1rem 0.9rem 1.25rem; border-radius: 1.25rem;
+  text-align: left; cursor: pointer;
+  animation: ix-in 0.55s var(--ease-premium) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 32ms);
+}
+@keyframes ix-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* En reposo la tarjeta ya tiene cuerpo: superficie con degradado, tinte del
+   color de su formulario siguiendo al cursor, borde y sombra suave. El
+   hover solo refuerza borde y sombra (el fondo no da un salto). */
+.ix-row::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background:
+    radial-gradient(16rem circle at var(--mx) var(--my), color-mix(in srgb, var(--rail, var(--ix-primary)) 12%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface-2) 65%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-soft);
+  transition: box-shadow 0.3s var(--ease-premium);
+}
+.ix-row:hover::before, .ix-row:focus-visible::before {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 38%, var(--border)), var(--shadow-card);
+}
+.ix-row:focus-visible { outline: 2px solid var(--ix-primary); outline-offset: 2px; }
+.ix-rail {
+  position: absolute; left: 0.3rem; top: 24%; bottom: 24%; width: 3px; border-radius: 3px;
+  background: var(--rail, var(--ix-primary)); opacity: 0.5; transform: scaleY(0.55);
+  transition: opacity 0.25s, transform 0.35s var(--ease-premium);
+}
+.ix-row:hover .ix-rail, .ix-row:focus-visible .ix-rail { opacity: 1; transform: scaleY(1); }
+.ix-avatar { flex: none; border-radius: 999px; box-shadow: 0 0 0 2px var(--app-bg), 0 0 0 3.5px color-mix(in srgb, var(--ring) 55%, transparent); }
+.ix-verified { display: inline-grid; flex: none; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 999px; color: var(--ix-primary); background: color-mix(in srgb, var(--ix-primary) 14%, transparent); }
+.dark .ix-verified { color: color-mix(in srgb, var(--ix-primary) 55%, #fff); }
+.ix-line { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0 0; min-width: 0; font-size: 0.8125rem; color: var(--fg-muted); }
+/* Los metadatos van en segmentos con prioridad: la píldora del formulario
+   y el correo tienen ancho acotado; el extracto ocupa el resto y se
+   trunca el último. */
+.ix-form {
+  display: inline-flex; align-items: center; gap: 0.45rem; flex: none; max-width: 10rem;
+  padding: 0.22rem 0.65rem; border-radius: 999px;
+  font-weight: 600; color: var(--fg); white-space: nowrap;
+  background: color-mix(in srgb, var(--rail, var(--ix-primary)) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rail, var(--ix-primary)) 28%, transparent);
+}
+.ix-mail { flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 640px) { .ix-form { max-width: 13rem; } .ix-mail { max-width: 11rem; } }
+.ix-dot { flex: none; width: 0.4rem; height: 0.4rem; border-radius: 999px; }
+.ix-sep { flex: none; width: 1px; height: 0.8rem; background: var(--border); }
+.ix-text { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Badge premium del tiempo relativo: píldora tintada en el color primario
+   con brillo superior, borde de luz y punto pulsante. */
+.ix-time {
+  display: inline-flex; align-items: center; gap: 0.45rem; flex: none;
+  padding: 0.34rem 0.72rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.15;
+  white-space: nowrap; color: var(--ix-primary);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 17%, var(--surface)), color-mix(in srgb, var(--ix-primary) 7%, var(--surface)));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 30%, transparent),
+    0 6px 16px -10px color-mix(in srgb, var(--ix-primary) 55%, transparent);
+  transition: box-shadow 0.25s var(--ease-premium);
+}
+.dark .ix-time {
+  color: color-mix(in srgb, var(--ix-primary) 55%, #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 27%, transparent), color-mix(in srgb, var(--ix-primary) 12%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 42%, transparent),
+    0 6px 16px -10px color-mix(in srgb, var(--ix-primary) 60%, transparent);
+}
+.ix-row:hover .ix-time, .ix-row:focus-visible .ix-time {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 55%, transparent),
+    0 8px 20px -10px color-mix(in srgb, var(--ix-primary) 65%, transparent);
+}
+.ix-time-dot {
+  width: 0.42rem; height: 0.42rem; flex: none; border-radius: 999px;
+  background: var(--ix-primary);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ix-primary) 45%, transparent);
+  animation: ix-time-pulse 2.4s ease-out infinite;
+}
+@keyframes ix-time-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ix-primary) 45%, transparent); }
+  70% { box-shadow: 0 0 0 0.45rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.ix-chev { flex: none; width: 1rem; height: 1rem; color: var(--fg-muted); opacity: 0; transform: translateX(-4px); transition: opacity 0.2s, transform 0.3s var(--ease-premium); }
+.ix-row:hover .ix-chev, .ix-row:focus-visible .ix-chev { opacity: 1; transform: none; }
+@media (max-width: 639px) {
+  .ix-time, .ix-chev { display: none; }
+  .ix-form { max-width: 8.5rem; }
+  /* En móvil manda el extracto: el correo se oculta antes que estrangularlo. */
+  .ix-mail, .ix-sep-mail { display: none; }
+}
+
+/* ── Estado vacío ── */
+.ix-empty { display: flex; flex-direction: column; align-items: center; padding: 5rem 1.5rem; text-align: center; }
+.ix-orb {
+  display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1.25rem; margin-bottom: 2.25rem;
+  color: var(--ix-primary); background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 0 0 12px color-mix(in srgb, var(--ix-primary) 7%, transparent), 0 0 0 26px color-mix(in srgb, var(--ix-primary) 3.5%, transparent), var(--shadow-card);
+}
+
+/* ── Detalle (drawer) ── */
+.ix-meta { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0.95rem; border-radius: 1rem; background: color-mix(in srgb, var(--surface-2) 80%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+.ix-meta svg { flex: none; width: 1rem; height: 1rem; color: var(--ix-primary); }
+.dark .ix-meta svg { color: color-mix(in srgb, var(--ix-primary) 55%, #fff); }
+.ix-meta-l { margin: 0; font-size: 0.6875rem; font-weight: 500; color: var(--fg-muted); }
+.ix-meta-v { margin: 0.1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Línea de tiempo editorial premium: el riel izquierdo es una columna con
+   pista continua tenue, un haz por tramo en degradado primario, viñeta
+   rombo entre respuestas y un nodo numerado en capas (halo, anillo, núcleo
+   degradado, brillo superior y conector horizontal hasta la tarjeta).
+   Respondido = nodo lleno; sin responder = nodo hueco y haz atenuado. */
+.ix-answers { position: relative; list-style: none; margin: 0; padding: 0 0 0.25rem; }
+/* Pista continua detrás de todos los tramos: une la secuencia completa. */
+.ix-answers::before {
+  content: ""; position: absolute; left: calc(1.3125rem - 1px); top: 2.1rem; bottom: 1.1rem; width: 2px; border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+}
+.ix-ans {
+  position: relative; display: flex; gap: 0.85rem; padding-bottom: 1.15rem;
+  animation: ix-ans-in 0.55s var(--ease-premium) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms);
+}
+@keyframes ix-ans-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ix-node-in { from { opacity: 0; transform: scale(0.45); } to { opacity: 1; transform: scale(1); } }
+.ix-ans:last-child { padding-bottom: 0.1rem; }
+/* Haz del tramo que une un nodo con el siguiente, del color primario a
+   transparente y con un resplandor suave. */
+.ix-ans::before {
+  content: ""; position: absolute; left: calc(1.3125rem - 1.5px); top: 3.15rem; bottom: -0.55rem; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ix-primary) 52%, transparent), color-mix(in srgb, var(--ix-primary) 18%, var(--border)), color-mix(in srgb, var(--border) 70%, transparent), transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ix-primary) 16%, transparent);
+  transition: opacity 0.3s var(--ease-premium);
+}
+.ix-ans:last-child::before { display: none; }
+/* Viñeta rombo que separa una respuesta de la siguiente, sobre el riel. */
+.ix-ans:not(:last-child)::after {
+  content: ""; position: absolute; left: calc(1.3125rem - 3.5px); bottom: 0.38rem; width: 7px; height: 7px;
+  transform: rotate(45deg); border-radius: 2px; opacity: 0.65;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 65%, #fff), var(--ix-primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ix-primary) 14%, transparent), 0 4px 8px -4px color-mix(in srgb, var(--ix-primary) 60%, transparent);
+  transition: opacity 0.25s, transform 0.3s var(--ease-premium);
+}
+.ix-ans:hover::after, .ix-ans:focus-within::after { opacity: 1; transform: rotate(45deg) scale(1.25); }
+.ix-ans-n {
+  position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 2.625rem; height: 2.625rem; border-radius: 999px;
+  font: 700 0.875rem/1 var(--font-mono); color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 72%, #fff), var(--ix-primary) 52%, color-mix(in srgb, var(--ix-primary) 68%, var(--accent-purple)));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--ix-primary) 70%, black),
+    0 0 0 1px color-mix(in srgb, var(--ix-primary) 38%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--ix-primary) 10%, transparent),
+    0 12px 24px -12px color-mix(in srgb, var(--ix-primary) 65%, transparent);
+  animation: ix-node-in 0.5s var(--ease-premium) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 90ms);
+  transition: transform 0.3s var(--ease-premium), box-shadow 0.3s var(--ease-premium), color 0.25s, background 0.25s;
+}
+/* Conector horizontal del nodo hasta su tarjeta. */
+.ix-ans-n::before {
+  content: ""; position: absolute; left: 100%; top: 50%; width: 0.85rem; height: 2px; transform: translateY(-50%); border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ix-primary) 70%, transparent), color-mix(in srgb, var(--ix-primary) 18%, transparent));
+  opacity: 0.55; transition: opacity 0.25s var(--ease-premium);
+}
+/* Brillo superior del nodo: la luz que le da volumen de esfera de cristal. */
+.ix-ans-n::after {
+  content: ""; position: absolute; inset: 3px 4px auto; height: 38%; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.55), transparent);
+}
+.ix-ans:hover .ix-ans-n, .ix-ans:focus-within .ix-ans-n {
+  transform: scale(1.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--ix-primary) 70%, black),
+    0 0 0 1px color-mix(in srgb, var(--ix-primary) 55%, transparent),
+    0 0 0 9px color-mix(in srgb, var(--ix-primary) 14%, transparent),
+    0 16px 30px -12px color-mix(in srgb, var(--ix-primary) 75%, transparent);
+}
+.ix-ans:hover .ix-ans-n::before, .ix-ans:focus-within .ix-ans-n::before { opacity: 1; }
+/* Sin responder: nodo hueco con anillo interior y haz atenuado, para que el
+   riel comunique de un vistazo qué preguntas quedaron en blanco. */
+.ix-ans[data-state="empty"] .ix-ans-n {
+  color: color-mix(in srgb, var(--fg-muted) 80%, transparent);
+  background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--surface-2) 82%, var(--surface)));
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--border) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 5px color-mix(in srgb, var(--fg) 4%, transparent),
+    0 10px 20px -14px rgb(15 23 42 / 0.25);
+}
+.ix-ans[data-state="empty"] .ix-ans-n::before { background: linear-gradient(90deg, var(--border), transparent); opacity: 0.7; }
+.ix-ans[data-state="empty"]::before { opacity: 0.35; box-shadow: none; }
+.ix-ans[data-state="empty"]:not(:last-child)::after {
+  opacity: 0.28; background: linear-gradient(135deg, var(--border), color-mix(in srgb, var(--border) 70%, transparent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.ix-ans-card {
+  position: relative; padding: 0.95rem 1rem 1rem; border-radius: 1.15rem;
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface-2) 65%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-soft);
+  transition: box-shadow 0.3s var(--ease-premium), transform 0.3s var(--ease-premium);
+}
+/* Filete lateral en degradado primario, como el riel de las tarjetas. */
+.ix-ans-card::before {
+  content: ""; position: absolute; left: 0; top: 1rem; bottom: 1rem; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--ix-primary), transparent);
+}
+.ix-ans:hover .ix-ans-card {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 35%, var(--border)), var(--shadow-card);
+}
+.ix-ans-head { display: flex; align-items: flex-start; gap: 0.75rem; }
+.ix-ans-q { flex: 1; min-width: 0; margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.45; letter-spacing: -0.005em; color: var(--fg); overflow-wrap: anywhere; }
+.ix-ans-type {
+  display: inline-flex; flex: none; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.62rem; border-radius: 999px;
+  font-size: 0.6875rem; font-weight: 600; line-height: 1.2; white-space: nowrap;
+  color: var(--ix-primary); background: color-mix(in srgb, var(--ix-primary) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 26%, transparent);
+}
+.dark .ix-ans-type { color: color-mix(in srgb, var(--ix-primary) 55%, #fff); }
+/* La respuesta: caja con acento primario a la izquierda y fondo hundido. */
+.ix-ans-v {
+  position: relative; margin-top: 0.75rem; padding: 0.8rem 2.6rem 0.8rem 0.95rem; border-radius: 0.9rem;
+  font-size: 0.9375rem; line-height: 1.65; color: var(--fg);
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent), inset 3px 0 0 color-mix(in srgb, var(--ix-primary) 55%, transparent);
+}
+.ix-ans-empty {
+  display: flex; align-items: center; gap: 0.55rem; margin: 0.75rem 0 0; padding: 0.62rem 0.8rem; border-radius: 0.8rem;
+  border: 1px dashed var(--border);
+  font-size: 0.875rem; font-style: italic; color: color-mix(in srgb, var(--fg-muted) 75%, transparent);
+}
+.ix-ans-empty::before {
+  content: ""; flex: none; width: 0.45rem; height: 0.45rem; border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--ix-primary) 55%, transparent);
+}
+/* Selecciones múltiples: una viñeta con su fila por cada respuesta. */
+.ix-bullets { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.ix-bullet {
+  display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.55rem 0.75rem; border-radius: 0.75rem;
+  font-size: 0.875rem; line-height: 1.5; color: var(--fg);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+  transition: box-shadow 0.25s var(--ease-premium);
+}
+.ix-bullet:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ix-primary) 32%, var(--border)); }
+.ix-bullet-dot {
+  flex: none; width: 0.5rem; height: 0.5rem; margin-top: 0.38rem; border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ix-primary) 70%, #fff), var(--ix-primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ix-primary) 16%, transparent);
+}
+.ix-bullet-text { min-width: 0; overflow-wrap: anywhere; }
+.ix-copy {
+  position: absolute; right: 0.55rem; top: 0.55rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px;
+  color: var(--fg-muted); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border), var(--shadow-soft);
+  opacity: 0; transition: opacity 0.2s, color 0.2s, background-color 0.2s, transform 0.25s var(--ease-premium); cursor: pointer;
+}
+.ix-ans:hover .ix-copy, .ix-copy:focus-visible, .ix-copy[data-done] { opacity: 1; }
+.ix-copy:hover { color: var(--ix-primary); }
+.ix-copy[data-done] { color: #fff; background: var(--ix-primary); box-shadow: none; }
+.ix-copy:focus-visible { outline: 2px solid var(--ix-primary); outline-offset: 2px; }
+@media (hover: none) { .ix-copy { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ix-row, .ix-time-dot, .ix-ans, .ix-ans-n { animation: none; }
+  .ix-row::before, .ix-rail, .ix-chev, .ix-chip, .ix-copy, .ix-time, .ix-ans-card, .ix-bullet, .ix-ans-n, .ix-ans::before, .ix-ans::after { transition: none; }
+}
