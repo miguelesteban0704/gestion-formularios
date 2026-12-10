@@ -1,5 +1,43 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-10 — Bandeja de entrada: toda la estructura integrada en `Inbox.jsx` (excepto `RespondentCard`)
+
+**Objetivo (petición del usuario):** que toda la estructura de la página de Bandeja de entrada quede integrada en `src/pages/Inbox.jsx`, sin omitir nada, excepto `RespondentCard.jsx`, que sigue importado. Completa la integración parcial de la entrada anterior (solo tarjetas y filtro).
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/Inbox.jsx` — además de lo ya integrado (`Input`, `Avatar`, `Skeleton`/`Badge`/`EmptyState`, `TimeAgo`/`TimeBadge`), define ahora localmente: `PageHeader` (de `pages/Insights.jsx`), el `Drawer` del detalle con sus primitivas de overlay (`useFocusTrap`, `useBodyScrollLock`, `useEscapeKey` de `feedback/overlay.ts`, sin los tipos de TS por vivir en un `.jsx`, y las constantes `MODAL_Z`/`BACKDROP_Z` de `components/ui/Modal.tsx`), el `Button` del pie (de `components/ui/Button.jsx`) y el `AnswerItem` de cada respuesta con sus ayudantes `answerDisplay` (de `lib/responseDisplay.js`, que también usa el extracto de la tarjeta) y `copyText` (de `lib/clipboard.js`). Importa `components/ui/crystal.css` para el fondo `.drawer-shell`, como hacía el `Drawer` original. El JSX de la página no cambia ni una clase; el único componente que sigue importado es `RespondentCard`, y el resto de imports son infraestructura compartida (React, router, iconos, `insightsApi`, hooks de sesión/tema/idioma/debounce, `cn`/fechas/`initials` de utils, `responsesPath`).
+- `qa/inbox-local-components.test.js` (ampliado) — fija que `Inbox.jsx` define localmente todas esas piezas y sus ayudantes, que la página las sigue usando con el mismo marcado/estilos, que `RespondentCard` es la única pieza de página aún importada y que los archivos originales siguen existiendo.
+
+**Alcance:** los originales no se tocan ni se borran (primitivas compartidas con el resto del sitio). El alias `useScrollLock` de overlay no se integra porque la página no lo usa. El aspecto `btn-*` del botón sigue en `index.css` («SISTEMA DE BOTONES»), igual que en el `Button` original. Sin cambios de datos, API, textos ni comportamiento.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 4/4 · `tsc` 0 · `oxlint` en `Inbox.jsx` exit 0 (solo los avisos preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · `qa/superadmin-pages-i18n.test.js` 6 pass / 1 fail (el preexistente de `settings`).
+
+### 2026-12-10 — Bandeja de entrada: las tarjetas y el filtro viven en el propio `Inbox.jsx`
+
+**Objetivo (petición del usuario):** integrar en `src/pages/Inbox.jsx` el código de las tarjetas de respuestas y del filtro por formulario que antes venía de componentes compartidos (`Avatar`, `Feedback`, `TimeBadge` + `TimeAgo`, `Input`), manteniendo exactamente la misma estructura y los mismos estilos, para poder modificar esa sección desde un solo archivo.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/Inbox.jsx` — deja de importar `Input`, `Avatar`, `Badge`/`Skeleton`/`EmptyState` y `TimeBadge` desde `components/ui/` y los define localmente tras el componente principal (bloque «Componentes integrados en esta página»), con el mismo código y las mismas clases Tailwind de los originales; solo se les quita el `export` y `TimeAgo` deja de desestructurar el `language` que no usaba. El JSX de la página (toolbar de chips, feed de tarjetas y drawer) no cambia ni una clase; se suman los imports que las piezas necesitan (`forwardRef`, `cn`, `initials`, `useTheme`). `PageHeader`, `Drawer`, `Button`, `RespondentCard` y `AnswerItem` se siguen importando como hasta ahora.
+- `qa/inbox-local-components.test.js` (nuevo) — fija que `Inbox.jsx` define localmente esas piezas, que la sección las sigue usando con el mismo marcado/estilos y que los archivos originales siguen existiendo en `components/ui/`.
+
+**Alcance:** los originales (`src/components/ui/Input.jsx`, `Avatar.jsx`, `Feedback.jsx`, `TimeBadge.jsx`, `TimeAgo.jsx`) no se tocan ni se borran: son primitivas compartidas con el resto del sitio. Solo se integran las piezas que la bandeja usa de verdad (de `Feedback.jsx`, `Skeleton`/`Badge`/`EmptyState`; de `Input.jsx`, solo `Input` y su `baseField`), no el archivo entero. Sin cambios de datos, API, textos ni comportamiento.
+
+**Verificación:** `node --test qa/inbox-local-components.test.js` 3/3 · `tsc` 0 · `oxlint` en `Inbox.jsx` exit 0 (solo los avisos preexistentes: `set-state-in-effect` y el `Date.now` de `TimeAgo`, tal cual venía del original) · `build` 0 · `qa/superadmin-pages-i18n.test.js` 6 pass / 1 fail (el preexistente de `settings`).
+
+### 2026-12-10 — Usuarios (gestor de entidad): fuera el «t is not defined» en pantalla
+
+**Objetivo (petición del usuario):** en el dashboard del gestor de entidad, la página de Usuarios mostraba en pantalla el error «t is not defined».
+
+**Causa raíz:** la píldora de Rol de `EntityUserRow` traducía con `t(ROLE_I18N_KEY[user.role])`, pero `t` solo existía en el componente padre `EntityUsers` (la fila solo definía `rt` de `useRoleT`): al renderizar la primera fila con un rol conocido —los gestores de la entidad son `form_creator`— saltaba el `ReferenceError` y la página caía entera. Mismo defecto latente en la acción «copiar URL» de la fila, que llamaba a `copyUrl`, definido en el padre y nunca recibido: habría explotado al hacer clic. Ni `tsc` ni `oxlint` lo cazaron (`no-undef` no está activo; sí avisaba de que el `t` del padre no se usaba).
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/pages/entity-admin/EntityUsers.jsx` — `EntityUserRow` define su propio `t` con `useLanguage()` (las claves de `ROLE_I18N_KEY` viven en `LanguageContext`, no en `roleI18n`), el padre deja de declarar el `t` sin uso (queda solo `language`) y recibe además la prop `onCopy={copyUrl}`, como el resto de acciones de la fila (`onEdit`/`onDelete`/`onToggleActive`/`onResend`); la acción copiar llama a `onCopy`.
+- `qa/entity-users-row-scope.test.js` (nuevo) — fija que la fila define su `t`, que el padre ya no llama a un `t` inexistente en su ámbito y que copiar pasa por la prop `onCopy`.
+
+**Alcance:** solo la fila de esta tabla. Los avisos preexistentes del archivo (`WifiOff`/`ErrorModal` sin uso y el estado `offlineError` que se escribe pero nunca se pinta) no se tocan: son otra petición. Sin cambios de datos, API ni textos.
+
+**Verificación:** `node --test qa/entity-users-row-scope.test.js` 2/2 · `tsc` 0 · `oxlint` en `EntityUsers.jsx`: desaparece el aviso «`t` declared but never used» (quedan los 3 preexistentes) · `build` 0 · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 116/120: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
 ### 2026-12-10 — Login de gestor de entidad y de formularios: botón de tema junto al idioma, como en el superadmin
 
 **Objetivo (petición del usuario):** habilitar en el login del gestor de formularios y del gestor de entidad, al lado del conmutador de idioma, el icono para cambiar el tema claro/oscuro, el mismo que está en el login del superadmin.
