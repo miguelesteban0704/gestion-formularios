@@ -3,6 +3,7 @@ import { cn } from "../../lib/utils.js";
 import { Logo } from "../Logo.jsx";
 import { PasswordToggle } from "../ui/PasswordToggle.jsx";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher.jsx";
+import { ThemeToggle } from "../ui/ThemeToggle.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useReducedMotion } from "framer-motion";
 import { Building2, Lock, UserRound } from "lucide-react";
@@ -309,7 +310,12 @@ export function AuthCard({ eyebrow, title, subtitle, role, entity, children, foo
       <div className="auth-vignette" aria-hidden="true" />
       <div className="auth-aura" aria-hidden="true" />
 
-      <LanguageSwitcher className="absolute right-5 top-5 z-20" />
+      {/* Mismo par que el login del superadmin (SuperAdminStage): tema y
+          luego idioma, arriba a la derecha. */}
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <ThemeToggle />
+        <LanguageSwitcher />
+      </div>
 
       <div className="ac-shell">
         <div ref={cardRef} className="auth-card ac-card" data-kind={kind}>

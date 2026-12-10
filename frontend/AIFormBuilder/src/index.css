@@ -2999,7 +2999,7 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 /* Nota de capas: el padding de los CAMPOS no se escribe aquí. Las utilidades
-   `pl-12`/`pr-3`/`pr-12`/`py-3` viven en @layer utilities y una regla sin capa
+   `pl-[3.75rem]`/`pr-3`/`pr-12`/`py-3` viven en @layer utilities y una regla sin capa
    las pisaría; solo pintamos borde, fondo, foco y estados. */
 .sa-field { position: relative; }
 

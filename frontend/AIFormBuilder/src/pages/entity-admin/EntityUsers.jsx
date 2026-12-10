@@ -105,7 +105,7 @@ export default function EntityUsers() {
   const rt = useRoleT();
   const { confirm } = useConfirm();
   const { user } = useAuth();
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const { guard } = useOfflineGuard();
   const isSpanish = language === "es";
   const entityName = user?.entity?.name || "-";
@@ -449,6 +449,7 @@ export default function EntityUsers() {
             onDelete={remove}
             onToggleActive={toggleActive}
             onResend={resend}
+            onCopy={copyUrl}
           />
         )}
         empty={{
@@ -648,8 +649,11 @@ export default function EntityUsers() {
   );
 }
 
-function EntityUserRow({ user, index, density, onEdit, onDelete, onToggleActive, onResend }) {
+function EntityUserRow({ user, index, density, onEdit, onDelete, onToggleActive, onResend, onCopy }) {
   const rt = useRoleT();
+  // Las claves de ROLE_I18N_KEY viven en LanguageContext (no en roleI18n):
+  // la fila necesita su propio `t`; el del padre no le llega.
+  const { t } = useLanguage();
   const shortId = `#${String(user._id || "").slice(0, 6).toUpperCase()}`;
   const active = user.isActive !== false;
 
@@ -707,7 +711,7 @@ function EntityUserRow({ user, index, density, onEdit, onDelete, onToggleActive,
                 label: rt("copyAccessUrl"),
                 icon: <Copy className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                 disabled: !user.accessUrlSlug,
-                onClick: () => copyUrl(user.accessUrlSlug),
+                onClick: () => onCopy(user.accessUrlSlug),
               },
               {
                 id: "edit",

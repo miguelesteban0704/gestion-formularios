@@ -363,7 +363,10 @@ export function SaField({
           data-sa-required={required ? "true" : undefined}
           className={cn(
             "sa-input py-3",
-            hasIcon ? "pl-12" : "pl-3.5",
+            // El icono ocupa hasta 3.4rem (left .4rem + 2.5rem de ancho en
+            // index.css): con pl-12 el placeholder quedaba a ~2px de la
+            // cápsula. 3.75rem deja ~14px de aire entre icono y texto.
+            hasIcon ? "pl-[3.75rem]" : "pl-3.5",
             isPassword ? "pr-[4.75rem]" : "pr-11"
           )}
         />

@@ -1,5 +1,34 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-10 — Login de gestor de entidad y de formularios: botón de tema junto al idioma, como en el superadmin
+
+**Objetivo (petición del usuario):** habilitar en el login del gestor de formularios y del gestor de entidad, al lado del conmutador de idioma, el icono para cambiar el tema claro/oscuro, el mismo que está en el login del superadmin.
+
+**Base verificada:** el login del superadmin (`SuperAdminStage`) monta arriba a la derecha el par `<ThemeToggle />` + `<LanguageSwitcher />` dentro de un envoltorio `absolute right-5 top-5 z-20 flex items-center gap-2`. `AuthCard` (la puerta `/a/:slug` que comparten gestor de entidad y gestor de formularios en `AccessLogin`) montaba solo el idioma, con la clase de posición en el propio conmutador. `ThemeToggle` ya es el botón de tres estados (sistema → oscuro → claro, con persistencia y escucha del SO en `useTheme`): no hacía falta lógica nueva.
+
+**Cambios (solo frontend, 2 archivos):**
+- `src/components/auth/AuthCard.jsx` — importa `ThemeToggle` y sustituye el `LanguageSwitcher` suelto de la esquina por el mismo envoltorio del superadmin, con `<ThemeToggle />` por defecto (sin props de tamaño) a la izquierda del idioma. El comentario junto al bloque deja constancia del par compartido.
+- `qa/auth-theme-toggle.test.js` (nuevo) — fija que `AuthCard` importa y monta el par tema+idioma y que el marcado es idéntico al de `SuperAdminStage`.
+
+**Alcance:** heredan el botón todos los estados de la puerta `/a/:slug` (login, registro, restablecer contraseña y los estados de URL inválida/error), porque todos pasan por `AuthCard`. El login del superadmin no se toca. Sin cambios de tema, idioma, rutas ni datos: la preferencia sigue siendo la de `useTheme`, compartida con el resto del sitio.
+
+**Verificación:** `node --test qa/auth-theme-toggle.test.js` 2/2 (y `sa-field-icon-spacing` 2/2 en la misma corrida) · `tsc` 0 · `oxlint` en `AuthCard.jsx` y la prueba nueva: 0 · `build` 0 (avisos preexistentes) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 114/118: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
+### 2026-12-10 — Login del superadmin: aire entre el icono y el placeholder en Correo o usuario y Contraseña
+
+**Objetivo (petición del usuario):** en los campos Correo o usuario y Contraseña del login del superadmin, dar un poco de espacio entre los iconos de la izquierda y el placeholder, que estaban muy pegados.
+
+**Causa raíz:** la cápsula `.sa-field-icon` va anclada en `left: 0.4rem` y su ancho efectivo es 2.5rem (la segunda definición en `index.css` pisa el 2.15rem inicial), así que su borde derecho llega a 46.4px; el input llevaba `pl-12` (48px), dejando ~1.6px entre la cápsula y el texto/placeholder.
+
+**Cambios (solo frontend, 3 archivos):**
+- `src/components/auth/SuperAdminStage.jsx` — en `SaField`, el relleno con icono pasa de `pl-12` a `pl-[3.75rem]` (60px, ~14px de aire tras la cápsula), con la geometría documentada en un comentario junto a la clase. Sin icono se conserva `pl-3.5`. El icono no se mueve ni se redimensiona.
+- `src/index.css` — solo el comentario de capas de `.sa-field`, que citaba el antiguo `pl-12`.
+- `qa/sa-field-icon-spacing.test.js` (nuevo) — fija el relleno con icono y la geometría de la cápsula (hueco ≥ 10px entre cápsula y texto).
+
+**Alcance:** `SaField` es el campo propio del portal oculto del super_admin, así que el aire nuevo lo heredan el login (Correo o usuario + Contraseña), la recuperación de acceso y el formulario de establecer contraseña que lo comparten. El `AuthField` de `/a/:slug` (entidad/formularios) no se toca: es otra petición. Sin cambios de datos, validación ni handlers.
+
+**Verificación:** `node --test qa/sa-field-icon-spacing.test.js` 2/2 · `tsc` 0 · `oxlint` en `SuperAdminStage.jsx` y la prueba nueva: 0 · `build` 0 (avisos preexistentes `@utility`/chunks; el CSS compilado trae `3.75rem`) · `qa:brand` TODO CORRECTO · `qa:routes` 124/2 (baseline) · suite `qa/*.test.js` 112/116: los mismos 4 fallos preexistentes (`auth-role-scenes`, settings).
+
 ### 2026-12-09 — Formularios publicados: la celda de Título muestra su ficha (ID en píldora + línea de tiempo creado→modificado)
 
 **Objetivo (petición del usuario):** en la misma tabla, rediseñar con acabado moderno y premium la información bajo el nombre del formulario —el `#ID`, «Creado 30 nov 2026 · alejandro» y «Modificado hace 1 semana · alejandro»— para que se entienda de un vistazo.
