@@ -55,6 +55,12 @@ export function NavCard({
   className,
 }) {
   const ref = useRef(null);
+  // Mismo presupuesto por frame que `FormCard`: `pointermove` llega mucho más
+  // seguido que el refresco de pantalla, y medir el rect en cada evento forzaba
+  // un recálculo de layout por evento. Se guarda el último punto y un rAF lo
+  // vuelca a las variables CSS (sin estado ni renders).
+  const pointerFrameRef = useRef(null);
+  const pointerPointRef = useRef(null);
 
   // Posición del cursor y leve inclinación. Solo con ratón: en táctil no hay
   // «hover» real y la inclinación se vería como un salto al tocar.
@@ -62,24 +68,38 @@ export function NavCard({
     if (event.pointerType !== "mouse") return;
     const el = ref.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    el.style.setProperty("--nc-mx", `${x}px`);
-    el.style.setProperty("--nc-my", `${y}px`);
-    // −1…1 desde el centro: alimenta inclinación y parallax; `--nc-fx` es la
-    // posición (en %) del destello especular.
-    const px = (x / rect.width - 0.5) * 2;
-    const py = (y / rect.height - 0.5) * 2;
-    el.style.setProperty("--nc-px", px.toFixed(3));
-    el.style.setProperty("--nc-py", py.toFixed(3));
-    el.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
-    el.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
-    el.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+    pointerPointRef.current = { el, x: event.clientX, y: event.clientY };
+    if (pointerFrameRef.current !== null) return;
+    pointerFrameRef.current = requestAnimationFrame(() => {
+      pointerFrameRef.current = null;
+      const point = pointerPointRef.current;
+      if (!point) return;
+      const { el: target, x: clientX, y: clientY } = point;
+      const rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      target.style.setProperty("--nc-mx", `${x}px`);
+      target.style.setProperty("--nc-my", `${y}px`);
+      // −1…1 desde el centro: alimenta inclinación y parallax; `--nc-fx` es la
+      // posición (en %) del destello especular.
+      const px = (x / rect.width - 0.5) * 2;
+      const py = (y / rect.height - 0.5) * 2;
+      target.style.setProperty("--nc-px", px.toFixed(3));
+      target.style.setProperty("--nc-py", py.toFixed(3));
+      target.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
+      target.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
+      target.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+    });
   };
 
   // Al salir se borran las variables: el CSS vuelve a sus valores de reposo.
   const handlePointerLeave = () => {
+    if (pointerFrameRef.current !== null) {
+      cancelAnimationFrame(pointerFrameRef.current);
+      pointerFrameRef.current = null;
+    }
+    pointerPointRef.current = null;
     const el = ref.current;
     if (!el) return;
     ["--nc-mx", "--nc-my", "--nc-rx", "--nc-ry", "--nc-px", "--nc-py", "--nc-fx"].forEach((name) =>
@@ -102,6 +122,11 @@ export function NavCard({
       style={{
         "--accent": accent,
         "--card-accent": hero ? "var(--color-brand-500)" : accent,
+        /* Sin `backdrop-filter`: el bento vive sobre el fondo sólido de la
+           app, así que el desenfoque no desenfoca nada visible y solo suma
+           una raíz de composición por tarjeta al hacer scroll. Mismo criterio
+           que `Card`. El fondo translúcido ya da la lectura de cristal. */
+        "--card-backdrop": "none",
       }}
       className={cn(
         "dashboard-nav-card group relative flex aspect-[4/2.95] flex-col overflow-hidden p-7 text-left",
@@ -144,7 +169,7 @@ export function NavCard({
 
       {/* El motivo de la esquina: el mismo abanico de `CardDecor` que llevan las
           tarjetas de formularios. */}
-      <div className="nc-layer-decor pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
+      <div className="nc-layer-decor pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
         <CardDecor variant={hero ? "hero" : decor} color={accent} />
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useRealtimeResponses } from "../hooks/useRealtimeResponses.js";
@@ -18,21 +18,31 @@ import {
 } from "lucide-react";
 import { formApi, responseApi } from "../services/index.js";
 import { FormPageHeader } from "../components/forms/FormPageHeader.jsx";
-import { QuestionChart } from "../components/analytics/QuestionChart.jsx";
 import { KpiCard } from "../components/analytics/KpiCard.jsx";
-import { Funnel } from "../components/analytics/Funnel.jsx";
 import { ChartCard } from "../components/analytics/ChartCard.jsx";
-import PrismVolumeChart from "../components/analytics/PrismVolumeChart.jsx";
-import PrismDonut from "../components/analytics/PrismDonut.jsx";
-import PrismGauge from "../components/analytics/PrismGauge.jsx";
-import PrismColumnBars from "../components/analytics/PrismColumnBars.jsx";
 import { Card } from "../components/ui/Card.jsx";
 import { Skeleton, EmptyState } from "../components/ui/Feedback.jsx";
 import { RespondentCard } from "../components/responses/RespondentCard.jsx";
 import { ExportMenu } from "../components/analytics/ExportMenu.jsx";
-import { formatDuration, cn, parseDateOnly } from "../lib/utils.js";
-import { CHART, deviceFromUA } from "../lib/charts.js";
+import { formatDuration, parseDateOnly } from "../lib/utils.js";
+import { CHART } from "../lib/charts.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
+
+/* Gráficos y desglose en diferido: cabecera y KPI pintan sin esperar a
+   Recharts/Framer; cada pieza entra con su esqueleto cuando llega su trozo.
+   Los encuestados IDP ya vienen en el payload de analítica (`respondents`),
+   así que la página ya no descarga la lista completa de respuestas solo
+   para montar dispositivos y tarjetas. */
+const PrismVolumeChart = lazy(() => import("../components/analytics/PrismVolumeChart.jsx"));
+const PrismDonut = lazy(() => import("../components/analytics/PrismDonut.jsx"));
+const PrismGauge = lazy(() => import("../components/analytics/PrismGauge.jsx"));
+const PrismColumnBars = lazy(() => import("../components/analytics/PrismColumnBars.jsx"));
+const Funnel = lazy(() =>
+  import("../components/analytics/Funnel.jsx").then((m) => ({ default: m.Funnel })),
+);
+const QuestionChart = lazy(() =>
+  import("../components/analytics/QuestionChart.jsx").then((m) => ({ default: m.QuestionChart })),
+);
 
 /* Días en el orden de la semana que usa el gráfico (lunes primero). Las
    etiquetas salen de `t()` para respetar el idioma activo. */
@@ -43,35 +53,37 @@ export default function Analytics() {
   const { t } = useLanguage();
   const [form, setForm] = useState(null);
   const [analytics, setAnalytics] = useState(null);
-  const [responses, setResponses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const inflightRef = useRef(null);
 
-  const fetchAnalytics = useCallback(async () => {
-    try {
-      const a = await responseApi.analytics(id);
-      setAnalytics(a);
-    } catch (e) {
-      const status = e?.response?.status || e?.status;
-      if (status === 429) return;
-      if (!e?.message?.includes("401")) toast.error(e.message);
-    }
-  }, [id]);
-
-  const fetchResponses = useCallback(async () => {
-    try {
-      const r = await responseApi.list(id);
-      setResponses(r.responses || []);
-    } catch (e) {
-      if (e?.response?.status === 429 || e?.status === 429) return;
-    }
+  /* Una sola petición de analítica en curso: los eventos SSE de respuestas y
+     de estadísticas pueden llegar casi a la vez y antes disparaban dos
+     descargas idénticas del mismo agregado. */
+  const fetchAnalytics = useCallback(() => {
+    if (inflightRef.current) return inflightRef.current;
+    const run = (async () => {
+      try {
+        const a = await responseApi.analytics(id);
+        setAnalytics(a);
+      } catch (e) {
+        const status = e?.response?.status || e?.status;
+        if (status === 429) return;
+        if (!e?.message?.includes("401")) toast.error(e.message);
+      }
+    })();
+    inflightRef.current = run;
+    run.finally(() => {
+      if (inflightRef.current === run) inflightRef.current = null;
+    });
+    return run;
   }, [id]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    // Carga principal: formulario + analítica (lo que la página necesita para renderizar).
-    // Las respuestas completas se cargan aparte porque pueden ser pesadas y solo alimentan
-    // el desglose por dispositivo y las tarjetas IDP; no deben bloquear la página.
+    // Carga principal: formulario + analítica en paralelo. El payload de
+    // analítica ya incluye dispositivos agregados y la lista lean de
+    // encuestados IDP; no se descarga la lista completa de respuestas.
     Promise.all([formApi.get(id), responseApi.analytics(id)])
       .then(([f, a]) => {
         if (!alive) return;
@@ -83,31 +95,21 @@ export default function Analytics() {
         if (alive) setLoading(false);
       });
 
-    responseApi
-      .list(id)
-      .then((r) => {
-        if (alive) setResponses(r.responses || []);
-      })
-      .catch(() => {});
-
     return () => {
       alive = false;
     };
   }, [id]);
 
   const lastAnalyticsUpdate = useRef(0);
+  const refreshAnalytics = useCallback(() => {
+    const now = Date.now();
+    if (now - lastAnalyticsUpdate.current < 900) return;
+    lastAnalyticsUpdate.current = now;
+    fetchAnalytics();
+  }, [fetchAnalytics]);
   useRealtimeResponses(id, {
-    onCreated: () => {
-      const now = Date.now();
-      if (now - lastAnalyticsUpdate.current < 900) return;
-      lastAnalyticsUpdate.current = now;
-      fetchResponses();
-      fetchAnalytics();
-    },
-    onDeleted: () => {
-      fetchResponses();
-      fetchAnalytics();
-    },
+    onCreated: refreshAnalytics,
+    onDeleted: refreshAnalytics,
   });
 
   // SSE para actualización de stats en tiempo real (sin polling)
@@ -115,10 +117,7 @@ export default function Analytics() {
     formId: id,
     onStatsUpdated: (eventData) => {
       if (eventData._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastAnalyticsUpdate.current < 900) return;
-      lastAnalyticsUpdate.current = now;
-      fetchAnalytics();
+      refreshAnalytics();
     },
   });
 
@@ -147,35 +146,16 @@ export default function Analytics() {
     return [1, 2, 3, 4, 5, 6, 0].map((i) => ({ day: t(DAY_KEYS[i]), count: counts[i] }));
   }, [analytics, t]);
 
-  // Device breakdown. Preferimos el agregado que ya calcula el backend
-  // (evita depender de la lista completa de respuestas, que se carga aparte).
-  // Si no viene, se calcula desde las respuestas como respaldo.
-  const devices = useMemo(() => {
-    if (Array.isArray(analytics?.devices)) {
-      return analytics.devices;
-    }
-    const counts = {};
-    responses.forEach((r) => {
-      const { browser } = deviceFromUA(r.meta?.userAgent || "");
-      counts[browser] = (counts[browser] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .map(([label, value]) => ({ label, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [analytics, responses]);
+  // Device breakdown: agregado directo del backend (sin lista completa).
+  const devices = analytics?.devices || [];
 
-  // Identidades verificadas por el IDP (una por `sub`, sin repetir encuestado).
-  const idpRespondents = useMemo(() => {
-    const seen = new Map();
-    responses.forEach((r) => {
-      if (r.respondentSub && !seen.has(r.respondentSub)) seen.set(r.respondentSub, r);
-    });
-    return [...seen.values()];
-  }, [responses]);
+  // Identidades verificadas por el IDP: una por `sub`, ya resueltas en el
+  // backend y viajando en este mismo payload.
+  const idpRespondents = analytics?.respondents || [];
 
   if (loading) {
     return (
-      <div className="animate-page-enter">
+      <div>
         <div className="h-32 border-b border-default bg-surface" />
         <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 lg:px-8">
           <Skeleton className="h-24" />
@@ -192,7 +172,7 @@ export default function Analytics() {
   ).length;
 
   return (
-    <div className="animate-page-enter min-h-full bg-app">
+    <div className="min-h-full bg-app">
       <FormPageHeader form={form} right={<ExportMenu scope="form" form={form} analytics={analytics} />} />
 
       <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
@@ -262,11 +242,15 @@ export default function Analytics() {
                   </div>
                 }
               >
-                <PrismVolumeChart data={timeline} />
+                <Suspense fallback={<Skeleton className="h-[280px] w-full" />}>
+                  <PrismVolumeChart data={timeline} />
+                </Suspense>
               </ChartCard>
 
               <ChartCard className="lg:col-span-4" title={t("completionRate")} subtitle={t("avgAnswered")} icon={GaugeIcon} bodyClass="flex flex-col justify-center">
-                <PrismGauge value={stats.completionRate ?? 0} label={t("completed")} />
+                <Suspense fallback={<Skeleton className="h-[190px] w-full" />}>
+                  <PrismGauge value={stats.completionRate ?? 0} label={t("completed")} />
+                </Suspense>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 text-center">
                   <MiniStat label={t("time")} value={formatDuration(stats.avgCompletionTime)} />
                   <MiniStat label={t("conversion")} value={`${stats.conversionRate ?? 0}%`} />
@@ -276,18 +260,24 @@ export default function Analytics() {
 
             {/* Bento row 2: funnel + device + weekday */}
             <div className="mt-5 grid gap-5 lg:grid-cols-3">
-              <Funnel views={stats.views} responses={stats.totalResponses} completionRate={stats.completionRate} />
+              <Suspense fallback={<Skeleton className="h-[280px] w-full rounded-[22px]" />}>
+                <Funnel views={stats.views} responses={stats.totalResponses} completionRate={stats.completionRate} />
+              </Suspense>
 
               <ChartCard title={t("browserDistribution")} subtitle={t("browserUsed")} icon={LayoutTemplate}>
                 {devices.length ? (
-                  <PrismDonut data={devices} />
+                  <Suspense fallback={<Skeleton className="h-[240px] w-full" />}>
+                    <PrismDonut data={devices} />
+                  </Suspense>
                 ) : (
                   <p className="py-8 text-center text-sm text-muted">{t("noDeviceData")}</p>
                 )}
               </ChartCard>
 
               <ChartCard title={t("busiestDays")} subtitle={t("submissionsWeekday")} icon={CalendarDays}>
-                <PrismColumnBars data={weekday} />
+                <Suspense fallback={<Skeleton className="h-[260px] w-full" />}>
+                  <PrismColumnBars data={weekday} />
+                </Suspense>
               </ChartCard>
             </div>
 
@@ -327,7 +317,9 @@ export default function Analytics() {
             ) : (
               <div className="grid gap-5 lg:grid-cols-2">
                 {questions.map((q) => (
-                  <QuestionChart key={q.id} question={q} />
+                  <Suspense key={q.id} fallback={<Skeleton className="h-[260px] w-full rounded-[22px]" />}>
+                    <QuestionChart question={q} />
+                  </Suspense>
                 ))}
               </div>
             )}

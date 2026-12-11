@@ -1,5 +1,4 @@
 import { TrendingUp, TrendingDown } from "lucide-react";
-import { motion } from "framer-motion";
 import { cn } from "../../lib/utils.js";
 import { CHART } from "../../lib/charts.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -17,12 +16,9 @@ export function InsightKpiGrid({ kpis = [] }) {
   const { t } = useLanguage();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:col-span-5">
-      {kpis.map((k, i) => (
-        <motion.div
+      {kpis.map((k) => (
+        <div
           key={k.label}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: i * 0.06, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="group relative overflow-hidden rounded-[20px] border border-slate-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_18px_42px_-20px_rgba(16,24,40,0.14)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_32px_-14px_rgba(16,24,40,0.18)] dark:border-slate-800/60 dark:bg-slate-900"
         >
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-900/[0.06] to-transparent" />
@@ -54,7 +50,7 @@ export function InsightKpiGrid({ kpis = [] }) {
           ) : (
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{k.sub}</p>
           )}
-        </motion.div>
+        </div>
       ))}
     </div>
   );

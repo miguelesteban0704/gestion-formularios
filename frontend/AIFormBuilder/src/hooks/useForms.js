@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formApi, guestApi } from "../services/index.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
@@ -8,14 +8,30 @@ import { subscribeToPublicStatsUpdates } from "./publicStatsUpdates.js";
 /** Loads and mutates the current user's forms with optimistic UI helpers. */
 /** Solo carga cuando el usuario está autenticado: sin sesión todo permanece vacío. */
 /* guestMode: escaparate de invitados (publicados de todos, sin sesión). */
-export function useForms({ search = "", filter = "all", publicOnly = false, guestMode = false } = {}) {
+export function useForms({ search = "", filter = "all", publicOnly = false, guestMode = false, includeArchived = false, enabled = true } = {}) {
   const [forms, setForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { t } = useLanguage();
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const inflightRef = useRef(null);
+  const inflightKeyRef = useRef(null);
 
-  const load = useCallback(async ({ silent = false } = {}) => {
+  /* Petición deduplicada por clave de parámetros: el doble montaje de
+     StrictMode (solo desarrollo) y los avisos seguidos pedían lo mismo dos
+     veces. `includeArchived` carga la lista completa una sola vez (activos
+     y archivados, sin filtro de servidor) para que el panel filtre en
+     cliente; búsqueda y pestaña dejan de viajar al servidor.
+     `enabled=false` apaga la carga por completo (modo controlado por el
+     padre, que ya posee la fuente). */
+  const load = useCallback(({ silent = false } = {}) => {
+    const key = JSON.stringify([search, filter, publicOnly, guestMode, includeArchived, enabled]);
+    if (inflightRef.current && inflightKeyRef.current === key) return inflightRef.current;
+    const run = (async () => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     // Escaparate: publicados de todos sin necesidad de sesión. El filtrado
     // por pestaña y buscador lo hace FilteredFormsList en cliente.
     if (guestMode) {
@@ -44,11 +60,13 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const data = publicOnly
         ? await formApi.listPublic({ search })
-        : await formApi.list({ search, filter });
+        : includeArchived
+          ? await formApi.list({ includeArchived: "true" })
+          : await formApi.list({ search, filter });
       setForms(data);
       setError(null);
     } catch (err) {
@@ -58,9 +76,19 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       }
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [search, filter, publicOnly, guestMode, isAuthenticated, authLoading]);
+    })();
+    inflightRef.current = run;
+    inflightKeyRef.current = key;
+    run.finally(() => {
+      if (inflightRef.current === run) {
+        inflightRef.current = null;
+        inflightKeyRef.current = null;
+      }
+    });
+    return run;
+  }, [search, filter, publicOnly, guestMode, includeArchived, enabled, isAuthenticated, authLoading]);
 
   useEffect(() => {
     load();
@@ -68,9 +96,9 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
 
   // El escaparate refresca en silencio al cambiar las métricas públicas.
   useEffect(() => {
-    if (!guestMode) return;
+    if (!guestMode || !enabled) return;
     return subscribeToPublicStatsUpdates(() => load({ silent: true }));
-  }, [guestMode, load]);
+  }, [guestMode, enabled, load]);
 
   // Limpieza inmediata al cerrar sesión: evita mostrar datos residuales
   useEffect(() => {

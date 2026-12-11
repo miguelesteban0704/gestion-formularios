@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -58,7 +58,7 @@ const STRIP = [
   { color: "#b06ca0", decor: "b" },
 ];
 
-export function FormCard({ form, index = 0, publicOnly = false, guestMode = false, onDuplicate, onDelete, onPatch }) {
+function FormCardBase({ form, index = 0, publicOnly = false, guestMode = false, onDuplicate, onDelete, onPatch }) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const rt = useRoleT();
@@ -120,27 +120,53 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
      3D, el parallax por capas, el foco y el foil. Solo con ratón; al salir se
      borran y el CSS vuelve a reposo. Va con `currentTarget` porque la raíz la
      pinta `Card`, que no reenvía `ref`. */
+  /* El puntero se aplica como máximo una vez por frame: `pointermove` llega
+     mucho más seguido que el refresco, y medir el rect en cada evento forzaba
+     un recalculo de layout por evento. Se guarda el último punto y un rAF lo
+     vuelca; las variables `--nc-*` se escriben igual que siempre, sin estado. */
+  const pointerFrameRef = useRef(null);
+  const pointerPointRef = useRef(null);
+
+  useEffect(
+    () => () => {
+      if (pointerFrameRef.current !== null) cancelAnimationFrame(pointerFrameRef.current);
+    },
+    [],
+  );
+
   const handlePointerMove = (event) => {
     if (event.pointerType !== "mouse") return;
-    const el = event.currentTarget;
-    const rect = el.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    el.style.setProperty("--nc-mx", `${x}px`);
-    el.style.setProperty("--nc-my", `${y}px`);
-    // −1…1 desde el centro: inclinación y parallax. `--nc-fx` es la posición
-    // (en %) del destello especular.
-    const px = (x / rect.width - 0.5) * 2;
-    const py = (y / rect.height - 0.5) * 2;
-    el.style.setProperty("--nc-px", px.toFixed(3));
-    el.style.setProperty("--nc-py", py.toFixed(3));
-    el.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
-    el.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
-    el.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+    pointerPointRef.current = { el: event.currentTarget, x: event.clientX, y: event.clientY };
+    if (pointerFrameRef.current !== null) return;
+    pointerFrameRef.current = requestAnimationFrame(() => {
+      pointerFrameRef.current = null;
+      const point = pointerPointRef.current;
+      if (!point) return;
+      const el = point.el;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = point.x - rect.left;
+      const y = point.y - rect.top;
+      el.style.setProperty("--nc-mx", `${x}px`);
+      el.style.setProperty("--nc-my", `${y}px`);
+      // −1…1 desde el centro: inclinación y parallax. `--nc-fx` es la posición
+      // (en %) del destello especular.
+      const px = (x / rect.width - 0.5) * 2;
+      const py = (y / rect.height - 0.5) * 2;
+      el.style.setProperty("--nc-px", px.toFixed(3));
+      el.style.setProperty("--nc-py", py.toFixed(3));
+      el.style.setProperty("--nc-ry", `${(px * 4.5).toFixed(2)}deg`);
+      el.style.setProperty("--nc-rx", `${(-py * 4.5).toFixed(2)}deg`);
+      el.style.setProperty("--nc-fx", `${((x / rect.width) * 100).toFixed(1)}%`);
+    });
   };
 
   const handlePointerLeave = (event) => {
+    if (pointerFrameRef.current !== null) {
+      cancelAnimationFrame(pointerFrameRef.current);
+      pointerFrameRef.current = null;
+    }
+    pointerPointRef.current = null;
     const el = event.currentTarget;
     ["--nc-mx", "--nc-my", "--nc-rx", "--nc-ry", "--nc-px", "--nc-py", "--nc-fx"].forEach((name) =>
       el.style.removeProperty(name)
@@ -164,7 +190,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
          de esta raíz. */
       style={{ "--accent": accent, "--card-accent": accent }}
       className={cn(
-        "dashboard-nav-card group relative flex flex-col overflow-visible",
+        "dashboard-nav-card form-card-lite group relative flex flex-col overflow-visible",
         menuOpen && "z-30"
       )}
     >
@@ -200,11 +226,11 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             estaba clavado en la esquina superior derecha: un foco en un punto
             se lee como mancha, tres focos repartidos se leen como luz. Mismas
             utilidades y mismo acento que el panel. */}
-        <div aria-hidden className="card-mesh pointer-events-none absolute inset-0" />
-        <div aria-hidden className="card-grain pointer-events-none absolute inset-0" />
+        <div aria-hidden className="card-mesh form-card-header-tex pointer-events-none absolute inset-0" />
+        <div aria-hidden className="card-grain form-card-header-tex pointer-events-none absolute inset-0" />
         {/* El motivo "respira" al hover de la tarjeta y, con `nc-layer-decor`,
             además se mueve CONTRA el cursor (parallax del bloque Aperture). */}
-        <div className="nc-layer-decor pointer-events-none absolute -bottom-3 right-1 opacity-60 transition-all duration-700 ease-out group-hover:-rotate-6 group-hover:scale-110 group-hover:opacity-90">
+        <div className="nc-layer-decor pointer-events-none absolute -bottom-3 right-1 opacity-60 transition-[transform,opacity] duration-300 ease-out group-hover:-rotate-6 group-hover:scale-110 group-hover:opacity-90">
           <CardDecor variant={strip.decor} color={accent} className="h-32 w-32 drop-shadow-[0_2px_10px_rgba(16,24,40,0.10)]" />
         </div>
         {/* línea divisoria con degradado de acento */}
@@ -217,7 +243,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
         <div className="absolute left-3 top-3">
           <Badge
             variant={published ? "green" : "gray"}
-            className="backdrop-blur-md [&>svg]:h-3 [&>svg]:w-3"
+            className="[&>svg]:h-3 [&>svg]:w-3"
           >
             {published ? <Globe className="h-3 w-3" /> : <CircleDashed className="h-3 w-3" />}
             {published ? t("published") : t("drafts")}
@@ -231,7 +257,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
             <button
               onClick={() => onPatch(form._id, { isFavorite: !form.isFavorite })}
               className={cn(
-                "grid h-8 w-8 place-items-center rounded-xl border backdrop-blur transition-all duration-300 active:scale-90",
+                "grid h-8 w-8 place-items-center rounded-xl border transition-[background-color,border-color,color,transform] duration-300 active:scale-90",
                 form.isFavorite
                   ? "border-amber-200/60 bg-white/90 text-amber-500 dark:border-amber-500/30 dark:bg-slate-950/60 dark:text-amber-400"
                   : "border-white/30 bg-black/15 text-white hover:bg-black/30"
@@ -365,7 +391,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
         {!ro && puedeStats && (
           <button
             onClick={() => navigate(analyticsPath(language, form._id, entityCode))}
-            className="group/btn mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface-2/70 py-2 text-xs font-semibold text-ink transition-all duration-300 hover:border-brand-600/50 hover:bg-brand-600 hover:text-on-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-slate-800/60"
+            className="group/btn mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface-2/70 py-2 text-xs font-semibold text-ink transition-[background-color,border-color,color,transform,box-shadow] duration-300 hover:border-brand-600/50 hover:bg-brand-600 hover:text-on-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-slate-800/60"
             aria-label={t("insights")}
           >
             <BarChart3 className="h-4 w-4" />
@@ -383,7 +409,7 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
           <div className="mt-3 flex gap-2">
             <button
               onClick={goAnswer}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-gradient py-2 text-xs font-semibold text-on-brand-gradient transition-all duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-gradient py-2 text-xs font-semibold text-on-brand-gradient transition-[background-color,transform,box-shadow] duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
             >
               <Reply className="h-4 w-4" />
               {rt("answerNow")}
@@ -394,3 +420,9 @@ export function FormCard({ form, index = 0, publicOnly = false, guestMode = fals
     </Card>
   );
 }
+
+/* Memoizada: la rejilla puede tener decenas de tarjetas y el padre se
+   re-renderiza por teclear en el buscador o refrescos SSE; sin cambios en
+   `form` (misma referencia) ni en los callbacks (estables en
+   `FormsBrowser`), cada tarjeta no se repinta. */
+export const FormCard = memo(FormCardBase);

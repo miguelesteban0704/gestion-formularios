@@ -46,9 +46,10 @@ test("formCardTimeBadgeMirrorsTheInboxBadgeExactly", () => {
     normalized(blockOf(inboxCss, "\\.dark \\.ix-time")),
     "la variante oscura coincide con la de la bandeja",
   );
-  assert.match(formCardTimeCss, /animation: form-card-time-pulse 2\.4s ease-out infinite;/, "el punto pulsa como el de la bandeja");
+  assert.match(formCardTimeCss, /animation: form-card-time-pulse 2\.4s ease-out infinite;/, "el anillo pulsa con el mismo ritmo que en la bandeja");
   assert.match(formCardTimeCss, /@keyframes form-card-time-pulse/, "el pulso tiene su keyframes");
-  assert.match(formCardTimeCss, /70% \{ box-shadow: 0 0 0 0\.45rem transparent; \}/, "el anillo del pulso llega a 0.45rem");
+  assert.match(formCardTimeCss, /\.form-card-time-dot::after \{/, "el anillo vive en un pseudo-elemento (rendimiento: ver form-card-performance)");
+  assert.match(formCardTimeCss, /70% \{ transform: scale\(1\.9\); opacity: 0; \}/, "el anillo crece y se apaga con transform/opacity, sin repintar sombras");
   assert.match(formCardTimeCss, /@media \(prefers-reduced-motion: reduce\)/, "el movimiento se respeta: sin pulso ni transición");
 });
 

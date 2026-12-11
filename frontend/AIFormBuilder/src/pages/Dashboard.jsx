@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
+import { useForms } from "../hooks/useForms.js";
 import {
   Plus,
   LayoutTemplate,
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
-import { formApi } from "../services/index.js";
 import { Button } from "../components/ui/Button.jsx";
 import { StatCard } from "../components/ui/Card.jsx";
 import { FormsBrowser } from "../components/forms/FormsBrowser.jsx";
@@ -31,37 +31,26 @@ import { accents } from "@/shared/styles/tokens";
 const ACCENT = accents;
 
 export default function Dashboard() {
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
-  const [allForms, setAllForms] = useState([]);
   const listRef = useRef(null);
-  const userId = user?._id || "";
 
-  // Unfiltered snapshot powering the hero stats and card counts.
-  const loadAll = useCallback(
-    () => {
-      // Dashboard stats are private account metrics, never public catalog metrics.
-      if (authLoading || !isAuthenticated) {
-        setAllForms([]);
-        return Promise.resolve();
-      }
+  /* Única carga del panel: la lista completa (activos y archivados) se pide
+     una sola vez y alimenta a la vez los conteos de arriba y la rejilla de
+     abajo (que filtra en cliente). Antes había dos peticiones —esta para
+     las estadísticas y otra filtrada en `FormsBrowser`— y una segunda
+     suscripción SSE que recargaba la suya; al mutar (borrar, duplicar…) el
+     estado optimista del hook ya recalcula ambos sin volver a pedir nada. */
+  const { forms: allForms, loading: formsLoading, reload, remove, duplicate, patch } = useForms({ includeArchived: true });
 
-      setAllForms([]);
-      return formApi.list().then(setAllForms).catch(() => setAllForms([]));
-    },
-    [authLoading, isAuthenticated, userId],
-  );
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
-  // SSE: refresca los agregados del inicio (formularios, publicados, respuestas,
-  // vistas) sin recargar la página. El canal `general` cubre a todos los roles
-  // autenticados; el fallback de polling del hook mantiene la actualización si el
-  // EventSource se cae. `_fallbackPoll` se ignora para no duplicar el sondeo.
+  // SSE: refresca la lista compartida (conteos y rejilla) sin recargar la
+  // página, en silencio (sin skeleton ni conteos a cero). El canal `general`
+  // cubre a todos los roles autenticados; el fallback de polling del hook
+  // mantiene la actualización si el EventSource se cae. `_fallbackPoll` se
+  // ignora para no duplicar el sondeo.
   const lastStatsUpdate = useRef(0);
   useRealtimeStats({
     general: true,
@@ -70,7 +59,7 @@ export default function Dashboard() {
       const now = Date.now();
       if (now - lastStatsUpdate.current < 900) return;
       lastStatsUpdate.current = now;
-      loadAll();
+      reload({ silent: true });
     },
   });
 
@@ -81,8 +70,8 @@ export default function Dashboard() {
       published: active.filter((f) => f.status === "published").length,
       draft: active.filter((f) => f.status === "draft").length,
       visibility: countFormVisibility(active),
-      responses: allForms.reduce((s, f) => s + (f.responseCount || 0), 0),
-      views: allForms.reduce((s, f) => s + (f.views || 0), 0),
+      responses: active.reduce((s, f) => s + (f.responseCount || 0), 0),
+      views: active.reduce((s, f) => s + (f.views || 0), 0),
     };
   }, [allForms]);
 
@@ -99,7 +88,10 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="animate-page-enter mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+      {/* Sin `animate-page-enter`: el `motion.main` del layout ya anima la
+          entrada (opacity/y) y anidar otra transición sobre el mismo subárbol
+          obligaba a recomponer toda la página dos veces al montar. */}
       {/* Greeting */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
@@ -203,7 +195,7 @@ export default function Dashboard() {
 
       {/* Forms list — solo se cargan formularios si hay sesión; sin autenticación permanece vacío */}
       <div className="mt-10">
-        <FormsBrowser ref={listRef} filter={filter} onFilterChange={setFilter} onMutate={loadAll} publicOnly={false} />
+        <FormsBrowser ref={listRef} filter={filter} onFilterChange={setFilter} publicOnly={false} forms={allForms} loading={formsLoading} remove={remove} duplicate={duplicate} patch={patch} />
       </div>
     </div>
   );

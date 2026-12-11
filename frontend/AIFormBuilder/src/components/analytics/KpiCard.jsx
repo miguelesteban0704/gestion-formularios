@@ -1,7 +1,5 @@
-import { ResponsiveContainer, AreaChart, Area } from "recharts";
 import { cn } from "../../lib/utils.js";
 import { Tooltip } from "../ui/Tooltip.jsx";
-import { motion } from "framer-motion";
 import PrismBar from "./PrismBar.jsx";
 
 // `brand` es la única entrada que sigue a la marca; el resto son acentos
@@ -30,11 +28,30 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
   const sparkData = spark?.length > 1 ? spark : null;
   // we use CSS to handle spark color via media, but keep JS simple: use spark for both, dark will be slightly lighter via opacity
 
+  // Sparkline en SVG propio: antes montaba un `AreaChart` de Recharts (con su
+  // `ResponsiveContainer`) solo para dibujar esta mini-serie, arrastrando toda
+  // la librería al primer paint de la página de estadísticas.
+  const sparkGeom = (() => {
+    if (!sparkData) return null;
+    const counts = sparkData.map((d) => Number(d.count) || 0);
+    const max = Math.max(...counts, 1);
+    const W = 100;
+    const H = 44;
+    const pts = counts.map((c, i) => {
+      const x = counts.length > 1 ? (i / (counts.length - 1)) * W : W / 2;
+      const y = H - 3 - (c / max) * (H - 8);
+      return [x, y];
+    });
+    const line = pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+    const area = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)} ${pts
+      .slice(1)
+      .map(([x, y]) => `L${x.toFixed(2)},${y.toFixed(2)}`)
+      .join(" ")} L${W},${H} L0,${H} Z`;
+    return { line, area };
+  })();
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+    <div
       // `overflow-visible` y NO `overflow-hidden`: el tooltip sale por arriba de la
       // tarjeta (portal del `Tooltip` del sistema), y con `hidden` la tarjeta lo
       // recortaría. El recorte de las capas decorativas al radio de la tarjeta lo
@@ -115,36 +132,37 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
         </div>
       )}
 
-      {sparkData && (
+      {sparkData && sparkGeom && (
         <div className="relative z-10 mt-4 -mb-1 h-11">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={sparkData} margin={{ top: 2, bottom: 0, left: 0, right: 0 }}>
-              <defs>
-                <linearGradient id={`spark-${accent}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopOpacity={0.32} className={a.spark} />
-                  <stop offset="100%" stopOpacity={0} className={a.spark} />
-                </linearGradient>
-                <linearGradient id={`spark-${accent}-dark`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopOpacity={0.42} className={a.sparkDark || a.spark} />
-                  <stop offset="100%" stopOpacity={0} className={a.sparkDark || a.spark} />
-                </linearGradient>
-              </defs>
-              <Area
-                type="monotone"
-                dataKey="count"
-                strokeWidth={2.2}
-                fill={`url(#spark-${accent})`}
-                isAnimationActive
-                animationDuration={900}
-                animationEasing="ease-out"
-                dot={false}
-                activeDot={false}
-                className={cn("dark:opacity-90", a.spark)}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <svg
+            viewBox="0 0 100 44"
+            preserveAspectRatio="none"
+            className="h-full w-full"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={`spark-${accent}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopOpacity={0.32} className={a.spark} />
+                <stop offset="100%" stopOpacity={0} className={a.spark} />
+              </linearGradient>
+              <linearGradient id={`spark-${accent}-dark`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopOpacity={0.42} className={a.sparkDark || a.spark} />
+                <stop offset="100%" stopOpacity={0} className={a.sparkDark || a.spark} />
+              </linearGradient>
+            </defs>
+            <path d={sparkGeom.area} fill={`url(#spark-${accent})`} stroke="none" />
+            <polyline
+              points={sparkGeom.line}
+              fill="none"
+              strokeWidth={2.2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              className={cn("dark:opacity-90", a.spark)}
+            />
+          </svg>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

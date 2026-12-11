@@ -1,4 +1,4 @@
-import { listResponsesByForm, timelineByForms, devicesByForms } from "../repositories/response.repo.js";
+import { listAnswerRowsByForm, listRespondentsByForm, timelineByForms, devicesByForms } from "../repositories/response.repo.js";
 import { getStatsForm } from "./form.service.js";
 import { OPTION_FIELD_TYPES, STATIC_FIELD_TYPES, RATING_TYPES, CATALOG_FIELD_TYPES, catalogTypeFor } from "../utils/constants.js";
 
@@ -24,11 +24,16 @@ async function computeForForm(form) {
      los formularios destacados: `to_char(submitted_at, 'YYYY-MM-DD')` en la
      zona de la base. Antes se derivaba de `submittedAt` en JS con
      `toISOString()`, que usa UTC y adelantaba un día los envíos de la tarde;
-     así «Días con más actividad» y el «Mejor día» del tooltip podían discrepar. */
-  const [responses, timeline, devices] = await Promise.all([
-    listResponsesByForm(form._id),
+     así «Días con más actividad» y el «Mejor día» del tooltip podían discrepar.
+     Las filas para el desglose son MÍNIMAS (respuestas + tiempo + identidad):
+     nada de `meta` ni del resto de columnas, y los encuestados IDP viajan en
+     el MISMO payload para que la página no descargue la lista completa de
+     respuestas solo para montar sus tarjetas. */
+  const [responses, timeline, devices, respondents] = await Promise.all([
+    listAnswerRowsByForm(form._id),
     timelineByForms([form._id]),
     devicesByForms([form._id]),
+    listRespondentsByForm(form._id),
   ]);
 
   const totalResponses = responses.length;
@@ -58,6 +63,7 @@ async function computeForForm(form) {
     },
     timeline,
     devices,
+    respondents,
     questions: buildQuestionAnalytics(form, responses),
   };
 }
@@ -168,6 +174,20 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
      todas las tarjetas partan del mismo total. */
   const totalResponses = responses.length;
   const formI18n = form.questions_i18n ?? null;
+  /* Una sola pasada sobre todas las respuestas para indexarlas por pregunta.
+     Antes, cada pregunta recorría TODAS las respuestas buscando su respuesta
+     con `.find()` (y varias ramas volvían a recorrerlas), así que el coste
+     crecía como preguntas × respuestas × respuestas-por-envío. Ahora cada
+     rama consume directamente la lista ya indexada de su pregunta. */
+  const answersByQuestion = new Map();
+  for (const r of responses) {
+    for (const a of r.answers || []) {
+      if (!a || a.questionId === undefined || a.questionId === null) continue;
+      const bucket = answersByQuestion.get(a.questionId);
+      if (bucket) bucket.push(a);
+      else answersByQuestion.set(a.questionId, [a]);
+    }
+  }
   return form.questions
     .filter((q) => !STATIC_FIELD_TYPES.includes(q.type))
     .map((q) => {
@@ -178,8 +198,9 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
       } else if (formI18n && formI18n[q.id]?.label?.es) {
         label = formI18n[q.id].label.es;
       }
-      const values = responses
-        .map((r) => r.answers.find((a) => a.questionId === q.id)?.value)
+      const contestadas = answersByQuestion.get(q.id) || [];
+      const values = contestadas
+        .map((a) => a.value)
         .filter((v) => v !== undefined && v !== null && v !== "");
 
       const answered = values.length;
@@ -194,9 +215,7 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
 
       if (isCatalogQuestion(q)) {
         const tally = new Map();
-        for (const respuesta of responses) {
-          const contesta = respuesta.answers.find((a) => a.questionId === q.id);
-          if (!contesta) continue;
+        for (const contesta of contestadas) {
           for (const sel of valoresEfectivos(q, contesta)) {
             tally.set(String(sel), (tally.get(String(sel)) || 0) + 1);
           }
@@ -261,9 +280,7 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
           });
         }
         const porEtiqueta = new Map(); // etiqueta -> { count, suma, puntuadas }
-        for (const respuesta of responses) {
-          const contesta = respuesta.answers.find((a) => a.questionId === q.id);
-          if (!contesta) continue;
+        for (const contesta of contestadas) {
           const valor = contesta.value;
           if (valor === null || typeof valor !== "object" || Array.isArray(valor)) continue;
 
@@ -317,9 +334,7 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
 
       if (OPTION_FIELD_TYPES.includes(q.type)) {
         const tally = new Map((q.options || []).map((o) => [o.label, 0]));
-        for (const respuesta of responses) {
-          const contesta = respuesta.answers.find((a) => a.questionId === q.id);
-          if (!contesta) continue;
+        for (const contesta of contestadas) {
           for (const sel of valoresEfectivos(q, contesta)) {
             tally.set(sel, (tally.get(sel) || 0) + 1);
           }

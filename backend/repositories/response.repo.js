@@ -75,6 +75,60 @@ export async function listResponsesByForm(formId) {
   return rows.map(mapResponse);
 }
 
+/**
+ * Filas mínimas para la analítica de UN formulario: solo lo que el cálculo
+ * consume (respuestas, tiempo de envío e identidad IDP). Nada de `meta`
+ * (IP/user-agent completos), `form` ni demás columnas: en formularios con
+ * muchas respuestas, `SELECT *` multiplicaba el trabajo de red y de parseo
+ * JSON sin aportar nada al desglose.
+ */
+export async function listAnswerRowsByForm(formId) {
+  const { rows } = await query(
+    `SELECT answers, completion_time, respondent_sub, respondent_name,
+            respondent_email, respondent_username, submitted_at
+     FROM responses WHERE form = $1 ORDER BY submitted_at DESC`,
+    [formId],
+  );
+  return rows.map((row) => ({
+    answers: row.answers || [],
+    completionTime: row.completion_time,
+    respondentSub: row.respondent_sub || null,
+    respondentName: row.respondent_name || null,
+    respondentEmail: row.respondent_email || null,
+    respondentUsername: row.respondent_username || null,
+    submittedAt: row.submitted_at,
+  }));
+}
+
+/**
+ * Encuestados verificados por el IDP de un formulario: UNO por `sub` (el de
+ * su envío más reciente), con solo los campos que pinta la tarjeta. Sustituye
+ * a descargar la lista completa de respuestas en la página de estadísticas
+ * únicamente para montar estas fichas.
+ */
+export async function listRespondentsByForm(formId) {
+  const { rows } = await query(
+    `SELECT DISTINCT ON (respondent_sub)
+            id, respondent_sub, respondent_name, respondent_email,
+            respondent_username, submitted_at
+     FROM responses
+     WHERE form = $1 AND respondent_sub IS NOT NULL
+     ORDER BY respondent_sub, submitted_at DESC`,
+    [formId],
+  );
+  return rows
+    .map((row) => ({
+      _id: row.id,
+      respondentSub: row.respondent_sub,
+      respondentName: row.respondent_name || null,
+      respondentEmail: row.respondent_email || null,
+      respondentUsername: row.respondent_username || null,
+      submittedAt: row.submitted_at,
+    }))
+    .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+    .map(({ submittedAt, ...rest }) => rest);
+}
+
 export async function findResponseById(id) {
   const { rows } = await query(`SELECT * FROM responses WHERE id = $1`, [id]);
   return mapResponse(rows[0]);
@@ -185,4 +239,115 @@ export async function devicesByForms(formIds) {
   );
   const order = { Chrome: 0, Safari: 1, Edge: 2, Firefox: 3, Other: 4 };
   return rows.sort((a, b) => (order[a.label] ?? 9) - (order[b.label] ?? 9));
+}
+
+/**
+ * Agregado completo de Insights en UNA sola pasada por `responses`.
+ *
+ * Antes eran siete consultas paralelas (total, por formulario, timeline,
+ * media de tiempo, heatmap, dispositivos y serie horaria) que escaneaban
+ * las mismas filas siete veces —y el total se calculaba dos veces—. Con
+ * `GROUP BY GROUPING SETS` la base devuelve todos los cortes en un único
+ * escaneo y solo viajan las filas ya agregadas (decenas/cientos, no cada
+ * respuesta). La forma devuelta es la misma que producían las siete
+ * consultas juntas, para no tocar al consumidor.
+ *
+ * La serie horaria reciente se aísla con columnas `h_date`/`h_hour` que son
+ * NULL fuera de la ventana de 14 días: las filas antiguas colapsan en un
+ * único grupo por formulario con `h_date IS NULL` y se descartan aquí.
+ */
+export async function insightsAggregateByForms(formIds, hourlyDays = 14) {
+  const empty = {
+    totalResponses: 0,
+    avgCompletionTime: 0,
+    counts: [],
+    timeline: [],
+    heatmap: [],
+    devices: [],
+    hourly: [],
+  };
+  if (!formIds.length) return empty;
+
+  const { rows } = await query(
+    `WITH base AS MATERIALIZED (
+       SELECT form,
+         to_char(submitted_at, 'YYYY-MM-DD') AS date,
+         EXTRACT(DOW FROM submitted_at)::int AS dow,
+         EXTRACT(HOUR FROM submitted_at)::int AS hour,
+         CASE WHEN submitted_at >= CURRENT_DATE - $2::int
+              THEN to_char(submitted_at, 'YYYY-MM-DD') END AS h_date,
+         CASE WHEN submitted_at >= CURRENT_DATE - $2::int
+              THEN EXTRACT(HOUR FROM submitted_at)::int END AS h_hour,
+         completion_time,
+         CASE
+           WHEN meta->>'userAgent' ~* 'Edg' THEN 'Edge'
+           WHEN meta->>'userAgent' ~* 'Chrome' THEN 'Chrome'
+           WHEN meta->>'userAgent' ~* 'Firefox' THEN 'Firefox'
+           WHEN meta->>'userAgent' ~* 'Safari' THEN 'Safari'
+           ELSE 'Other'
+         END AS browser
+       FROM responses WHERE form = ANY($1::uuid[])
+     )
+     SELECT
+       GROUPING(form) AS g_form,
+       GROUPING(date) AS g_date,
+       GROUPING(dow) AS g_dow,
+       GROUPING(hour) AS g_hour,
+       GROUPING(browser) AS g_browser,
+       GROUPING(h_date) AS g_h_date,
+       GROUPING(h_hour) AS g_h_hour,
+       form, date, dow, hour, browser, h_date, h_hour,
+       COUNT(*)::int AS count,
+       COALESCE(SUM(completion_time), 0)::bigint AS completion_sum
+     FROM base
+     GROUP BY GROUPING SETS (
+       (),
+       (form),
+       (date),
+       (dow, hour),
+       (browser),
+       (form, h_date, h_hour)
+     )`,
+    [formIds, hourlyDays],
+  );
+
+  const out = { ...empty, counts: [], timeline: [], heatmap: [], devices: [], hourly: [] };
+  // Cada conjunto de GROUPING SETS se reconoce por su patrón COMPLETO de bits
+  // de `GROUPING()`: mirando solo algunos, el heatmap (por ejemplo) también
+  // cumple el patrón del total y lo sobrescribiría fila a fila.
+  for (const r of rows) {
+    const grouped = (name) => r[`g_${name}`] === 1;
+    if (grouped("form") && grouped("date") && grouped("dow") && grouped("hour") && grouped("browser") && grouped("h_date") && grouped("h_hour")) {
+      // Grupo () — totales.
+      out.totalResponses = r.count;
+      out.avgCompletionTime = r.count ? Math.round(Number(r.completion_sum) / r.count) : 0;
+    } else if (!grouped("form") && grouped("date") && grouped("dow") && grouped("hour") && grouped("browser") && grouped("h_date") && grouped("h_hour")) {
+      // Grupo (form) — conteo por formulario.
+      out.counts.push({ form: r.form, count: r.count });
+    } else if (grouped("form") && !grouped("date") && grouped("dow") && grouped("hour") && grouped("browser") && grouped("h_date") && grouped("h_hour")) {
+      // Grupo (date) — timeline diario.
+      out.timeline.push({ date: r.date, count: r.count });
+    } else if (grouped("form") && grouped("date") && !grouped("dow") && !grouped("hour") && grouped("browser") && grouped("h_date") && grouped("h_hour")) {
+      // Grupo (dow, hour) — heatmap.
+      out.heatmap.push({ day: r.dow, hour: r.hour, count: r.count });
+    } else if (grouped("form") && grouped("date") && grouped("dow") && grouped("hour") && !grouped("browser") && grouped("h_date") && grouped("h_hour")) {
+      // Grupo (browser) — dispositivos.
+      out.devices.push({ label: r.browser, value: r.count });
+    } else if (!grouped("form") && grouped("date") && grouped("dow") && grouped("hour") && grouped("browser") && !grouped("h_date") && !grouped("h_hour")) {
+      // Grupo (form, h_date, h_hour) — serie horaria reciente.
+      if (r.h_date !== null) {
+        out.hourly.push({ form: r.form, date: r.h_date, hour: r.h_hour, count: r.count });
+      }
+    }
+  }
+
+  out.timeline.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  // Mismo orden que emitían las consultas antiguas: el heatmap salía ordenado
+  // por (day, hour) y la serie horaria por (date, hour) —este último orden
+  // desempata la «hora pico» de cada formulario en `computeInsights`.
+  out.heatmap.sort((a, b) => a.day - b.day || a.hour - b.hour);
+  out.hourly.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.hour - b.hour));
+  const order = { Chrome: 0, Safari: 1, Edge: 2, Firefox: 3, Other: 4 };
+  out.devices.sort((a, b) => (order[a.label] ?? 9) - (order[b.label] ?? 9));
+  return out;
 }

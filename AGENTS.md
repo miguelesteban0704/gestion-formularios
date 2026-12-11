@@ -2,6 +2,49 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-11
+
+### Panel «Tus formularios»: una sola carga de formularios
+
+**Objetivo (con la OK explícita del usuario):** cerrar el pendiente de la
+optimización del panel `form_creator`: unificar la doble carga
+(`Dashboard.loadAll()` pedía la lista sin filtro para los conteos y
+`FormsBrowser`/`useForms` otra filtrada para la rejilla), el doble refresco
+SSE `general` con throttle de 900 ms y el parpadeo de conteos a cero al
+recargar. El detalle operativo permanece en
+`frontend/AIFormBuilder/AGENTS.md`.
+
+**Cambios:**
+- `backend/repositories/form.repo.js` + `controllers/form.controller.js` —
+  opt-in aditivo `?includeArchived=true|1` en el listado con scope: una
+  pasada devuelve activos y archivados. Sin el flag (y con
+  `filter="archived"`) el comportamiento es el histórico.
+- `src/pages/Dashboard.jsx` — el panel es el único dueño de la lista
+  (`useForms({ includeArchived: true })`); los conteos salen de esa misma
+  lista sumando solo activos (mismos totales que antes) y es el único
+  suscriptor SSE, con recarga silenciosa.
+- `src/components/forms/FormsBrowser.jsx` — en fuente controlada no carga
+  ni se suscribe: filtra la lista del padre en cliente por pestaña y
+  buscador con la misma semántica del servidor. Mis Formularios y el
+  escaparate público conservan su carga propia intacta.
+- `src/hooks/useForms.js` — modos `includeArchived`/`enabled`, petición en
+  curso deduplicada y `silent` también en la rama autenticada.
+- `src/hooks/useRealtimeStats.js` — `enabled=false` no abre el
+  `EventSource`.
+- `qa/dashboard-single-load.test.js` y
+  `backend/qa/forms-include-archived.test.js` (nuevos).
+
+**Consecuencia visible:** al archivar, desfavoritear o despublicar, la
+tarjeta abandona al instante la pestaña que ya no cumple y los conteos se
+recalculan sin petición extra (antes la tarjeta permanecía hasta la
+siguiente recarga).
+
+**Verificación:** sonda real de solo lectura (sin flag = solo activos; con
+flag = unión exacta; publicados idénticos) · frontend focalizado 29/29 ·
+backend focalizado 28/28 · `tsc` 0 · `lint` 0 errores en tocados ·
+`build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) ·
+`qa:routes` 124/2 (baseline).
+
 ## Registro de cambios — 2026-11-22
 
 ### Auto-refresco por SSE (sin recargar) de todas las páginas con estadísticas

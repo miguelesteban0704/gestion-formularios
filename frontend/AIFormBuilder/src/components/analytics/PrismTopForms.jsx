@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { cn, parseDateOnly } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useTheme } from "../../hooks/useTheme.js";
@@ -219,12 +218,10 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
               {f.title}
             </span>
             <span className="pt-track" aria-hidden="true">
-              <motion.span
-                initial={{ width: 0 }}
-                animate={{ width: `${barPct}%` }}
-                transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.3 + i * 0.06 }}
+              <span
                 className="pt-fill"
                 style={{
+                  width: `${barPct}%`,
                   background: `linear-gradient(90deg, ${f.pal.deep}, ${f.pal.base} 55%, ${f.pal.light})`,
                   boxShadow: on ? `0 0 14px ${f.pal.base}99` : `0 0 8px ${f.pal.base}55`,
                 }}

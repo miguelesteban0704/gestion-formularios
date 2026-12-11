@@ -246,6 +246,64 @@ export async function listAllFormsByOwner(owner) {
   return rows.map(mapForm);
 }
 
+/* ── Listados ligeros para estadísticas ───────────────────────────────────
+   `computeInsights` solo necesita id/título/slug/tema/estado/vistas/
+   visibilidad y el color primario. Los listados de arriba traen `SELECT *`
+   (incluidos `questions` y `settings` completos de CADA formulario) solo
+   para descartar casi todo: con muchos formularios eso domina el tiempo de
+   `/api/insights`. Estas variantes seleccionan únicamente esas columnas. */
+const STATS_SELECT = `SELECT id, title, slug, theme, status, views,
+  is_archived, visibility, settings->>'primaryColor' AS primary_color
+  FROM forms`;
+
+function mapStatsForm(row) {
+  return {
+    _id: row.id,
+    title: row.title,
+    slug: row.slug,
+    theme: row.theme,
+    status: row.status,
+    views: row.views,
+    isArchived: row.is_archived,
+    visibility: row.visibility || "public",
+    settings: { primaryColor: row.primary_color || "#0c8b7c" },
+  };
+}
+
+export async function listAllFormsForStatsByOwner(owner) {
+  const { rows } = await query(
+    `${STATS_SELECT} WHERE owner = $1 ORDER BY updated_at DESC`,
+    [owner],
+  );
+  return rows.map(mapStatsForm);
+}
+
+export async function listFormsForStatsByEntity(entityId, { includeArchived = false } = {}) {
+  const where = ["entity_id = $1"];
+  if (!includeArchived) where.push("is_archived = false");
+  const { rows } = await query(
+    `${STATS_SELECT} WHERE ${where.join(" AND ")} ORDER BY updated_at DESC`,
+    [entityId],
+  );
+  return rows.map(mapStatsForm);
+}
+
+/* Publicados no privados (el scope del super_admin y del agregado público).
+   `listedOnly` excluye además los `unlisted`, como en `listPublishedForGuests`. */
+export async function listPublishedForStats({ listedOnly = false } = {}) {
+  const where = [
+    "status IN ('published', 'visible', 'publico')",
+    "is_archived = false",
+    "COALESCE(visibility, 'public') <> 'private'",
+  ];
+  if (listedOnly) where.push("visibility <> 'unlisted'");
+  const { rows } = await query(
+    `${STATS_SELECT} WHERE ${where.join(" AND ")}
+     ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST`,
+  );
+  return rows.map(mapStatsForm);
+}
+
 // ── Visibilidad pública/privada + scope por rol/entidad ─────────────────────
 // Sin `owner`: el invitado ve el escaparate completo (públicos y privados).
 // Solo metadatos para listar; el detalle decide si entrega las preguntas.
@@ -294,7 +352,7 @@ export async function listPublishedForGuests({ search = "", entityId = "", visib
  * `super_admin` no lista aquí: su superficie es solo lectura de publicados
  * (listPublicFormsScoped, públicos y privados con `visibility` opcional).
  */
-export async function listFormsScoped(actor, { search = "", filter = "all", visibility = "" } = {}) {
+export async function listFormsScoped(actor, { search = "", filter = "all", visibility = "", includeArchived = false } = {}) {
   const where = [];
   const params = [];
   if (actor.role === "entity_admin") {
@@ -321,8 +379,12 @@ export async function listFormsScoped(actor, { search = "", filter = "all", visi
     params.push(actor._id);
     where.push(`f.owner = $${params.length}`);
   }
+  /* `includeArchived` (opt-in): devuelve activos y archivados en una sola
+     pasada para que el panel cargue UNA lista y filtre en cliente por
+     pestaña. Con `filter="archived"` manda el filtro (solo archivados).
+     Sin el flag, el comportamiento histórico no cambia. */
   if (filter === "archived") where.push("f.is_archived = true");
-  else where.push("f.is_archived = false");
+  else if (!includeArchived) where.push("f.is_archived = false");
   if (filter === "favorites") where.push("f.is_favorite = true");
   if (filter === "published") where.push("f.status = 'published'");
   if (filter === "draft") where.push("f.status = 'draft'");

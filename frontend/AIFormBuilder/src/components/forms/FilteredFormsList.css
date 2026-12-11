@@ -16,9 +16,9 @@
   }
 }
 
-.filter-item {
-  will-change: opacity, transform;
-}
+/* Sin promoción permanente de capa en `.filter-item`: retenía una capa de
+   composición por tarjeta de la rejilla pública para siempre. El navegador
+   ya promociona el elemento mientras corre la animación de entrada/salida. */
 
 .filter-item--enter {
   animation: filterFadeIn 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -49,11 +49,6 @@
     opacity: 0;
     transform: translateY(-5px) scale(0.99);
   }
-}
-
-.filter-item--enter:not(:hover),
-.filter-item--exit:not(:hover) {
-  will-change: auto;
 }
 
 .empty-state--animated {

@@ -1169,6 +1169,9 @@
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(255, 255, 255, 0.18);
   --glass-bg-hover: rgba(255, 255, 255, 0.84);
+  /* Equivalente sólido del glass (sin backdrop blur): la portada lo usa en
+     el header fijo para no re-desenfocar el fondo en cada frame de scroll. */
+  --glass-bg-solid: rgba(255, 255, 255, 0.94);
 
   /* Toast / semantic soft — tuned for contrast, never pastel lavado */
   --toast-success-bg: #ffffff;
@@ -1221,6 +1224,7 @@
   --glass-bg: rgba(18, 21, 29, 0.72);
   --glass-border: rgba(255, 255, 255, 0.07);
   --glass-bg-hover: rgba(18, 21, 29, 0.84);
+  --glass-bg-solid: rgba(18, 21, 29, 0.94);
   --glass-chroma: var(--color-brand-400);
 
   /* Superficie de tarjeta en oscuro. Tres ajustes, no uno:
@@ -1474,12 +1478,259 @@
 
   .glass {
     background: var(--glass-bg);
-    backdrop-filter: blur(14px);
+    /* 8px y no 14px: el header fijo y el rail viven sobre el contenido al
+       hacer scroll, y cada pixel de radio se repinta en cada frame. A 8px el
+       cristal se sigue leyendo igual sobre fondos de UI, con bastante menos
+       trabajo de rasterización. */
+    backdrop-filter: blur(8px);
     border: 1px solid var(--glass-border);
     transition: background 0.2s ease-out; /* Add transition for smooth background change */
   }
   .glass:hover {
     background: var(--glass-bg-hover);
+  }
+
+  /* ── Home pública: header sin desenfoque y movimiento en el compositor ──
+     En la portada el header fijo deja de difuminar lo que pasa debajo al
+     hacer scroll (`backdrop-filter` sobre contenido en movimiento = repintar
+     el fondo en cada frame). Fondo sólido equivalente; el resto de páginas
+     conserva su `.glass` con blur. */
+  .home-shell .glass {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+
+  /* Entradas del hero: solo `transform`/`opacity`, sin JS por frame. El
+     retardo va en línea (`animation-delay`) desde el componente. */
+  .home-enter {
+    animation: home-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .home-enter--pop {
+    animation-name: home-enter-pop;
+  }
+
+  @keyframes home-enter {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes home-enter-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.94) translateY(16px);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  .home-underline {
+    transform-origin: left;
+    animation: home-underline 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both;
+  }
+
+  @keyframes home-underline {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  /* Auroras: degradado radial suave en vez de un círculo con blur gigante
+     animado por JS. El movimiento es `transform` (compositor) y se pausa
+     fuera de pantalla (`.home-hero--idle`). */
+  .home-aurora--blue {
+    background: radial-gradient(closest-side, rgb(0 48 135 / 0.2), transparent 72%);
+    animation: home-drift-a 20s ease-in-out infinite;
+  }
+
+  .dark .home-aurora--blue {
+    background: radial-gradient(closest-side, rgb(59 130 246 / 0.2), transparent 72%);
+  }
+
+  .home-aurora--red {
+    background: radial-gradient(closest-side, rgb(176 8 40 / 0.15), transparent 72%);
+    animation: home-drift-b 25s ease-in-out infinite;
+  }
+
+  .dark .home-aurora--red {
+    background: radial-gradient(closest-side, rgb(255 77 109 / 0.15), transparent 72%);
+  }
+
+  .home-aurora--cyan {
+    background: radial-gradient(closest-side, rgb(6 182 212 / 0.1), transparent 72%);
+    animation: home-drift-c 18s ease-in-out infinite;
+  }
+
+  .dark .home-aurora--cyan {
+    background: radial-gradient(closest-side, rgb(34 211 238 / 0.1), transparent 72%);
+  }
+
+  .home-aurora--center {
+    left: 50%;
+    margin-left: -200px;
+  }
+
+  @keyframes home-drift-a {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+
+    33% {
+      transform: translate(100px, -80px) scale(1.2);
+    }
+
+    66% {
+      transform: translate(-50px, 50px) scale(0.9);
+    }
+  }
+
+  @keyframes home-drift-b {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+
+    33% {
+      transform: translate(-120px, 60px) scale(0.85);
+    }
+
+    66% {
+      transform: translate(80px, -100px) scale(1.15);
+    }
+  }
+
+  @keyframes home-drift-c {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+
+    33% {
+      transform: translate(60px, -40px) scale(1.1);
+    }
+
+    66% {
+      transform: translate(-80px, 60px) scale(0.95);
+    }
+  }
+
+  .home-bob {
+    animation: home-bob 1.8s ease-in-out infinite;
+  }
+
+  @keyframes home-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(5px);
+    }
+  }
+
+  /* Tarjeta del bento: la inclinación 3D se escribe por frame (rAF) sobre
+     este elemento interior para no pelear con la entrada del exterior. */
+  .home-spot-tilt {
+    transform-style: preserve-3d;
+    transition: transform 0.18s ease-out;
+  }
+
+  /* Curva de actividad: el trazo se dibuja con `stroke-dashoffset` (una
+     sola vez) y el pulso final escala en el compositor, sin SMIL infinito. */
+  .home-wave-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: home-wave-draw 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes home-wave-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .home-wave-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: home-wave-pulse 2.5s ease-in-out infinite;
+  }
+
+  @keyframes home-wave-pulse {
+    0%,
+    100% {
+      transform: scale(0.7);
+      opacity: 0.4;
+    }
+
+    50% {
+      transform: scale(1.4);
+      opacity: 0.1;
+    }
+  }
+
+  /* Barras del ranking: `scaleX` hasta `--bar-scale`, sin animar `width`. */
+  .home-bar-fill {
+    transform-origin: left;
+    animation: home-bar 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes home-bar {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(var(--bar-scale, 1));
+    }
+  }
+
+  /* Hero fuera de pantalla: ningún bucle decorativo sigue corriendo. Las
+     entradas (`home-enter`) no se congelan aquí: son de un solo paso y con
+     la sección fuera de vista ya han terminado su trabajo. */
+  .home-hero--idle .home-aurora--blue,
+  .home-hero--idle .home-aurora--red,
+  .home-hero--idle .home-aurora--cyan,
+  .home-hero--idle .home-bob,
+  .home-hero--idle .home-wave-pulse,
+  .home-hero--idle .animate-ping,
+  .home-hero--idle .animate-pulse {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-enter,
+    .home-enter--pop,
+    .home-underline,
+    .home-aurora--blue,
+    .home-aurora--red,
+    .home-aurora--cyan,
+    .home-bob,
+    .home-wave-pulse,
+    .home-bar-fill {
+      animation: none;
+    }
+
+    .home-wave-draw {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -5754,7 +6005,10 @@ a.button:not([class*="scale"]):focus-visible {
    pasa a seguirlo (la animación se retira y manda `--nc-fx` del JSX). */
 .dashboard-nav-card[data-variant="hero"] .nc-foil {
   opacity: 1;
-  animation: nc-sweep 9s ease-in-out 1.2s infinite;
+  /* Un solo barrido al entrar y se queda en reposo (`both` fija el último
+     keyframe, con el destello ya fuera de la tarjeta). En infinito repasaba
+     su degradado varias veces por minuto aunque nadie mirara la insignia. */
+  animation: nc-sweep 7s ease-in-out 1.2s 1 both;
 }
 
 .dashboard-nav-card[data-variant="hero"]:hover .nc-foil {
@@ -6068,6 +6322,100 @@ a.button:not([class*="scale"]):focus-visible {
 .dashboard-nav-card:focus-within h3::after {
   width: 3.25rem;
   opacity: 1;
+}
+
+/* ── Tarjeta de formulario en rejilla: versión ligera ───────────────────
+   Misma tarjeta Aperture, sin el coste continuo multiplicado por decenas
+   de tarjetas (panel «Tus formularios» y Mis Formularios). Las cinco del
+   bento no llevan `.form-card-lite` y conservan el tratamiento completo.
+     · `content-visibility`: lo que está fuera de la pantalla no se pinta
+       ni se calcula hasta acercarse al viewport; `auto 340px` recuerda el
+       alto real tras la primera pintura para que el scroll no salte.
+     · Grano sin `mix-blend-mode`: mezclar obligaba a recomponer la tarjeta
+       con lo que hay debajo en cada frame de scroll; al 3–5 % de opacidad
+       el ruido se ve prácticamente igual sin mezclar.
+     · Abanico sin filtros: fuera el `drop-shadow` del SVG y el
+       `feGaussianBlur` del círculo; este ya es un degradado radial que se
+       apaga a 0, así que sin blur el borde sigue sin verse.
+     · Sombra corta: la pila de seis capas con difuminados de 60–84px se
+       rasteriza por tarjeta; en la rejilla basta contacto + aura de acento
+       (los brillos interiores se quedan). Y la cabecera no repite mesh y
+       grano: el de la tarjeta entera ya se ve a través del degradado. */
+.form-card-lite {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent),
+    0 16px 36px -18px color-mix(in srgb, var(--card-accent) 32%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 70%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.form-card-lite:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent),
+    0 20px 44px -20px color-mix(in srgb, var(--card-accent) 42%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, #ffffff 85%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.form-card-lite .card-grain {
+  mix-blend-mode: normal;
+}
+
+.form-card-lite .form-card-header-tex {
+  display: none;
+}
+
+.form-card-lite .nc-layer-decor svg {
+  filter: none;
+}
+
+.form-card-lite .nc-layer-decor svg circle {
+  filter: none !important;
+}
+
+/* Rejilla: transiciones cortas y sin órbitas. El haz conic (`::after`) y el
+   satélite del icono animan propiedades registradas (`--nc-angle` /
+   `--nc-spin`): no se componen, se repintan en cada frame mientras dura el
+   hover. En cinco tarjetas del bento es un espectáculo; multiplicado por
+   decenas de formularios era la fuente principal del tirón al pasar el
+   ratón y al desplazar. El haz queda fijo (su intensidad sigue mandando vía
+   `--nc-beam`) y el foil pierde el `mix-blend-mode`, como ya le pasó al
+   grano: a estas opacidades la diferencia no se ve y la recomposición sí
+   se nota. La máscara de puntos se encoge de 150px a 110px por la misma
+   razón: menos superficie repintada siguiendo al cursor. */
+.form-card-lite {
+  transition:
+    transform 200ms var(--ease-premium),
+    box-shadow 200ms var(--ease-premium),
+    border-color var(--transition-fast) ease,
+    background-color var(--transition-fast) ease,
+    --nc-beam 260ms var(--ease-premium);
+}
+
+.form-card-lite::after,
+.form-card-lite .card-icon::after {
+  animation: none;
+}
+
+.form-card-lite .nc-foil {
+  mix-blend-mode: normal;
+  transition: opacity 200ms ease;
+}
+
+.form-card-lite .nc-ticks {
+  transition: opacity 200ms ease;
+}
+
+.form-card-lite .nc-dots {
+  -webkit-mask-image:
+    radial-gradient(110px circle at var(--nc-mx) var(--nc-my), #000, transparent 72%),
+    radial-gradient(72% 62% at 0% 0%, rgb(0 0 0 / 0.5), transparent 72%);
+  mask-image:
+    radial-gradient(110px circle at var(--nc-mx) var(--nc-my), #000, transparent 72%),
+    radial-gradient(72% 62% at 0% 0%, rgb(0 0 0 / 0.5), transparent 72%);
 }
 
 /* ── Táctil: sin hover real, las marcas quedan en reposo visible ──────── */

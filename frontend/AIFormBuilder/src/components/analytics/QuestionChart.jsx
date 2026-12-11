@@ -1,5 +1,4 @@
 import { Star, MessageSquareText, Quote } from "lucide-react";
-import { motion } from "framer-motion";
 import { ChartCard } from "./ChartCard.jsx";
 import PrismDonut from "./PrismDonut.jsx";
 import { PrismBars } from "./PrismBars.jsx";
@@ -68,26 +67,20 @@ function QuestionBody({ question }) {
     return (
       <div className="space-y-2">
         {question.samples.map((s, i) => (
-          <motion.div
+          <div
             key={i}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.055, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm text-slate-700 shadow-sm backdrop-blur-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-slate-700"
           >
             <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-400/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 dark:via-white/25" />
             <Quote className="absolute right-3 top-2 h-5 w-5 rotate-180 text-slate-300/70 transition-colors group-hover:text-amber-300/70 dark:text-slate-700" />
             <span className="relative">{s}</span>
-          </motion.div>
+          </div>
         ))}
         {/* «Sin responder» como una entrada más del mismo desglose (tarjeta de
            vidrio igual que el resto de respuestas), nunca como texto aparte. */}
         {skipped > 0 && (
-          <motion.div
+          <div
             key="__skipped__"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-800/40"
           >
             <div className="flex items-center gap-2.5">
@@ -109,7 +102,7 @@ function QuestionBody({ question }) {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
     );
@@ -187,11 +180,8 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
           const pct =
             score != null ? Math.max(0, Math.min(100, ((score - min) / span) * 100)) : 0;
           return (
-            <motion.div
+            <div
               key={isSkipped ? "__skipped__" : d.label}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 + i * 0.06, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
               className="relative overflow-hidden border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-800/40 rounded-xl"
             >
               <div className="flex items-center gap-2.5">
@@ -264,16 +254,10 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
                   </div>
                   {!isSkipped && (
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/60">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${pct}%` }}
-                        transition={{
-                          duration: 0.8,
-                          ease: [0.16, 1, 0.3, 1],
-                          delay: 0.25 + i * 0.05,
-                        }}
+                      <div
                         className="h-full rounded-full"
                         style={{
+                          width: `${pct}%`,
                           background: `linear-gradient(90deg, ${pal.deep}, ${pal.base} 55%, ${pal.light})`,
                         }}
                       />
@@ -297,7 +281,7 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
                   </span>
                 </Tooltip>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

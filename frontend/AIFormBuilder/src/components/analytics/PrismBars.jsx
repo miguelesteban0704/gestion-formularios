@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useTheme } from "../../hooks/useTheme.js";
@@ -42,11 +41,8 @@ export function PrismBars({ data = [], palette = PRISM_PALS, className }) {
         const on = hover === i;
         const pct = total ? (d.value / total) * 100 : 0;
         return (
-          <motion.div
+          <div
             key={d.label}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.12 + i * 0.07, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="pb-row"
             style={
               on
@@ -70,12 +66,10 @@ export function PrismBars({ data = [], palette = PRISM_PALS, className }) {
               {d.label}
             </span>
             <span className="pb-track" aria-hidden="true">
-              <motion.span
-                initial={{ width: 0 }}
-                animate={{ width: `${pct}%` }}
-                transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.3 + i * 0.06 }}
+              <span
                 className="pb-fill"
                 style={{
+                  width: `${pct}%`,
                   background: `linear-gradient(90deg, ${d.pal.deep}, ${d.pal.base} 55%, ${d.pal.light})`,
                   boxShadow: on ? `0 0 14px ${d.pal.base}99` : `0 0 8px ${d.pal.base}55`,
                 }}
@@ -92,7 +86,7 @@ export function PrismBars({ data = [], palette = PRISM_PALS, className }) {
             >
               {Math.round(pct)}%
             </span>
-          </motion.div>
+          </div>
         );
       })}
     </div>

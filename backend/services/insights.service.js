@@ -3,11 +3,14 @@ import * as responseRepo from "../repositories/response.repo.js";
 import { asActor } from "./form.service.js";
 import { STATIC_FIELD_TYPES } from "../utils/constants.js";
 
-/** Scope de formularios para estadísticas: la entidad entera o lo propio. */
+/** Scope de formularios para estadísticas: la entidad entera o lo propio.
+ *  Solo metadatos (ver `list*ForStats*` en form.repo): el agregado no usa
+ *  preguntas ni settings completos, y traerlos de todos los formularios era
+ *  una parte dominante del tiempo de respuesta. */
 async function scopedForms(actorOrId, { archived = false } = {}) {
   const actor = asActor(actorOrId);
   if (actor.role === "entity_admin" && actor.entityId) {
-    return formRepo.listFormsByEntity(actor.entityId, { includeArchived: archived });
+    return formRepo.listFormsForStatsByEntity(actor.entityId, { includeArchived: archived });
   }
   /* El super_admin no es dueño de NINGÚN formulario, así que su alcance no
      es "lo propio" sino lo que supervisa: los publicados de categoría
@@ -15,10 +18,9 @@ async function scopedForms(actorOrId, { archived = false } = {}) {
      `canSeeStats` a mano, de modo que el agregado nunca enseña cifras de un
      formulario que el backend le negaría al abrirlo. */
   if (actor.role === "super_admin") {
-    const published = await formRepo.listPublishedForGuests({});
-    return published.filter((f) => (f.visibility || "public") !== "private");
+    return formRepo.listPublishedForStats({});
   }
-  return formRepo.listAllFormsByOwner(actor._id);
+  return formRepo.listAllFormsForStatsByOwner(actor._id);
 }
 
 export async function getInsights(actorOrId) {
@@ -33,8 +35,7 @@ export async function getInsights(actorOrId) {
  * entra ni en conteos.
  */
 export async function getPublicInsights() {
-  const published = await formRepo.listPublishedForGuests({ listedOnly: true });
-  const forms = published.filter((f) => (f.visibility || "public") !== "private");
+  const forms = await formRepo.listPublishedForStats({ listedOnly: true });
   return computeInsights(forms);
 }
 
@@ -47,24 +48,21 @@ export async function computeInsights(forms) {
   const formIds = forms.map((f) => f._id);
 
   const totalViews = forms.reduce((s, f) => s + (f.views || 0), 0);
-  // Cuenta desde la tabla responses (fuente única de verdad) para evitar
-  // discrepancias con el contador desnormalizado response_count de forms.
-  const [realCount, timeline, avgCompletionTime, heatmap, devices, hourly, perFormCountRows] = await Promise.all([
-    responseRepo.countByForms(formIds),
-    responseRepo.timelineByForms(formIds),
-    responseRepo.avgCompletionByForms(formIds),
-    responseRepo.heatmapByForms(formIds),
-    responseRepo.devicesByForms(formIds),
-    responseRepo.hourlyByForms(formIds, 14),
-    responseRepo.countsByForms(formIds),
-  ]);
+  // Todos los cortes (total, por formulario, timeline, media, heatmap,
+  // dispositivos y serie horaria) salen de UNA consulta `GROUPING SETS`
+  // sobre `responses` —antes eran siete escaneos de la misma tabla, con el
+  // conteo total calculado dos veces—. El conteo real por formulario sale
+  // de esa misma pasada y sustituye al contador desnormalizado.
+  const aggregate = await responseRepo.insightsAggregateByForms(formIds, 14);
+  const { timeline, avgCompletionTime, heatmap, devices, hourly } = aggregate;
+  const perFormCountRows = aggregate.counts;
 
   // Conteo real por formulario: sustituye al contador desnormalizado.
   const perFormCounts = new Map(
     perFormCountRows.map((r) => [r.form, r.count]),
   );
 
-  const totalResponses = realCount;
+  const totalResponses = aggregate.totalResponses;
   const published = forms.filter((f) => f.status === "published" && !f.isArchived).length;
   const conversion = totalViews
     ? Math.round((totalResponses / totalViews) * 100)

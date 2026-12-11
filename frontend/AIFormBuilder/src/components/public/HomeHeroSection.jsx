@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
 import {
   Activity,
   ArrowDown,
@@ -12,12 +11,10 @@ import {
   ClipboardCheck,
   Flame,
   Layers,
-  Radio,
   ShieldCheck,
   Sparkles,
   TrendingUp,
   Waves,
-  Zap,
   Hexagon,
   Radar,
 } from "lucide-react";
@@ -30,100 +27,118 @@ import { usePublicInsights } from "../../hooks/usePublicInsights.js";
    Sin terminal, sin orbe morphing pesado, sin contadores binarios
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Contador numérico con interpolación física suave */
+/** Contador numérico con interpolación física suave.
+ *  Escribe el número directo en el nodo (`textContent`): antes vivía en
+ *  estado de React y cada frame del tween re-renderizaba todo el hero. */
 function CountUp({ end = 0, duration = 1800, className, suffix = "", prefix = "", decimals = 0 }) {
-  const [count, setCount] = useState(0);
+  const numRef = useRef(null);
   useEffect(() => {
+    const node = numRef.current;
+    if (!node) return;
+    const format = (value) =>
+      (decimals > 0 ? Number(value.toFixed(decimals)) : Math.floor(value)).toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.textContent = format(end);
+      return;
+    }
     let startTime;
     let animationFrame;
     const animate = (timestamp) => {
       if (!startTime) startTime = timestamp;
       const progress = Math.min((timestamp - startTime) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 4);
-      const currentVal = eased * end;
-      setCount(decimals > 0 ? Number(currentVal.toFixed(decimals)) : Math.floor(currentVal));
+      node.textContent = format(eased * end);
       if (progress < 1) animationFrame = requestAnimationFrame(animate);
     };
+    node.textContent = format(0);
     animationFrame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrame);
   }, [end, duration, decimals]);
   return (
     <span className={className}>
       {prefix}
-      {count.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
+      <span ref={numRef}>0</span>
       {suffix}
     </span>
   );
 }
 
-/** Canvas: Grid cibernético 3D en perspectiva + partículas reactivas (optimizado) */
+/** Canvas: Grid cibernético 3D en perspectiva + partículas reactivas.
+ *  Dos capas para no repintar lo estático en cada frame:
+ *   - la rejilla (perspectiva + horizonte) se prerenderiza UNA vez en un
+ *     canvas oculto y por frame solo se copia con `drawImage` (se repinta al
+ *     redimensionar o al cambiar de tema);
+ *   - el resplandor de cada partícula es un sprite radial pre-renderizado
+ *     (antes: un degradado nuevo por partícula y por frame, para siempre).
+ *  El bucle se pausa fuera de pantalla (IntersectionObserver) y con
+ *  `prefers-reduced-motion` se dibuja un solo frame. */
 function CyberGridCanvas() {
   const canvasRef = useRef(null);
-  const animationRef = useRef(null);
   const mouseRef = useRef({ x: -1000, y: -1000 });
+  const visibleRef = useRef(true);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // DPR limitado para mejor rendimiento
     let width = canvas.offsetWidth;
     let height = canvas.offsetHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // DPR limitado para mejor rendimiento
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
 
-    // Menos partículas para mejor rendimiento
-    const particleCount = Math.min(35, Math.floor((width * height) / 45000));
-    const particles = Array.from({ length: particleCount }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.3,
-      r: Math.random() * 1.5 + 0.5,
-      hue: Math.random() * 60 + 190,
-      pulse: Math.random() * Math.PI * 2,
-    }));
-
-    const handleResize = () => {
-      width = canvas.offsetWidth;
-      height = canvas.offsetHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
+    // Sprites de resplandor (uno por tono y tema), creados una sola vez.
+    const makeSprite = (hue, dark) => {
+      const sprite = document.createElement("canvas");
+      const S = 64;
+      sprite.width = S;
+      sprite.height = S;
+      const sctx = sprite.getContext("2d");
+      const grad = sctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      if (dark) {
+        grad.addColorStop(0, `hsla(${hue}, 90%, 70%, 0.7)`);
+        grad.addColorStop(0.5, `hsla(${hue}, 90%, 60%, 0.15)`);
+        grad.addColorStop(1, `hsla(${hue}, 90%, 50%, 0)`);
+      } else {
+        grad.addColorStop(0, `hsla(${hue}, 80%, 40%, 0.6)`);
+        grad.addColorStop(0.5, `hsla(${hue}, 80%, 40%, 0.12)`);
+        grad.addColorStop(1, `hsla(${hue}, 80%, 40%, 0)`);
+      }
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, S, S);
+      return sprite;
     };
-    const handleMouseMove = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      mouseRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    };
-    const handleMouseLeave = () => {
-      mouseRef.current = { x: -1000, y: -1000 };
-    };
+    const spriteHues = [190, 210, 230, 250];
+    const spritesLight = spriteHues.map((h) => makeSprite(h, false));
+    const spritesDark = spriteHues.map((h) => makeSprite(h, true));
 
-    window.addEventListener("resize", handleResize);
-    canvas.addEventListener("mousemove", handleMouseMove);
-    canvas.addEventListener("mouseleave", handleMouseLeave);
+    // Rejilla estática prerenderizada (solo se rehace al redimensionar o
+    // al cambiar de tema, porque sus colores dependen de `dark`).
+    const gridLayer = document.createElement("canvas");
+    const renderGridLayer = (dark) => {
+      gridLayer.width = Math.max(1, Math.round(width * dpr));
+      gridLayer.height = Math.max(1, Math.round(height * dpr));
+      const g = gridLayer.getContext("2d");
+      if (!g) return;
+      g.scale(dpr, dpr);
 
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
-      const isDark = document.documentElement.classList.contains("dark");
-
-      // === GRID 3D EN PERSPECTIVA ===
-      const gridColor = isDark ? "rgba(59, 130, 246, 0.15)" : "rgba(0, 48, 135, 0.1)";
+      const gridColor = dark ? "rgba(59, 130, 246, 0.15)" : "rgba(0, 48, 135, 0.1)";
       const horizonY = height * 0.35;
       const gridLines = 20;
       const vanishX = width / 2;
 
-      ctx.strokeStyle = gridColor;
-      ctx.lineWidth = 0.8;
+      g.strokeStyle = gridColor;
+      g.lineWidth = 0.8;
       for (let i = -gridLines; i <= gridLines; i++) {
         const t = i / gridLines;
         const bottomX = vanishX + t * width * 1.2;
         const topX = vanishX + t * width * 0.15;
-        ctx.beginPath();
-        ctx.moveTo(bottomX, height);
-        ctx.lineTo(topX, horizonY);
-        ctx.stroke();
+        g.beginPath();
+        g.moveTo(bottomX, height);
+        g.lineTo(topX, horizonY);
+        g.stroke();
       }
 
       const hLines = 14;
@@ -134,26 +149,88 @@ function CyberGridCanvas() {
         const leftX = vanishX - (width / 2) * spread;
         const rightX = vanishX + (width / 2) * spread;
         const alpha = 0.06 + progress * 0.12;
-        ctx.strokeStyle = isDark
+        g.strokeStyle = dark
           ? `rgba(59, 130, 246, ${alpha})`
           : `rgba(0, 48, 135, ${alpha * 0.8})`;
-        ctx.beginPath();
-        ctx.moveTo(leftX, y);
-        ctx.lineTo(rightX, y);
-        ctx.stroke();
+        g.beginPath();
+        g.moveTo(leftX, y);
+        g.lineTo(rightX, y);
+        g.stroke();
       }
 
-      // Línea del horizonte brillante
-      const horizonGrad = ctx.createLinearGradient(0, horizonY, width, horizonY);
+      // Línea del horizonte brillante (degradado creado una sola vez aquí)
+      const horizonGrad = g.createLinearGradient(0, horizonY, width, horizonY);
       horizonGrad.addColorStop(0, "rgba(59, 130, 246, 0)");
-      horizonGrad.addColorStop(0.5, isDark ? "rgba(59, 130, 246, 0.4)" : "rgba(0, 48, 135, 0.3)");
+      horizonGrad.addColorStop(0.5, dark ? "rgba(59, 130, 246, 0.4)" : "rgba(0, 48, 135, 0.3)");
       horizonGrad.addColorStop(1, "rgba(59, 130, 246, 0)");
-      ctx.strokeStyle = horizonGrad;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, horizonY);
-      ctx.lineTo(width, horizonY);
-      ctx.stroke();
+      g.strokeStyle = horizonGrad;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, horizonY);
+      g.lineTo(width, horizonY);
+      g.stroke();
+    };
+
+    // Menos partículas para mejor rendimiento
+    const particleCount = Math.min(35, Math.floor((width * height) / 45000));
+    const particles = Array.from({ length: particleCount }, (_, i) => {
+      const hue = spriteHues[i % spriteHues.length] + (Math.random() * 16 - 8);
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        r: Math.random() * 1.5 + 0.5,
+        si: i % spriteHues.length,
+        coreDark: `hsla(${hue}, 90%, 85%, 0.9)`,
+        coreLight: `hsla(${hue}, 80%, 30%, 0.85)`,
+        pulse: Math.random() * Math.PI * 2,
+      };
+    });
+
+    const handleResize = () => {
+      width = canvas.offsetWidth;
+      height = canvas.offsetHeight;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderGridLayer(document.documentElement.classList.contains("dark"));
+    };
+    // El puntero se aplica como máximo una vez por frame (rAF): sin medir el
+    // rect en cada `mousemove`. Se escucha en el contenedor porque el canvas
+    // lleva `pointer-events-none` (los eventos nunca le llegaban).
+    const host = canvas.parentElement || canvas;
+    let mouseFrame = null;
+    let pendingPoint = null;
+    const handleMouseMove = (e) => {
+      pendingPoint = { x: e.clientX, y: e.clientY };
+      if (mouseFrame !== null) return;
+      mouseFrame = requestAnimationFrame(() => {
+        mouseFrame = null;
+        if (!pendingPoint) return;
+        const rect = canvas.getBoundingClientRect();
+        mouseRef.current = { x: pendingPoint.x - rect.left, y: pendingPoint.y - rect.top };
+      });
+    };
+    const handleMouseLeave = () => {
+      mouseRef.current = { x: -1000, y: -1000 };
+    };
+
+    window.addEventListener("resize", handleResize);
+    host.addEventListener("mousemove", handleMouseMove);
+    host.addEventListener("mouseleave", handleMouseLeave);
+
+    let lastDark = document.documentElement.classList.contains("dark");
+    const drawFrame = () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      if (isDark !== lastDark) {
+        lastDark = isDark;
+        renderGridLayer(isDark);
+      }
+      ctx.clearRect(0, 0, width, height);
+      // La rejilla ya viene dibujada de la capa prerenderizada: copiarla.
+      ctx.drawImage(gridLayer, 0, 0, width, height);
+      const sprites = isDark ? spritesDark : spritesLight;
 
       // === PARTÍCULAS REACTIVAS ===
       for (const p of particles) {
@@ -176,22 +253,11 @@ function CyberGridCanvas() {
 
         const pulseSize = Math.sin(p.pulse) * 0.3 + 1;
         const r = p.r * pulseSize;
-        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.5);
-        if (isDark) {
-          glow.addColorStop(0, `hsla(${p.hue}, 90%, 70%, 0.7)`);
-          glow.addColorStop(0.5, `hsla(${p.hue}, 90%, 60%, 0.15)`);
-          glow.addColorStop(1, `hsla(${p.hue}, 90%, 50%, 0)`);
-        } else {
-          glow.addColorStop(0, `hsla(${p.hue}, 80%, 40%, 0.6)`);
-          glow.addColorStop(0.5, `hsla(${p.hue}, 80%, 40%, 0.12)`);
-          glow.addColorStop(1, `hsla(${p.hue}, 80%, 40%, 0)`);
-        }
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r * 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        // Resplandor desde el sprite pre-renderizado (sin degradados por frame).
+        const spriteSize = r * 7;
+        ctx.drawImage(sprites[p.si], p.x - spriteSize / 2, p.y - spriteSize / 2, spriteSize, spriteSize);
 
-        ctx.fillStyle = isDark ? `hsla(${p.hue}, 90%, 85%, 0.9)` : `hsla(${p.hue}, 80%, 30%, 0.85)`;
+        ctx.fillStyle = isDark ? p.coreDark : p.coreLight;
         ctx.beginPath();
         ctx.arc(p.x, p.y, r * 0.6, 0, Math.PI * 2);
         ctx.fill();
@@ -219,15 +285,37 @@ function CyberGridCanvas() {
         }
       }
 
-      animationRef.current = requestAnimationFrame(draw);
     };
-    draw();
+    handleResize();
+
+    // Fuera de pantalla el bucle sigue vivo pero no dibuja (y el navegador
+    // puede dormir el rAF); con movimiento reducido, un solo frame quieto.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visibleRef.current = entry.isIntersecting;
+      },
+      { threshold: 0 },
+    );
+    observer.observe(canvas);
+
+    let raf = null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      drawFrame();
+    } else {
+      const loop = () => {
+        raf = requestAnimationFrame(loop);
+        if (visibleRef.current) drawFrame();
+      };
+      raf = requestAnimationFrame(loop);
+    }
 
     return () => {
-      cancelAnimationFrame(animationRef.current);
+      observer.disconnect();
+      if (raf !== null) cancelAnimationFrame(raf);
+      if (mouseFrame !== null) cancelAnimationFrame(mouseFrame);
       window.removeEventListener("resize", handleResize);
-      canvas.removeEventListener("mousemove", handleMouseMove);
-      canvas.removeEventListener("mouseleave", handleMouseLeave);
+      host.removeEventListener("mousemove", handleMouseMove);
+      host.removeEventListener("mouseleave", handleMouseLeave);
     };
   }, []);
 
@@ -240,55 +328,105 @@ function CyberGridCanvas() {
   );
 }
 
-/** Radar sweep animado (ligero) */
-function RadarSweep({ size = 120 }) {
+/**
+ * Emblema estático de participación acumulada.
+ *
+ * Medallón formado por anillos segmentados, marcas precisas y un disco
+ * central. Sustituye al antiguo radar giratorio: conserva el carácter
+ * tecnológico del panel sin barridos, pulsos ni trabajo continuo de
+ * animación.
+ */
+function AccumulatedParticipationEmblem({ size = 90 }) {
   return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 120 120" className="h-full w-full">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none relative shrink-0 select-none"
+      style={{ width: size, height: size }}
+    >
+      <svg viewBox="0 0 96 96" className="h-full w-full overflow-visible">
         <defs>
-          <radialGradient id="radar-bg">
-            <stop offset="0%" stopColor="rgba(59, 130, 246, 0.1)" />
-            <stop offset="100%" stopColor="rgba(59, 130, 246, 0)" />
+          <radialGradient id="accumulated-emblem-bg" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="rgba(255, 255, 255, 0.52)" />
+            <stop offset="42%" stopColor="rgba(219, 234, 254, 0.24)" />
+            <stop offset="100%" stopColor="rgba(59, 130, 246, 0.04)" />
           </radialGradient>
+          <linearGradient id="accumulated-emblem-arc" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#003087" />
+            <stop offset="55%" stopColor="#3b82f6" />
+            <stop offset="100%" stopColor="#B00828" />
+          </linearGradient>
         </defs>
-        <circle cx="60" cy="60" r="55" fill="url(#radar-bg)" />
-        <circle cx="60" cy="60" r="55" fill="none" stroke="rgba(59, 130, 246, 0.3)" strokeWidth="0.5" />
-        <circle cx="60" cy="60" r="40" fill="none" stroke="rgba(59, 130, 246, 0.2)" strokeWidth="0.5" />
-        <circle cx="60" cy="60" r="25" fill="none" stroke="rgba(59, 130, 246, 0.15)" strokeWidth="0.5" />
-        <line x1="60" y1="5" x2="60" y2="115" stroke="rgba(59, 130, 246, 0.15)" strokeWidth="0.5" />
-        <line x1="5" y1="60" x2="115" y2="60" stroke="rgba(59, 130, 246, 0.15)" strokeWidth="0.5" />
+
+        {/* Superficie principal y filo exterior */}
+        <circle cx="48" cy="48" r="45" fill="url(#accumulated-emblem-bg)" />
+        <circle cx="48" cy="48" r="45" fill="none" stroke="rgba(59, 130, 246, 0.32)" strokeWidth="1" />
+        <circle cx="48" cy="48" r="40.5" fill="none" stroke="rgba(100, 116, 139, 0.22)" strokeWidth="1" strokeDasharray="0.5 5" strokeLinecap="round" />
+
+        {/* Marcas horarias del instrumento */}
+        {Array.from({ length: 12 }, (_, index) => (
+          <line
+            key={index}
+            x1="48"
+            y1="5.5"
+            x2="48"
+            y2={index % 3 === 0 ? "10" : "8.5"}
+            stroke={index % 3 === 0 ? "rgba(0, 48, 135, 0.42)" : "rgba(100, 116, 139, 0.3)"}
+            strokeWidth={index % 3 === 0 ? "1.4" : "1"}
+            strokeLinecap="round"
+            transform={`rotate(${index * 30} 48 48)`}
+          />
+        ))}
+
+        {/* Arcos segmentados: lectura institucional y premium del acumulado */}
+        <g transform="rotate(-90 48 48)">
+          <circle
+            cx="48"
+            cy="48"
+            r="33"
+            fill="none"
+            stroke="url(#accumulated-emblem-arc)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray="132 76"
+          />
+          <circle
+            cx="48"
+            cy="48"
+            r="33"
+            fill="none"
+            stroke="#B00828"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray="34 174"
+            strokeDashoffset="-142"
+            opacity="0.82"
+          />
+          <circle
+            cx="48"
+            cy="48"
+            r="33"
+            fill="none"
+            stroke="rgba(148, 163, 184, 0.28)"
+            strokeWidth="3.5"
+            strokeDasharray="1 207"
+            strokeDashoffset="-128"
+          />
+        </g>
+
+        {/* Disco interior y puntos de referencia fijos */}
+        <circle cx="48" cy="48" r="24" fill="rgba(148, 163, 184, 0.16)" stroke="rgba(148, 163, 184, 0.32)" strokeWidth="1" />
+        <circle cx="29" cy="31" r="2" fill="#10b981" stroke="rgba(255, 255, 255, 0.9)" strokeWidth="1" />
+        <circle cx="69" cy="38" r="2" fill="#B00828" stroke="rgba(255, 255, 255, 0.9)" strokeWidth="1" />
+        <circle cx="61" cy="72" r="2" fill="#3b82f6" stroke="rgba(255, 255, 255, 0.9)" strokeWidth="1" />
       </svg>
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-0"
-        style={{ transformOrigin: "center" }}
-      >
-        <div
-          className="absolute left-1/2 top-1/2 h-1/2 w-1/2 origin-left"
-          style={{
-            background: "conic-gradient(from 0deg, transparent 0deg, rgba(59, 130, 246, 0.4) 60deg, transparent 90deg)",
-            transform: "translateY(-100%)",
-          }}
-        />
-      </motion.div>
-      {[
-        { x: 35, y: 30 },
-        { x: 80, y: 45 },
-        { x: 55, y: 85 },
-      ].map((p, i) => (
-        <motion.div
-          key={i}
-          animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.2, 0.8] }}
-          transition={{ duration: 2, repeat: Infinity, delay: i * 0.5 }}
-          className="absolute h-1.5 w-1.5 rounded-full bg-emerald-400"
-          style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            boxShadow: "0 0 6px rgba(52, 211, 153, 0.8)",
-          }}
-        />
-      ))}
+
+      {/* Núcleo central: respuesta validada */}
+      <div className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br from-white/95 via-white/75 to-blue-100/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_20px_-8px_rgba(0,48,135,0.35)] dark:border-white/15 dark:from-white/[0.14] dark:via-white/[0.07] dark:to-blue-500/10 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_-10px_rgba(0,0,0,0.65)]">
+        <ClipboardCheck className="h-5 w-5 text-[#003087] dark:text-blue-300" strokeWidth={2.2} />
+      </div>
+
+      {/* Brillo superior fijo, sin filtros costosos */}
+      <div className="absolute left-[18%] top-[7%] h-5 w-14 rounded-full bg-white/45 blur-[3px] dark:bg-white/10" />
     </div>
   );
 }
@@ -341,79 +479,99 @@ function HolographicWaveChart({ data = [], id = "holo-wave" }) {
         <line key={t} x1="0" y1={height * t} x2={width} y2={height * t} stroke="currentColor" strokeOpacity="0.05" strokeDasharray="2 4" />
       ))}
       <path d={areaD} fill={`url(#${id})`} />
-      <motion.path
+      <path
         d={pathD}
         fill="none"
         stroke={`url(#${id}-stroke)`}
         strokeWidth="2.5"
         strokeLinecap="round"
         filter={`url(#${id}-glow)`}
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 2, ease: "easeOut" }}
+        pathLength={1}
+        className="home-wave-draw"
       />
-      <circle cx={last.x} cy={last.y} r="10" fill="#B00828" fillOpacity="0.15">
-        <animate attributeName="r" values="6;14;6" dur="2.5s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.4;0.1;0.4" dur="2.5s" repeatCount="indefinite" />
-      </circle>
+      <circle cx={last.x} cy={last.y} r="10" fill="#B00828" fillOpacity="0.15" className="home-wave-pulse" />
       <circle cx={last.x} cy={last.y} r="4" fill="#B00828" stroke="#ffffff" strokeWidth="1.5" />
     </svg>
   );
 }
 
-/** Tarjeta Spotlight con efecto 3D tilt */
+/** Tarjeta Spotlight con efecto 3D tilt.
+ *  Sin librería de animación: el puntero se aplica como máximo una vez por
+ *  frame (rAF) y escribe variables/transform directos en el DOM, igual que
+ *  `FormCard`. La entrada es CSS (`home-enter`) sobre la raíz; el tilt va en
+ *  un elemento interior para no pelearse con esa animación. */
 function SpotlightCard({ children, className, delay = 0, tilt = true }) {
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateX = useSpring(0, { stiffness: 150, damping: 20 });
-  const rotateY = useSpring(0, { stiffness: 150, damping: 20 });
+  const cardRef = useRef(null);
+  const tiltRef = useRef(null);
+  const pointerFrameRef = useRef(null);
+  const pointerPointRef = useRef(null);
 
-  function handleMouseMove({ currentTarget, clientX, clientY }) {
-    const rect = currentTarget.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    mouseX.set(x);
-    mouseY.set(y);
-    if (tilt) {
-      rotateX.set(-((y - rect.height / 2) / (rect.height / 2)) * 3);
-      rotateY.set(((x - rect.width / 2) / (rect.width / 2)) * 3);
-    }
+  function handleMouseMove(event) {
+    const el = cardRef.current;
+    if (!el) return;
+    pointerPointRef.current = { x: event.clientX, y: event.clientY };
+    if (pointerFrameRef.current !== null) return;
+    pointerFrameRef.current = requestAnimationFrame(() => {
+      pointerFrameRef.current = null;
+      const point = pointerPointRef.current;
+      const target = cardRef.current;
+      if (!point || !target) return;
+      const rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = point.x - rect.left;
+      const y = point.y - rect.top;
+      target.style.setProperty("--spot-x", `${x}px`);
+      target.style.setProperty("--spot-y", `${y}px`);
+      if (tilt && tiltRef.current) {
+        const rx = -((y - rect.height / 2) / (rect.height / 2)) * 3;
+        const ry = ((x - rect.width / 2) / (rect.width / 2)) * 3;
+        tiltRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      }
+    });
   }
   function handleMouseLeave() {
-    rotateX.set(0);
-    rotateY.set(0);
+    if (pointerFrameRef.current !== null) {
+      cancelAnimationFrame(pointerFrameRef.current);
+      pointerFrameRef.current = null;
+    }
+    pointerPointRef.current = null;
+    const el = cardRef.current;
+    if (el) {
+      el.style.removeProperty("--spot-x");
+      el.style.removeProperty("--spot-y");
+    }
+    if (tiltRef.current) tiltRef.current.style.transform = "";
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
+    <div
+      ref={cardRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      style={{ transformStyle: "preserve-3d", rotateX, rotateY }}
+      style={{ animationDelay: `${delay}s` }}
       className={cn(
-        "group relative rounded-2xl border transition-all duration-500 overflow-hidden",
-        "border-white/50 bg-white/50 shadow-[0_8px_40px_rgba(0,48,135,0.08)]",
-        "dark:border-white/[0.08] dark:bg-[#050d24]/60 dark:shadow-[0_12px_50px_rgba(0,0,0,0.5)]",
-        "backdrop-blur-2xl backdrop-saturate-150",
+        "home-enter group relative rounded-2xl border transition-[box-shadow,border-color] duration-500 overflow-hidden",
+        "border-white/50 bg-white/75 shadow-[0_8px_40px_rgba(0,48,135,0.08)]",
+        "dark:border-white/[0.08] dark:bg-[#050d24]/80 dark:shadow-[0_12px_50px_rgba(0,0,0,0.5)]",
         "hover:shadow-[0_20px_60px_rgba(0,48,135,0.18)] dark:hover:shadow-[0_20px_60px_rgba(59,130,246,0.2)]",
         className
       )}
     >
-      <motion.div
+      <div
         className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
         style={{
-          background: useMotionTemplate`radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 48, 135, 0.12), rgba(176, 8, 40, 0.06) 40%, transparent 75%)`,
+          background: "radial-gradient(500px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(0, 48, 135, 0.12), rgba(176, 8, 40, 0.06) 40%, transparent 75%)",
         }}
         aria-hidden="true"
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-blue-300/25" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-slate-400/15 to-transparent dark:via-blue-400/10" aria-hidden="true" />
-      <div className="relative z-10 h-full" style={{ transform: "translateZ(20px)" }}>
-        {children}
+      <div ref={tiltRef} className="home-spot-tilt relative z-10 h-full">
+        <div className="h-full" style={{ transform: "translateZ(20px)" }}>
+          {children}
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -423,15 +581,39 @@ export function HomeHeroSection({ onSelectForm }) {
   const isEs = language !== "en";
   const [hudTab, setHudTab] = useState("pulse");
   const heroRef = useRef(null);
-  const bgMouseX = useMotionValue(500);
-  const bgMouseY = useMotionValue(200);
+  const spotRef = useRef(null);
+  const pointerFrameRef = useRef(null);
+  const pointerPointRef = useRef(null);
+  const [heroIdle, setHeroIdle] = useState(true);
   const { data: insights, loading: insightsLoading } = usePublicInsights();
 
+  // Con el hero fuera de pantalla se marca `home-hero--idle` (el CSS pausa
+  // los bucles decorativos) y el canvas deja de dibujar por su observer.
+  useEffect(() => {
+    const section = heroRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeroIdle(!entry.isIntersecting),
+      { threshold: 0 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  // Spotlight del puntero con rAF: un movimiento por frame como máximo y
+  // variables CSS directas (sin repintar un degradado en cada `pointermove`).
   function handleHeroMouseMove(e) {
-    if (!heroRef.current) return;
-    const rect = heroRef.current.getBoundingClientRect();
-    bgMouseX.set(e.clientX - rect.left);
-    bgMouseY.set(e.clientY - rect.top);
+    pointerPointRef.current = { x: e.clientX, y: e.clientY };
+    if (pointerFrameRef.current !== null) return;
+    pointerFrameRef.current = requestAnimationFrame(() => {
+      pointerFrameRef.current = null;
+      const spot = spotRef.current;
+      const point = pointerPointRef.current;
+      if (!spot || !point || !heroRef.current) return;
+      const rect = heroRef.current.getBoundingClientRect();
+      spot.style.setProperty("--home-sx", `${point.x - rect.left}px`);
+      spot.style.setProperty("--home-sy", `${point.y - rect.top}px`);
+    });
   }
 
   const analytics = useMemo(() => {
@@ -486,7 +668,10 @@ export function HomeHeroSection({ onSelectForm }) {
     <section
       ref={heroRef}
       onMouseMove={handleHeroMouseMove}
-      className="relative overflow-hidden rounded-[2.5rem] border border-white/60 dark:border-white/[0.08] bg-gradient-to-br from-slate-50 via-white to-blue-50/50 dark:from-[#020617] dark:via-[#050d24] dark:to-[#0a0520] mb-10 shadow-[0_30px_90px_-20px_rgba(0,48,135,0.2)] dark:shadow-[0_30px_100px_-20px_rgba(59,130,246,0.15)]"
+      className={cn(
+        "relative overflow-hidden rounded-[2.5rem] border border-white/60 dark:border-white/[0.08] bg-gradient-to-br from-slate-50 via-white to-blue-50/50 dark:from-[#020617] dark:via-[#050d24] dark:to-[#0a0520] mb-10 shadow-[0_30px_90px_-20px_rgba(0,48,135,0.2)] dark:shadow-[0_30px_100px_-20px_rgba(59,130,246,0.15)]",
+        heroIdle && "home-hero--idle",
+      )}
       aria-labelledby="hero-title"
     >
       {/* CAPA 1: Grid cibernético 3D + partículas (optimizado) */}
@@ -494,37 +679,26 @@ export function HomeHeroSection({ onSelectForm }) {
         <CyberGridCanvas />
       </div>
 
-      {/* CAPA 2: Aurora de fondo */}
+      {/* CAPA 2: Aurora de fondo (degradado radial + transform, sin blur gigante) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <motion.div
-          animate={{ x: [0, 100, -50, 0], y: [0, -80, 50, 0], scale: [1, 1.2, 0.9, 1] }}
-          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-40 -left-20 h-[500px] w-[500px] rounded-full bg-[#003087]/20 dark:bg-[#3b82f6]/20 blur-[120px]"
-        />
-        <motion.div
-          animate={{ x: [0, -120, 80, 0], y: [0, 60, -100, 0], scale: [1, 0.85, 1.15, 1] }}
-          transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -bottom-32 -right-20 h-[480px] w-[480px] rounded-full bg-[#B00828]/15 dark:bg-[#ff4d6d]/15 blur-[110px]"
-        />
-        <motion.div
-          animate={{ x: [0, 60, -80, 0], y: [0, -40, 60, 0], scale: [1, 1.1, 0.95, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-1/3 left-1/2 h-[400px] w-[400px] -translate-x-1/2 rounded-full bg-cyan-500/10 dark:bg-cyan-400/10 blur-[100px]"
-        />
+        <div className="home-aurora--blue absolute -top-40 -left-20 h-[500px] w-[500px] rounded-full" />
+        <div className="home-aurora--red absolute -bottom-32 -right-20 h-[480px] w-[480px] rounded-full" />
+        <div className="home-aurora--cyan home-aurora--center absolute top-1/3 h-[400px] w-[400px] rounded-full" />
       </div>
 
-      {/* CAPA 3: Spotlight interactivo del cursor */}
-      <motion.div
-        className="pointer-events-none absolute inset-0 opacity-80 dark:opacity-100 mix-blend-screen"
+      {/* CAPA 3: Spotlight interactivo del cursor (sigue al puntero por rAF) */}
+      <div
+        ref={spotRef}
+        className="pointer-events-none absolute inset-0 opacity-80 dark:opacity-100"
         style={{
-          background: useMotionTemplate`radial-gradient(700px circle at ${bgMouseX}px ${bgMouseY}px, rgba(59, 130, 246, 0.12), rgba(176, 8, 40, 0.05) 40%, transparent 75%)`,
+          background: "radial-gradient(700px circle at var(--home-sx, 500px) var(--home-sy, 200px), rgba(59, 130, 246, 0.12), rgba(176, 8, 40, 0.05) 40%, transparent 75%)",
         }}
         aria-hidden="true"
       />
 
       {/* CAPA 4: Scan lines holográficas sutiles */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.05] mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.05]"
         style={{
           backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.5) 2px, rgba(255,255,255,0.5) 3px)",
         }}
@@ -538,12 +712,7 @@ export function HomeHeroSection({ onSelectForm }) {
           {/* Columna Izquierda */}
           <div className="lg:col-span-7 text-left">
             {/* Badge */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-3 px-5 py-2 rounded-full border border-[#003087]/20 dark:border-blue-400/25 bg-white/70 dark:bg-blue-950/40 shadow-lg shadow-blue-500/5 backdrop-blur-xl mb-8"
-            >
+            <div className="home-enter inline-flex items-center gap-3 px-5 py-2 rounded-full border border-[#003087]/20 dark:border-blue-400/25 bg-white/85 dark:bg-blue-950/70 shadow-lg shadow-blue-500/5 mb-8">
               <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B00828] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-gradient-to-br from-[#B00828] to-[#ff4d6d]" />
@@ -553,46 +722,35 @@ export function HomeHeroSection({ onSelectForm }) {
               </span>
               <div className="h-4 w-px bg-slate-300 dark:bg-white/20" />
               <Sparkles className="h-3.5 w-3.5 text-[#B00828] dark:text-[#ff4d6d]" />
-            </motion.div>
+            </div>
 
             {/* Título */}
-            <motion.h1
+            <h1
               id="hero-title"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-              className="text-4xl sm:text-6xl lg:text-[4.5rem] font-black tracking-tight text-slate-900 dark:text-white leading-[1.05]"
+              style={{ animationDelay: "0.1s" }}
+              className="home-enter text-4xl sm:text-6xl lg:text-[4.5rem] font-black tracking-tight text-slate-900 dark:text-white leading-[1.05]"
             >
               {copy.title1}{" "}
               <span className="relative block mt-2">
                 <span className="bg-gradient-to-r from-[#003087] via-[#1e5fd9] via-50% to-[#B00828] dark:from-blue-300 dark:via-indigo-200 dark:to-[#ff4d6d] bg-clip-text text-transparent">
                   {copy.title2}
                 </span>
-                <motion.span
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: 1.2, delay: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute -bottom-3 left-0 right-0 h-1 origin-left rounded-full bg-gradient-to-r from-[#003087] via-[#3b82f6] to-[#B00828] opacity-60"
-                />
+                <span className="home-underline absolute -bottom-3 left-0 right-0 h-1 rounded-full bg-gradient-to-r from-[#003087] via-[#3b82f6] to-[#B00828] opacity-60" />
               </span>
-            </motion.h1>
+            </h1>
 
             {/* Subtítulo */}
-            <motion.p
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-8 max-w-2xl text-base sm:text-lg text-slate-600 dark:text-slate-300/90 leading-relaxed"
+            <p
+              style={{ animationDelay: "0.2s" }}
+              className="home-enter mt-8 max-w-2xl text-base sm:text-lg text-slate-600 dark:text-slate-300/90 leading-relaxed"
             >
               {copy.subtitle}
-            </motion.p>
+            </p>
 
             {/* CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-10 flex flex-wrap items-center gap-4"
+            <div
+              style={{ animationDelay: "0.3s" }}
+              className="home-enter mt-10 flex flex-wrap items-center gap-4"
             >
               <a
                 href="#formularios"
@@ -606,20 +764,18 @@ export function HomeHeroSection({ onSelectForm }) {
 
               <a
                 href="#centro-analitico"
-                className="group inline-flex items-center justify-center gap-2.5 rounded-2xl border border-slate-300/60 dark:border-white/15 bg-white/60 dark:bg-white/5 px-7 py-4 text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200 backdrop-blur-xl hover:border-[#003087]/40 dark:hover:border-blue-400/40 hover:bg-white/80 dark:hover:bg-white/10 transition-all duration-500"
+                className="group inline-flex items-center justify-center gap-2.5 rounded-2xl border border-slate-300/60 dark:border-white/15 bg-white/80 dark:bg-white/10 px-7 py-4 text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200 hover:border-[#003087]/40 dark:hover:border-blue-400/40 hover:bg-white/90 dark:hover:bg-white/15 transition-all duration-500"
               >
                 <TrendingUp className="h-4 w-4 text-[#003087] dark:text-blue-300 transition-transform duration-500 group-hover:scale-110" />
                 <span>{isEs ? "Ver telemetría" : "View telemetry"}</span>
                 <ChevronRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
               </a>
-            </motion.div>
+            </div>
 
             {/* Mini stats */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.5 }}
-              className="mt-10 flex flex-wrap items-center gap-6 text-xs"
+            <div
+              style={{ animationDelay: "0.5s" }}
+              className="home-enter mt-10 flex flex-wrap items-center gap-6 text-xs"
             >
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -644,20 +800,18 @@ export function HomeHeroSection({ onSelectForm }) {
                   <p className="text-slate-500 dark:text-slate-400">{isEs ? "formularios activos" : "active forms"}</p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
 
           {/* Columna Derecha: CONSOLA HOLOGRÁFICA */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="lg:col-span-5"
+          <div
+            style={{ animationDelay: "0.2s" }}
+            className="home-enter home-enter--pop lg:col-span-5"
           >
             <div className="relative">
               <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-[#003087]/15 via-transparent to-[#B00828]/15 dark:from-blue-500/15 dark:to-[#ff4d6d]/10 blur-2xl" aria-hidden="true" />
 
-              <div className="relative rounded-3xl border border-white/70 dark:border-white/[0.1] bg-white/75 dark:bg-[#050d24]/70 p-6 sm:p-7 shadow-[0_30px_80px_-20px_rgba(0,48,135,0.25)] dark:shadow-[0_30px_90px_-15px_rgba(59,130,246,0.15)] backdrop-blur-2xl">
+              <div className="relative rounded-3xl border border-white/70 dark:border-white/[0.1] bg-white/90 dark:bg-[#050d24]/85 p-6 sm:p-7 shadow-[0_30px_80px_-20px_rgba(0,48,135,0.25)] dark:shadow-[0_30px_90px_-15px_rgba(59,130,246,0.15)]">
                 {/* Header de la consola */}
                 <div className="flex items-center justify-between gap-2 pb-5 mb-5 border-b border-slate-200/60 dark:border-white/10">
                   <div className="flex items-center gap-3">
@@ -678,7 +832,7 @@ export function HomeHeroSection({ onSelectForm }) {
                     </div>
                   </div>
 
-                  <div className="inline-flex rounded-xl bg-slate-100/80 dark:bg-white/5 p-1 border border-slate-200/60 dark:border-white/10 backdrop-blur">
+                  <div className="inline-flex rounded-xl bg-slate-100/90 dark:bg-white/10 p-1 border border-slate-200/60 dark:border-white/10">
                     <button
                       type="button"
                       onClick={() => setHudTab("pulse")}
@@ -706,16 +860,8 @@ export function HomeHeroSection({ onSelectForm }) {
                   </div>
                 </div>
 
-                <AnimatePresence mode="wait">
-                  {hudTab === "pulse" ? (
-                    <motion.div
-                      key="pulse-view"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.3 }}
-                      className="space-y-5"
-                    >
+                {hudTab === "pulse" ? (
+                  <div key="pulse-view" className="home-enter space-y-5">
                       <div className="relative rounded-2xl bg-gradient-to-br from-[#003087]/8 via-white to-[#B00828]/8 dark:from-[#003087]/25 dark:via-transparent dark:to-[#B00828]/15 p-5 border border-[#003087]/15 dark:border-white/10 overflow-hidden">
                         <div className="absolute top-0 right-0 h-24 w-24 rounded-full bg-[#3b82f6]/20 blur-2xl" />
                         <div className="relative flex items-center justify-between gap-4">
@@ -735,7 +881,7 @@ export function HomeHeroSection({ onSelectForm }) {
                             </div>
                           </div>
                           <div className="shrink-0">
-                            <RadarSweep size={90} />
+                            <AccumulatedParticipationEmblem size={90} />
                           </div>
                         </div>
                       </div>
@@ -755,16 +901,9 @@ export function HomeHeroSection({ onSelectForm }) {
                           <HolographicWaveChart data={analytics.chartSeries} id="hud-holo" />
                         </div>
                       </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="ranking-view"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.3 }}
-                      className="space-y-3"
-                    >
+                  </div>
+                ) : (
+                  <div key="ranking-view" className="home-enter space-y-3">
                       <p className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Flame className="h-3.5 w-3.5 text-[#B00828]" />
                         {isEs ? "Formularios con mayor volumen:" : "Highest volume forms:"}
@@ -774,14 +913,12 @@ export function HomeHeroSection({ onSelectForm }) {
                         analytics.topForms.map((item, idx) => {
                           const pct = Math.max(12, Math.round((item.count / analytics.maxTopCount) * 100));
                           return (
-                            <motion.div
+                            <div
                               key={item.id}
-                              initial={{ opacity: 0, x: -10 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ duration: 0.4, delay: idx * 0.1 }}
+                              style={{ animationDelay: `${idx * 0.1}s` }}
                               onClick={() => onSelectForm && onSelectForm(item.raw)}
                               className={cn(
-                                "group rounded-xl border border-slate-200/70 dark:border-white/10 bg-gradient-to-r from-white/80 to-slate-50/60 dark:from-white/[0.04] dark:to-transparent p-4 transition-all duration-300",
+                                "home-enter group rounded-xl border border-slate-200/70 dark:border-white/10 bg-gradient-to-r from-white/80 to-slate-50/60 dark:from-white/[0.04] dark:to-transparent p-4 transition-all duration-300",
                                 onSelectForm && "cursor-pointer hover:border-[#003087]/40 dark:hover:border-blue-400/40 hover:shadow-md"
                               )}
                             >
@@ -799,14 +936,12 @@ export function HomeHeroSection({ onSelectForm }) {
                                 </span>
                               </div>
                               <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
-                                <motion.div
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${pct}%` }}
-                                  transition={{ duration: 0.8, delay: idx * 0.1 + 0.2, ease: [0.16, 1, 0.3, 1] }}
-                                  className="h-full rounded-full bg-gradient-to-r from-[#003087] via-[#3b82f6] to-[#B00828] shadow-[0_0_12px_rgba(59,130,246,0.5)]"
+                                <div
+                                  style={{ "--bar-scale": pct / 100, animationDelay: `${idx * 0.1 + 0.2}s` }}
+                                  className="home-bar-fill h-full w-full rounded-full bg-gradient-to-r from-[#003087] via-[#3b82f6] to-[#B00828] shadow-[0_0_12px_rgba(59,130,246,0.5)]"
                                 />
                               </div>
-                            </motion.div>
+                            </div>
                           );
                         })
                       ) : (
@@ -814,12 +949,11 @@ export function HomeHeroSection({ onSelectForm }) {
                           {isEs ? "Los formularios más activos aparecerán aquí automáticamente." : "Most active forms will automatically appear here."}
                         </div>
                       )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                  </div>
+                )}
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* NIVEL 2: BENTO GRID HOLOGRÁFICO */}
@@ -931,7 +1065,7 @@ export function HomeHeroSection({ onSelectForm }) {
                   key={item.id}
                   type="button"
                   onClick={() => onSelectForm && onSelectForm(item.raw)}
-                  className="shrink-0 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-900/80 px-4 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#003087]/40 dark:hover:border-blue-400/40 hover:bg-white dark:hover:bg-slate-900 transition-all duration-300 backdrop-blur"
+                  className="shrink-0 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 px-4 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#003087]/40 dark:hover:border-blue-400/40 hover:bg-white dark:hover:bg-slate-900 transition-all duration-300"
                 >
                   <span className="truncate max-w-[180px] font-semibold">{item.title}</span>
                   <span className="rounded-full bg-gradient-to-r from-[#003087] to-[#1e5fd9] dark:from-blue-500 dark:to-blue-400 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
@@ -965,11 +1099,11 @@ export function HomeHeroSection({ onSelectForm }) {
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 backdrop-blur-md">
+              <span className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-white/[0.08] px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                 {isEs ? "Acceso directo sin fricción" : "Direct frictionless access"}
               </span>
-              <span className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 backdrop-blur-md">
+              <span className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-white/[0.08] px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#003087] dark:text-blue-400" />
                 {isEs ? "Datos protegidos y verificados" : "Protected & verified data"}
               </span>
@@ -979,7 +1113,7 @@ export function HomeHeroSection({ onSelectForm }) {
           <div className="flex items-center gap-4 self-start lg:self-center shrink-0">
             <div className="relative">
               <div className="absolute -inset-2 rounded-3xl bg-gradient-to-br from-[#003087]/20 to-[#B00828]/20 blur-xl" />
-              <div className="relative flex items-center gap-4 rounded-2xl border border-[#003087]/20 dark:border-blue-400/20 bg-white/85 dark:bg-slate-900/75 px-5 py-4 shadow-lg backdrop-blur-xl">
+              <div className="relative flex items-center gap-4 rounded-2xl border border-[#003087]/20 dark:border-blue-400/20 bg-white/95 dark:bg-slate-900/85 px-5 py-4 shadow-lg">
                 <div className="relative">
                   <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-[#003087] to-[#B00828] blur-md opacity-50" />
                   <div className="relative flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#003087] to-[#B00828] text-white shadow-md">
@@ -997,14 +1131,12 @@ export function HomeHeroSection({ onSelectForm }) {
                     </span>
                   </p>
                 </div>
-                <motion.div
-                  animate={{ y: [0, 5, 0] }}
-                  transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-                  className="ml-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#003087]/10 dark:bg-blue-500/20 text-[#003087] dark:text-blue-300"
+                <div
+                  className="home-bob ml-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#003087]/10 dark:bg-blue-500/20 text-[#003087] dark:text-blue-300"
                   aria-hidden="true"
                 >
                   <ArrowDown className="h-4 w-4" />
-                </motion.div>
+                </div>
               </div>
             </div>
           </div>

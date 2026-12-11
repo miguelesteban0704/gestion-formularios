@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   LayoutTemplate,
@@ -28,7 +28,11 @@ import { useFocusTrap, useBodyScrollLock, useEscapeKey } from "../hooks/useOverl
 import { BACKDROP_Z, MODAL_Z } from "../components/ui/Modal.tsx";
 import { Logo } from "../components/Logo.jsx";
 import { IdentityMenu } from "../components/auth/IdentityMenu.jsx";
-import { CommandPalette } from "../components/CommandPalette.jsx";
+
+/* La paleta de comandos (⌘K) se carga solo la primera vez que se abre: su
+   código no forma parte del JS inicial de ninguna página. Una vez cargada
+   queda montada (conserva su estado) como antes. */
+const CommandPalette = lazy(() => import("../components/CommandPalette.jsx").then((m) => ({ default: m.CommandPalette })));
 import { LanguageSwitcher } from "../components/ui/LanguageSwitcher.jsx";
 import { NotificationBell } from "../components/notifications/NotificationBell.jsx";
 import { SessionAlert } from "../components/auth/SessionAlert.jsx";
@@ -282,10 +286,26 @@ export function DashboardLayout({ children }) {
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  /* Portada pública (`/`): el layout le pone `home-shell` y el CSS apaga el
+     blur del header solo ahí (ver `.home-shell .glass` en `index.css`). */
+  const isHome = pathname === "/";
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteEverOpen, setPaletteEverOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
 
   const closeMobileNav = useCallback(() => setMobileNav(false), []);
+
+  /* Abrir la paleta por primera vez monta (y descarga) el componente lazy;
+     al cerrarla sigue montado, igual que cuando era estático. */
+  const togglePalette = useCallback(() => {
+    setPaletteOpen((o) => !o);
+    setPaletteEverOpen(true);
+  }, []);
+  const handleSetPaletteOpen = useCallback((value) => {
+    if (value) setPaletteEverOpen(true);
+    setPaletteOpen(value);
+  }, []);
 
   /* Sin área pública no hay creación anónima: sin sesión (o con una vieja
      sesión de invitado) se vuelve a la puerta de acceso requerido. Las
@@ -310,17 +330,17 @@ export function DashboardLayout({ children }) {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        togglePalette();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [togglePalette]);
 
   const profileMenu = <IdentityMenu user={user} />;
 
   return (
-    <div className="flex min-h-screen bg-app">
+    <div className={cn("flex min-h-screen bg-app", isHome && "home-shell")}>
       {/* Desktop rail (hover to expand) */}
       <div className="hidden w-24 shrink-0 lg:block" aria-hidden />
       <aside className="group fixed left-0 top-0 z-40 hidden h-screen w-24 flex-col overflow-hidden border-r border-transparent glass py-5 transition-[width] duration-200 ease-out hover:w-72 hover:shadow-pop lg:flex">
@@ -413,7 +433,11 @@ export function DashboardLayout({ children }) {
         </motion.main>
       </div>
 
-      <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} />
+      {(paletteOpen || paletteEverOpen) && (
+        <Suspense fallback={null}>
+          <CommandPalette open={paletteOpen} setOpen={handleSetPaletteOpen} />
+        </Suspense>
+      )}
       <SessionAlert />
     </div>
   );

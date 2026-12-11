@@ -5,8 +5,13 @@ import * as formService from "../services/form.service.js";
 import { auditNow } from "../middleware/rbac.js";
 
 export const getForms = asyncHandler(async (req, res) => {
-  const { search, filter, visibility } = req.query;
-  const forms = await formService.listFormsScoped(req.user, { search, filter, visibility });
+  const { search, filter, visibility, includeArchived } = req.query;
+  const forms = await formService.listFormsScoped(req.user, {
+    search,
+    filter,
+    visibility,
+    includeArchived: includeArchived === "true" || includeArchived === "1",
+  });
   sendSuccess(res, { data: { forms } });
 });
 

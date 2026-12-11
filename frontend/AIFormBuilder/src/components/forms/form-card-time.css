@@ -45,19 +45,32 @@
     inset 0 0 0 1px color-mix(in srgb, #001eff 55%, transparent),
     0 8px 20px -10px color-mix(in srgb, #001eff 65%, transparent);
 }
+/* El pulso va en un anillo `::after` animado con `transform`/`opacity`
+   (compostable) en vez de animar el `box-shadow` del punto: en la rejilla
+   hay una tarjeta por formulario y animar sombras repinta cada punto en
+   cada frame aunque no se esté mirando. El anillo visible es el mismo —
+   nace en el punto, crece hasta ≈0.45rem y se apaga —, pero su borde es
+   un `border` fijo y lo que se anima es su escala y su opacidad. */
 .form-card-time-dot {
+  position: relative;
   width: 0.42rem; height: 0.42rem; flex: none; border-radius: 999px;
   background: #001eff;
-  box-shadow: 0 0 0 0 color-mix(in srgb, #001eff 45%, transparent);
+}
+.form-card-time-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, #001eff 45%, transparent);
   animation: form-card-time-pulse 2.4s ease-out infinite;
 }
 @keyframes form-card-time-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, #001eff 45%, transparent); }
-  70% { box-shadow: 0 0 0 0.45rem transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
+  0% { transform: scale(0.6); opacity: 1; }
+  70% { transform: scale(1.9); opacity: 0; }
+  100% { transform: scale(1.9); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .form-card-time-dot { animation: none; }
+  .form-card-time-dot::after { animation: none; opacity: 0; }
   .form-card-time { transition: none; }
 }

@@ -140,7 +140,10 @@ export function StatCard({ icon: Icon, label, value, sublabel, tooltip, classNam
   return (
     <div
       className={cn("card-surface group relative overflow-visible p-5", className)}
-      style={{ "--card-accent": "var(--color-brand-600)" }}
+      /* Como `Card`: sin `backdrop-filter`. Estas tarjetas viven sobre el
+         fondo sólido de la app (el desenfoque no tiene nada que desenfocar)
+         y siete raíces de composición con blur se notaban al desplazarse. */
+      style={{ "--card-accent": "var(--color-brand-600)", "--card-backdrop": "none" }}
     >
       <CardSurface />
 

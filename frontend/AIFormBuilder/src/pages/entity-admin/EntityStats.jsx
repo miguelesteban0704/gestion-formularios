@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -14,10 +14,6 @@ import {
 } from "lucide-react";
 import { entityAdminApi } from "../../services/index.js";
 import { ChartCard } from "../../components/analytics/ChartCard.jsx";
-import PrismHeatmap from "../../components/analytics/PrismHeatmap.jsx";
-import PrismAreaChart, { VolSeg } from "../../components/analytics/PrismAreaChart.jsx";
-import PrismDonut from "../../components/analytics/PrismDonut.jsx";
-import PrismTopForms from "../../components/analytics/PrismTopForms.jsx";
 import { Card } from "../../components/ui/Card.jsx";
 import { Skeleton, EmptyState } from "../../components/ui/Feedback.jsx";
 import { ExportMenu } from "../../components/analytics/ExportMenu.jsx";
@@ -27,9 +23,17 @@ import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
-import { motion } from "framer-motion";
 import { PageHeader } from "../Insights.jsx";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
+
+/* Mismo diferido que en Insights: los KPIs pintan sin descargar Recharts. */
+const PrismHeatmap = lazy(() => import("../../components/analytics/PrismHeatmap.jsx"));
+const PrismAreaChart = lazy(() => import("../../components/analytics/PrismAreaChart.jsx"));
+const VolSeg = lazy(() =>
+  import("../../components/analytics/PrismAreaChart.jsx").then((m) => ({ default: m.VolSeg })),
+);
+const PrismDonut = lazy(() => import("../../components/analytics/PrismDonut.jsx"));
+const PrismTopForms = lazy(() => import("../../components/analytics/PrismTopForms.jsx"));
 
 /**
  * Estadísticas de la entidad del `entity_admin`: LA MISMA página que las
@@ -50,14 +54,24 @@ export default function EntityStats() {
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState("Day");
   const lastEntityStatsUpdate = useRef(0);
+  const inflightRef = useRef(null);
 
-  const fetchEntityStats = useCallback(async () => {
-    try {
-      const d = await entityAdminApi.entityStats();
-      setData(d);
-    } catch (e) {
-      if (!e?.message?.includes("401")) toast.error(e.message);
-    }
+  /* Petición deduplicada (StrictMode en dev y avisos SSE seguidos). */
+  const fetchEntityStats = useCallback(() => {
+    if (inflightRef.current) return inflightRef.current;
+    const run = (async () => {
+      try {
+        const d = await entityAdminApi.entityStats();
+        setData(d);
+      } catch (e) {
+        if (!e?.message?.includes("401")) toast.error(e.message);
+      }
+    })();
+    inflightRef.current = run;
+    run.finally(() => {
+      if (inflightRef.current === run) inflightRef.current = null;
+    });
+    return run;
   }, []);
 
   useEffect(() => {
@@ -119,7 +133,7 @@ export default function EntityStats() {
 
   if (loading) {
     return (
-      <div className="animate-page-enter mx-auto max-w-7xl space-y-4 px-4 py-8 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 lg:px-8">
         <Skeleton className="h-10 w-48" />
         <div className="grid gap-5 lg:grid-cols-2">
           <Skeleton className="h-60" />
@@ -169,7 +183,7 @@ export default function EntityStats() {
   ];
 
   return (
-    <div className="animate-page-enter mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <PageHeader
         icon={Sparkles}
         title={rt("entityStats")}
@@ -191,62 +205,57 @@ export default function EntityStats() {
           <div className="mt-6 grid gap-5 lg:grid-cols-12">
             <InsightKpiGrid kpis={kpis} />
 
-            <motion.div
-              initial={{ y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.28, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7"
-            >
+            <div className="lg:col-span-7">
               <ChartCard
                 title={t("responsesByTime")}
                 subtitle={t("whenSubmit")}
                 icon={CalendarClock}
               >
-                <PrismHeatmap data={data?.heatmap || []} />
+                <Suspense fallback={<Skeleton className="h-[260px] w-full" />}>
+                  <PrismHeatmap data={data?.heatmap || []} />
+                </Suspense>
               </ChartCard>
-            </motion.div>
+            </div>
           </div>
 
           {/* Row 2: premium area + donut */}
           <div className="mt-5 grid gap-5 lg:grid-cols-12">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.34, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-8"
-            >
+            <div className="lg:col-span-8">
               <ChartCard
                 title={t("responseVolume")}
                 subtitle={t("submissionsOverTime")}
                 icon={Activity}
-                right={<VolSeg value={range} onChange={setRange} />}
+                right={
+                  <Suspense fallback={<span className="block h-9 w-44" aria-hidden="true" />}>
+                    <VolSeg value={range} onChange={setRange} />
+                  </Suspense>
+                }
               >
-                <PrismAreaChart data={series} />
+                <Suspense fallback={<Skeleton className="h-[280px] w-full" />}>
+                  <PrismAreaChart data={series} />
+                </Suspense>
               </ChartCard>
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.42, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-4"
-            >
+            <div className="lg:col-span-4">
               <ChartCard title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
-                <PrismDonut data={translatedDevices} />
+                <Suspense fallback={<Skeleton className="h-[240px] w-full" />}>
+                  <PrismDonut data={translatedDevices} />
+                </Suspense>
               </ChartCard>
-            </motion.div>
+            </div>
           </div>
 
           {/* Formularios destacados — premium glass leaderboard */}
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.52, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-            <ChartCard className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
+          <ChartCard className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
+            <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
               <PrismTopForms
                 data={topForms}
                 total={stats.totalResponses || 0}
                 onSelect={(f) => navigate(analyticsPath(language, String(f.id), entitySlug))}
               />
-            </ChartCard>
-          </motion.div>
+            </Suspense>
+          </ChartCard>
         </>
       )}
     </div>

@@ -447,6 +447,6 @@ export const publicFormExport = asyncHandler(async (req, res) => {
 // en vez de duplicar la agregación.
 export const entityAggregate = asyncHandler(async (req, res) => {
   if (!req.user.entityId) throw ApiError.forbidden("Tu cuenta no tiene entidad asignada");
-  const forms = await formRepo.listFormsByEntity(req.user.entityId, { includeArchived: true });
+  const forms = await formRepo.listFormsForStatsByEntity(req.user.entityId, { includeArchived: true });
   sendSuccess(res, { data: await computeInsights(forms) });
 });

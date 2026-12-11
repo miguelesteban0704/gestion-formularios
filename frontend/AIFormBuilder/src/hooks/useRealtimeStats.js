@@ -8,6 +8,7 @@ import { getToken, getResolvedApiBase } from "../lib/api.js";
  * @param {string} [options.formId] - ID del formulario (para stats de formulario específico)
  * @param {string} [options.entityId] - ID de la entidad (para stats de entidad)
  * @param {boolean} [options.general=true] - Si escuchar stats generales (super_admin)
+ * @param {boolean} [options.enabled=true] - Si conectar; false no abre ni el EventSource
  * @param {Function} [options.onStatsUpdated] - Callback al recibir evento stats_updated
  * @param {Function} [options.onError] - Callback en caso de error de conexión
  *
@@ -18,6 +19,7 @@ export function useRealtimeStats({
   formId,
   entityId,
   general = true,
+  enabled = true,
   onStatsUpdated,
   onError,
 } = {}) {
@@ -43,6 +45,9 @@ export function useRealtimeStats({
   );
 
   useEffect(() => {
+    // `enabled=false`: el padre ya mantiene la suscripción y refresca la
+    // fuente compartida; aquí ni siquiera se abre el EventSource.
+    if (!enabled) return;
     // No conectar si no hay token (usuario no autenticado)
     const token = getToken();
     if (!token) return;
@@ -122,5 +127,5 @@ export function useRealtimeStats({
       }
       if (pollId) clearInterval(pollId);
     };
-  }, [formId, entityId, general, shouldListenToEvent]);
+  }, [formId, entityId, general, enabled, shouldListenToEvent]);
 }

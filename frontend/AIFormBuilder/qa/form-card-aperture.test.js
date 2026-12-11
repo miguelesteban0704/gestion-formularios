@@ -26,8 +26,8 @@ const indexCss = read("index.css");
 test("formCardRootCarriesTheApertureSystem", () => {
   assert.match(
     formCard,
-    /"dashboard-nav-card group relative flex flex-col overflow-visible"/,
-    "la raíz de la tarjeta lleva dashboard-nav-card",
+    /"dashboard-nav-card form-card-lite group relative flex flex-col overflow-visible"/,
+    "la raíz de la tarjeta lleva dashboard-nav-card (y la clase ligera de rejilla, ver form-card-performance)",
   );
   assert.match(formCard, /data-variant="tile"/, "sin variante insignia, como las NavCard de contenido");
   assert.doesNotMatch(formCard, /<Card\s*\n\s*hover/, "sin el `hover` de Card: la elevación la pone Aperture");

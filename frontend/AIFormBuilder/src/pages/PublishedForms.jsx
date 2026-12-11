@@ -26,7 +26,7 @@ export default function PublishedForms() {
   }
 
   return (
-    <div className="animate-page-enter mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <HomeHeroSection />
       <div className="mt-10">
         <FormsBrowser title="" guestMode publishedOnly />

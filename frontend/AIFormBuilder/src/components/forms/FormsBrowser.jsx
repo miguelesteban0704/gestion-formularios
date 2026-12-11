@@ -1,4 +1,4 @@
-import { forwardRef, useRef, useState } from "react";
+import { forwardRef, useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Plus, Search, FolderOpen } from "lucide-react";
@@ -20,7 +20,7 @@ import { builderPath } from "../../lib/routes.js";
 const FILTER_EASE_OUT = [0.23, 1, 0.32, 1];
 
 function getFilterMotion(reduceMotion, delay = 0) {
-  const duration = reduceMotion ? 0.12 : 0.18;
+  const duration = reduceMotion ? 0.12 : 0.15;
   const enterTransform = reduceMotion ? "translateY(0px)" : "translateY(4px)";
   const exitTransform = reduceMotion ? "translateY(0px)" : "translateY(-4px)";
 
@@ -48,18 +48,22 @@ function getFilterMotion(reduceMotion, delay = 0) {
  * delete confirmation. `filter`/`onFilterChange` make the filter optionally
  * controlled (used by the dashboard category cards). `onMutate` fires after any
  * create/delete/favorite change so a parent can refresh aggregate counts.
+ * Fuente controlada: si el padre pasa `forms` (lista completa dueño de la
+ * única carga), este componente no pide nada ni se suscribe a SSE; filtra
+ * esa lista en cliente por pestaña y buscador. Sin `forms`, carga con su
+ * propio `useForms` como siempre (Mis Formularios, escaparate público).
  * `guestMode`: mismo diseño para el escaparate de invitados (publicados de
  * todos, sin sesión ni gestión; las acciones viven en la tarjeta).
  */
 export const FormsBrowser = forwardRef(function FormsBrowser(
-  { title, filter: filterProp, onFilterChange, onMutate, publicOnly = false, guestMode = false, hideFilters = false, publishedOnly = false },
+  { title, filter: filterProp, onFilterChange, onMutate, publicOnly = false, guestMode = false, hideFilters = false, publishedOnly = false, forms: formsProp, loading: loadingProp, remove: removeProp, duplicate: duplicateProp, patch: patchProp },
   ref
 ) {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { t, language } = useLanguage();
   const rt = useRoleT();
-  const { isAuthenticated, loading: authLoading, user } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   // Sin sesión no hay gestión de formularios: todo vacío y sin acciones
   const canManage = isAuthenticated && !publicOnly && !guestMode;
   const filters = guestMode
@@ -86,18 +90,55 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const { forms, loading, remove, duplicate, patch, reload } = useForms({ search, filter: safeFilter, publicOnly, guestMode });
+  /* Fuente controlada (panel): el padre ya cargó la lista completa una sola
+     vez; aquí `useForms` queda apagado (`enabled: false`) y los datos vienen
+     por props. Sin controlar, el hook pide la lista filtrada al servidor. */
+  const isControlled = formsProp !== undefined;
+  const internal = useForms({ search, filter: safeFilter, publicOnly, guestMode, enabled: !isControlled });
+  const forms = isControlled ? formsProp : internal.forms;
+  const loading = isControlled ? (loadingProp ?? false) : internal.loading;
+  const remove = isControlled ? removeProp : internal.remove;
+  const duplicate = isControlled ? duplicateProp : internal.duplicate;
+  const patch = isControlled ? patchProp : internal.patch;
+  const reload = internal.reload;
   // Portada pública: solo encuestas publicadas, sin pestañas de filtro.
-  const visibleForms = publishedOnly ? forms.filter((f) => f.status === "published") : forms;
+  // En fuente controlada la pestaña y el buscador se aplican en cliente con
+  // la misma semántica que el servidor (título por subcadena sin distinción
+  // de mayúsculas; archivados solo en su pestaña).
+  const visibleForms = useMemo(() => {
+    let list = publishedOnly ? forms.filter((f) => f.status === "published") : forms;
+    if (isControlled && !guestMode) {
+      const query = search.trim().toLowerCase();
+      list = list.filter((f) => {
+        if (query && !(f.title || "").toLowerCase().includes(query)) return false;
+        switch (safeFilter) {
+          case "published":
+            return !f.isArchived && f.status === "published";
+          case "draft":
+            return !f.isArchived && f.status === "draft";
+          case "favorites":
+            return !f.isArchived && f.isFavorite;
+          case "archived":
+            return Boolean(f.isArchived);
+          default:
+            return !f.isArchived;
+        }
+      });
+    }
+    return list;
+  }, [forms, publishedOnly, isControlled, guestMode, search, safeFilter]);
 
   // SSE: refresca la lista (y sus conteos de respuestas/vistas) sin recargar,
   // solo en la vista autenticada de gestión. En el escaparate público (guestMode)
   // no hay token y ya sondea `useForms`; el hook no conecta sin token igualmente.
+  // Con fuente controlada el padre es el único suscriptor y refresca la lista
+  // compartida: aquí ni se abre la conexión (`enabled: false`).
   const lastStatsUpdate = useRef(0);
   useRealtimeStats({
     general: true,
+    enabled: !isControlled,
     onStatsUpdated: (eventData) => {
-      if (guestMode || eventData?._fallbackPoll) return;
+      if (isControlled || guestMode || eventData?._fallbackPoll) return;
       const now = Date.now();
       if (now - lastStatsUpdate.current < 900) return;
       lastStatsUpdate.current = now;
@@ -105,18 +146,30 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
     },
   });
 
-  const handleDelete = async (id) => {
-    await remove(id);
-    onMutate?.();
-  };
-  const handleDuplicate = async (id) => {
-    await duplicate(id);
-    onMutate?.();
-  };
-  const handlePatch = (id, data) => {
-    patch(id, data);
-    onMutate?.();
-  };
+  /* Callbacks estables: `FormCard` es `memo` y con referencias nuevas en
+     cada render el memo no ahorraría nada (p. ej. al teclear en el buscador,
+     cuyo estado vive aquí y re-renderiza la rejilla en cada tecla). */
+  const handleDelete = useCallback(
+    async (id) => {
+      await remove(id);
+      onMutate?.();
+    },
+    [remove, onMutate],
+  );
+  const handleDuplicate = useCallback(
+    async (id) => {
+      await duplicate(id);
+      onMutate?.();
+    },
+    [duplicate, onMutate],
+  );
+  const handlePatch = useCallback(
+    (id, data) => {
+      patch(id, data);
+      onMutate?.();
+    },
+    [patch, onMutate],
+  );
 
   const emptyState = (
     <EmptyState
@@ -208,7 +261,7 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
                   {visibleForms.map((form, index) => (
                     <motion.div
                       key={form._id}
-                      {...getFilterMotion(reduceMotion, Math.min(index * 0.03, 0.12))}
+                      {...getFilterMotion(reduceMotion, Math.min(index * 0.02, 0.06))}
                     >
                       <FormCard
                         form={form}
