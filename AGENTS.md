@@ -4,6 +4,36 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-11
 
+### Formularios: filtrar, ahora calmado (fundidos largos y curva suave)
+
+**Reporte:** «mejoro bastante pero quiero que la transición de salida
+y entrada sea mas suave que no se tan brusca y rapida, por favor
+implementa una animacion de entrada y salida mucho mas suave y
+fluida, algo calmado».
+
+**Diagnóstico (capturas de la sonda):** con la curva ease-out fuerte
+anterior, a los 180 ms de salida las tarjetas ya estaban casi
+invisibles: la curva concentra el cambio al principio y la cola
+larga apenas se percibe, así que alargar duraciones a secas no
+bastaba.
+
+**Cambio (solo frontend, `filterMotion.js` + `FormsGrid.jsx`):**
+curva simétrica suave `FILTER_EASE_CALM = [0.65, 0, 0.35, 1]` (arranca
+y termina despacio, sustituye a `FILTER_EASE_OUT`), salida **0,5 s**
+con relevo a los **530 ms**, entrada **0,6 s** con cascada
+`min(index * 0.03, 0.12)`, y desplazamiento más corto
+(`translateY(8px) scale(0.99)` al entrar, `-4px` al salir). El fundido
+del estado vacío acompaña a 0,5 s. Con movimiento reducido, igual que
+antes: relevo inmediato y fundido rápido. La coreografía en dos fases
+(sin solapes) no cambia.
+
+**Verificación:** sonda CDP repetida con capturas a los 180 ms
+(tarjetas aún presentes fundiéndose despacio): **0 solapes visibles**
+en los cuatro cambios de filtro y posiciones finales exactas ·
+focalizado 22/22 · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 ·
+`qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes`
+124/2 (baseline). Sin reinicio de backend.
+
 ### Formularios: al filtrar ya no se solapan las tarjetas (fuera el deslizamiento FLIP)
 
 **Reporte:** «en la pagina de gestion del gestor de formularios como

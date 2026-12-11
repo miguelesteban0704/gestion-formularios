@@ -1,5 +1,18 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-11 — Formularios: filtrar calmado (curva suave simétrica y fundidos largos)
+
+**Reporte del usuario:** «mejoro bastante pero quiero que la transición de salida y entrada sea mas suave que no se tan brusca y rapida, por favor implementa una animacion de entrada y salida mucho mas suave y fluida, algo calmado».
+
+**Diagnóstico (capturas intermedias de la sonda CDP):** sin solapes ya, pero la curva ease-out fuerte `[0.23, 1, 0.32, 1]` concentra casi todo el fundido en el primer tercio: a los 180 ms de una salida de 450 ms las tarjetas ya eran casi invisibles y el resto era una cola imperceptible. Alargar duraciones sin cambiar la curva no cambiaba la percepción de brusquedad al inicio.
+
+**Cambio (solo frontend, `filterMotion.js` + `FormsGrid.jsx` + prueba):**
+- `FILTER_EASE_CALM = [0.65, 0, 0.35, 1]` (curva simétrica suave: arranca y termina despacio) sustituye a `FILTER_EASE_OUT` en la salida, la entrada y el fundido del estado vacío de `getFilterMotion`.
+- Tiempos de fase calmados: salida **0,5 s** (`FILTER_EXIT_SECONDS`), relevo a los **530 ms** (`FILTER_GRID_EXIT_MS`), entrada **0,6 s** (`FILTER_ENTER_SECONDS`) con cascada `min(index * 0.03, 0.12)` s en `FormsGrid`. Desplazamiento más corto y sutil: entrada desde `translateY(8px) scale(0.99)`, salida hacia `translateY(-4px) scale(0.99)` — manda el fundido, no el viaje.
+- El fundido de `getFilterMotion` (estado vacío) pasa a 0,5 s para acompañar; con movimiento reducido todo sigue inmediato (0,12 s, sin desplazamiento). La coreografía en dos fases de la entrada anterior no cambia: cero solapes por construcción.
+
+**Verificación:** sonda CDP repetida sobre el arnés temporal con el `FormsGrid` real: a los 180 ms las tarjetas salientes aún están presentes (~65 % de opacidad) fundiéndose despacio, y **0 solapes visibles** en Todos→Favoritos, Favoritos→Todos, Todos→Archivados y Archivados→Borradores, con posiciones finales exactas; arnés, sonda y servidor retirados · focalizado 22/22 · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 (avisos preexistentes) · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend: no requiere reinicio.
+
 ### 2026-12-11 — Formularios: al filtrar las tarjetas ya no se solapan (fuera el deslizamiento FLIP, entrada en dos fases)
 
 **Reporte del usuario:** «en la pagina de gestion del gestor de formularios como aparecen tantos cards de formularios cuando cambio entre los filtros de:Todos. Públicos, borradores, favoritos y archivados se solapan entre si los formularios cuando se desaparecen y cuando aparecen, necesito que esta transicion salir y entrar de los formularios en dependencia del filtro debe ser suave y fluida sin trabarse, verifica que esta sucediendo y arreglalo».
