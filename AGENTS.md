@@ -4,6 +4,66 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-11
 
+### Estadísticas: la barra del tooltip de destacados se pinta el día real de las respuestas
+
+**Problema (reporte del usuario):** tras añadir el mes al tooltip, la barra
+del chart seguía sin pintarse en el día en que se dieron las respuestas.
+El detalle operativo permanece en `frontend/AIFormBuilder/AGENTS.md`.
+
+**Causa raíz (sonda real de solo lectura):** hoy es 2026-12-11 y las
+respuestas reales son de noviembre (13–30 nov, pico de 6 el 16 nov), pero
+`historyFor` solo cubría los últimos 7 días naturales a cero y la serie
+horaria del agregado, 14 días: el día pico ni entraba en la serie.
+
+**Cambios:**
+- `backend/services/insights.service.js` — `buildTopFormHistory` (pura,
+  exportada): últimos 7 días distintos **con respuestas** de cada
+  formulario (cronológico, con su hora pico); sin actividad, últimos 7
+  naturales a cero. `computeInsights` pide la serie horaria de los 6
+  destacados **sin cota temporal** en vez de la ventana de 14 días.
+- `backend/repositories/response.repo.js` — `hourlyByForms(formIds,
+  days = null)`: `null` = toda la actividad; con `days`, ventana reciente.
+- `frontend/.../PrismTopForms.jsx` — con menos de 7 días con respuestas,
+  barras y etiquetas ocupan solo sus huecos de 1/7 centrados.
+- `backend/qa/top-forms-history.test.js` (nuevo) + aserciones en la
+  prueba frontend del tooltip.
+
+**Consecuencia visible:** al pasar el ratón sobre «Necesidades…», la
+barra dorada del pico cae en el **16 nov (6 respuestas)** y el rango bajo
+el eje lee «13 nov – 30 nov»; ya no sale el chart vacío de diciembre.
+
+**Verificación:** sonda real por `computeInsights` (serie de noviembre
+completa, pico incluido) · backend focalizado 14/14 · frontend 5/5 ·
+`node --check` 0 · `tsc` 0 · `lint` 0 en tocados · `build` 0 ·
+`qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes`
+124/2 (baseline). Hay que **reiniciar el backend** para cargar el cambio.
+
+### Estadísticas: el tooltip de «Formularios destacados» muestra el mes
+
+**Objetivo (petición del usuario):** el tooltip al pasar el ratón sobre un
+formulario destacado solo nombraba el día de la semana (titular del pico y
+siglas del mini-histograma), sin el mes de las respuestas. El detalle
+operativo permanece en `frontend/AIFormBuilder/AGENTS.md`.
+
+**Cambios (solo frontend):**
+- `src/components/analytics/PrismTopForms.jsx` — `dayMonthLabel`
+  (`parseDateOnly` + `Intl.DateTimeFormat` es/en, día + mes abreviado; sin
+  fecha válida, cadena vacía y texto anterior intacto). El pico muestra su
+  fecha («LUNES 8 DIC · MEJOR DÍA») y bajo el eje de días va el rango con
+  mes del histograma («1 dic – 7 dic»; si cruza de mes, «28 nov – 4 dic»).
+  El `title` de cada barra también lleva día + mes.
+- `src/components/analytics/PrismTopForms.css` — `.pt-mini-range` para el
+  rango bajo el eje.
+- `qa/top-forms-tooltip-month.test.js` (nuevo).
+
+**Contrato de datos intacto:** sin cambios de backend (la fecha de cada día
+ya viajaba en `history`); solo presentación. Lo ven las estadísticas
+generales y las de entidad, que comparten el componente.
+
+**Verificación:** focalizado 4/4 · sonda `Intl` es/en · `tsc` 0 · `lint` 0
+en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento
+preexistente) · `qa:routes` 124/2 (baseline).
+
 ### Panel «Tus formularios»: una sola carga de formularios
 
 **Objetivo (con la OK explícita del usuario):** cerrar el pendiente de la

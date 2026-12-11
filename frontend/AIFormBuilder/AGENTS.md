@@ -1,5 +1,32 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-11 — Estadísticas: la barra del tooltip de destacados se pinta en el día real de las respuestas
+
+**Reporte del usuario:** tras añadir el mes, la barra del chart seguía sin pintarse en el día en que se dieron las respuestas del formulario.
+
+**Causa raíz (confirmada con sonda real de solo lectura sobre la BD):** hoy es 2026-12-11 y todas las respuestas reales son de noviembre —«Necesidades…» del 13 al 30 nov (pico: 6 el 16 nov), «soporte al cliente» el 24-25 nov, una del 14 oct—, pero `historyFor` solo rellenaba los últimos 7 días naturales (5-11 dic) a cero y la serie horaria del agregado solo llega 14 días atrás, así que el día pico ni entraba: barras grises mínimas y `peakCount = 0` en todos los formularios destacados.
+
+**Cambio (backend + frontend, 3 archivos de código + 1 prueba backend nueva; se amplía la del tooltip):**
+- `backend/services/insights.service.js` — nuevo `buildTopFormHistory(hourlyRows, { today })` puro y exportado: últimos 7 días **distintos con respuestas** de ese formulario, en orden cronológico (suma las horas del día y conserva su hora pico); sin actividad devuelve los últimos 7 días naturales a cero, como hasta ahora. `computeInsights` selecciona primero el top 6 y pide su serie horaria **sin cota temporal** solo para esos formularios, en vez de reutilizar la ventana de 14 días del agregado general.
+- `backend/repositories/response.repo.js` — `hourlyByForms(formIds, days = null)`: con `null` (defecto) sin cota —toda la actividad de esos formularios—; con `days`, la ventana reciente de antes.
+- `src/components/analytics/PrismTopForms.jsx` — con menos de 7 días con respuestas, barras y etiquetas ocupan solo sus huecos de 1/7 centrados (`miniSlotsStyle`): sin esto, 1-2 barras se estirarían a todo el ancho del tooltip.
+- `backend/qa/top-forms-history.test.js` (nuevo, 5 pruebas: el caso real de noviembre con hoy en diciembre, suma de horas y hora pico, corte a los 7 más recientes, respuesta de hoy y formulario sin respuestas) y aserciones de los huecos en `qa/top-forms-tooltip-month.test.js`.
+
+**Verificación:** sonda real por `computeInsights` (temporal, retirada): «Necesidades…» → `2026-11-13(4), 15(1), 16(6), 18(1), 22(2), 24(1), 30(2)` —el pico del 16 nov ya viene en la serie y el cliente lo pinta dorado—; soporte `24(3), 25(1)`; restaurante `14 oct(1), 20 nov(1)`; registro `20 nov(1)`; sin respuestas, 5-11 dic a cero · backend focalizado 14/14 · frontend focalizado 5/5 · `node --check` en servicio y repositorio 0 · `tsc` 0 · `oxlint` en tocados 0 · `build` 0 (avisos preexistentes) · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). **El backend hay que reiniciarlo** para cargar el cambio (el servidor de desarrollo no recarga código del backend).
+
+### 2026-12-11 — Estadísticas: el tooltip de «Formularios destacados» muestra el mes además del día
+
+**Petición del usuario:** en la sección de formularios destacados de la página de estadísticas, el tooltip al pasar el ratón sobre un formulario no muestra el mes en que se dieron las respuestas; debe mostrar, además de los días, el mes.
+
+**Causa raíz:** el tooltip de `PrismTopForms` solo nombraba el día de la semana —en el titular del pico (`t(dayKeyOf(peak.date))`, p. ej. «LUNES») y en el eje del mini-histograma (`slice(0, 2)`)—, sin la fecha. La fecha completa (`YYYY-MM-DD`) solo iba en el `title` de cada barra, invisible porque el tooltip lleva `pointer-events: none`. El backend ya manda la fecha de cada día (`historyFor` en `insights.service.js`, últimos 7 días), así que no hace falta tocarlo.
+
+**Cambio (solo frontend, 2 archivos + 1 prueba nueva):**
+- `src/components/analytics/PrismTopForms.jsx` — nuevo `dayMonthLabel(date, language)`: `parseDateOnly` + `Intl.DateTimeFormat` localizado (es/en, `day: "numeric"`, `month: "short"` → «8 dic» / «Dec 8»); fecha inválida devuelve `""` y el tooltip conserva su texto anterior. El día pico suma su fecha con mes en el kicker («LUNES 8 DIC · hora pico · MEJOR DÍA») y el mini-histograma gana bajo las siglas de día el rango con mes primer–último día (`histRange`, «1 dic – 7 dic»; si la semana cruza de mes nombra los dos, «28 nov – 4 dic»). El `title` de cada barra también pasa a día + mes localizado.
+- `src/components/analytics/PrismTopForms.css` — `.pt-mini-range`: el rango centrado bajo el eje, en el mismo tono y línea tipográfica que las siglas de día.
+- `qa/top-forms-tooltip-month.test.js` (nuevo) — fija el mes localizado sin lista fija de nombres en el código, la fecha en el kicker del pico, el rango bajo el eje, el `title` por barra y la caída sin fecha válida.
+
+**Verificación:** `node --test qa/top-forms-tooltip-month.test.js qa/stats-performance.test.js` 4/4 · sonda `Intl` en ambos idiomas («1 dic» / «Dec 1», «28 nov – 4 dic» / «Nov 28 – Dec 4») · `tsc` 0 · `oxlint` en tocados 0 · `build` 0 (avisos preexistentes de `@utility`/chunks) · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend ni de persistencia: solo presentación del tooltip, que comparten estadísticas generales y de entidad (mismo `PrismTopForms`).
+
 ### 2026-12-11 — Panel «Tus formularios»: una sola carga de formularios (sin duplicar petición ni SSE)
 
 **Problema:** el panel pedía la lista dos veces al montar —`Dashboard.loadAll()` con `formApi.list()` sin filtro para los conteos y `FormsBrowser`/`useForms` con `{search, filter}` para la rejilla—, abría dos suscripciones SSE `general` que recargaban cada una lo suyo, y al recargar vaciaba antes los conteos (`setAllForms([])`), que parpadeaban a cero. Mutar además disparaba el refresco del padre aunque el estado optimista ya estaba al día. Con la OK explícita del usuario se unifica en una sola fuente.

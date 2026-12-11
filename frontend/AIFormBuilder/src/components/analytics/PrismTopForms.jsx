@@ -11,7 +11,8 @@ import "./PrismTopForms.css";
    PrismTopForms — "Formularios destacados" premium glassmorphism.
    Filas numeradas de vidrio con barras de progreso degradadas (glossy),
    halo neón por fila al hover y tooltip de vidrio con mini-histograma
-   semanal REAL por formulario (día + hora pico). Datos: [{ id, title,
+   REAL por formulario de sus últimos días CON respuestas (día de la
+   semana, fecha con día y mes y hora pico). Datos: [{ id, title,
    responses, views, conversion, history:[{date,count,peakHour}] }].
    ──────────────────────────────────────────────────────────────────────── */
 
@@ -53,6 +54,24 @@ const dayKeyOf = (date) => {
   }
 };
 
+/* Día + mes abreviado localizados («8 dic» / «Dec 8») para el tooltip:
+   el kicker solo nombraba el día de la semana («LUNES») y el eje del
+   mini-histograma solo sus dos primeras letras, así que no se sabía de
+   qué mes eran esos días. Sin fecha válida devuelve "" y el tooltip
+   conserva su texto anterior. */
+const dayMonthLabel = (date, language) => {
+  try {
+    const d = parseDateOnly(date);
+    if (Number.isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat(language === "es" ? "es" : "en", {
+      day: "numeric",
+      month: "short",
+    }).format(d);
+  } catch {
+    return "";
+  }
+};
+
 export default function PrismTopForms({ data = [], total = 0, className, guestMode = false, onSelect = null }) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
@@ -77,6 +96,10 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
         }
       });
       const peak = peakIdx >= 0 ? hist[peakIdx] : null;
+      /* Mes del pico y rango de fechas del histograma (primer–último día):
+         si la semana cruza de mes, el rango nombra los dos («28 nov – 4 dic»). */
+      const firstHistLabel = hist.length ? dayMonthLabel(hist[0]?.date, language) : "";
+      const lastHistLabel = hist.length ? dayMonthLabel(hist[hist.length - 1]?.date, language) : "";
       return {
         ...f,
         pal,
@@ -84,12 +107,17 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
         peakIdx,
         peakCount,
         dayName: peak ? t(dayKeyOf(peak.date)) : "",
+        peakDateLabel: peak ? dayMonthLabel(peak.date, language) : "",
+        histRange:
+          firstHistLabel && lastHistLabel && firstHistLabel !== lastHistLabel
+            ? `${firstHistLabel} – ${lastHistLabel}`
+            : firstHistLabel || lastHistLabel,
         peakHour: peak ? peak.peakHour : null,
         maxHist: Math.max(0, ...hist.map((h) => Number(h?.count) || 0)),
         share: tot ? ((Number(f.responses) || 0) / tot) * 100 : 0,
       };
     });
-  }, [data, total, t]);
+  }, [data, total, t, language]);
 
   /* Tooltip: posición guiada y acotada al contenedor (try/catch + clamp). */
   const positionTip = useCallback((cx, cy) => {
@@ -149,9 +177,17 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
   const activePeak = !!active && active.peakCount > 0;
   const tipKicker = active
     ? activePeak
-      ? `${active.dayName.toUpperCase()}${active.peakHour != null ? ` · ${hLabel(active.peakHour).toUpperCase()}` : ""} · ${t("peakDay").toUpperCase()}`
+      ? `${active.dayName.toUpperCase()}${active.peakDateLabel ? ` ${active.peakDateLabel.toUpperCase()}` : ""}${active.peakHour != null ? ` · ${hLabel(active.peakHour).toUpperCase()}` : ""} · ${t("peakDay").toUpperCase()}`
       : String(active.title || "").toUpperCase()
     : "";
+
+  /* Si el formulario tiene menos de 7 días con respuestas, barras y
+     etiquetas ocupan solo sus huecos (1/7 por día), centrados: sin esto,
+     1-2 barras se estirarían a todo el ancho del tooltip. */
+  const miniSlotsStyle =
+    active && active.hist.length > 0 && active.hist.length < 7
+      ? { width: `${(active.hist.length / 7) * 100}%`, marginInline: "auto" }
+      : undefined;
 
   return (
     <div
@@ -260,7 +296,7 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
 
             {activeHasHist && (
               <div className="pt-mini" aria-hidden="true">
-                <div className="pt-mini-bars">
+                <div className="pt-mini-bars" style={miniSlotsStyle}>
                   {active.hist.map((h, hi) => {
                     const c = Number(h?.count) || 0;
                     const hgt = active.maxHist ? Math.max(3, (c / active.maxHist) * 30) : 3;
@@ -275,16 +311,17 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
                             ? { background: "linear-gradient(180deg,#ffe29a,#ffb84d)", boxShadow: "0 0 10px rgba(255,197,88,0.85)" }
                             : { background: `linear-gradient(180deg, ${active.pal.light}, ${active.pal.base})` }),
                         }}
-                        title={`${h?.date || ""}: ${c}`}
+                        title={`${h?.date ? dayMonthLabel(h.date, language) || h.date : ""}: ${c}`}
                       />
                     );
                   })}
                 </div>
-                <div className="pt-mini-labs">
+                <div className="pt-mini-labs" style={miniSlotsStyle}>
                   {active.hist.map((h, hi) => (
                     <span key={h?.date || hi}>{h?.date ? t(dayKeyOf(h.date)).slice(0, 2) : ""}</span>
                   ))}
                 </div>
+                {active.histRange && <div className="pt-mini-range">{active.histRange}</div>}
               </div>
             )}
 

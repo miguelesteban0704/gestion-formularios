@@ -39,6 +39,53 @@ export async function getPublicInsights() {
   return computeInsights(forms);
 }
 
+const isoDay = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Serie diaria del mini-histograma de un formulario destacado, a partir de
+ * sus filas horarias `[{ date, hour, count }]`.
+ *
+ * Se ancla a los últimos 7 días DISTINTOS CON respuestas del formulario
+ * (orden cronológico), no a los últimos 7 días naturales: con la ventana
+ * natural, un formulario cuyas respuestas son de semanas atrás salía con
+ * todas las barras a cero y ningún día pintado sobre sus respuestas
+ * reales. Sin ninguna respuesta se devuelven los últimos 7 días naturales
+ * a cero, como hasta ahora. Pura (sin BD) para poder fijarla en pruebas.
+ */
+export function buildTopFormHistory(hourlyRows = [], { today = new Date() } = {}) {
+  const byDay = new Map();
+  (hourlyRows || []).forEach(({ date, hour, count }) => {
+    if (!byDay.has(date)) byDay.set(date, { count: 0, peakHour: null, peakHourCount: 0 });
+    const row = byDay.get(date);
+    const c = Number(count) || 0;
+    row.count += c;
+    if (c >= row.peakHourCount) {
+      row.peakHourCount = c;
+      row.peakHour = hour;
+    }
+  });
+  const activeDays = [...byDay.entries()]
+    .filter(([, row]) => row.count > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  if (activeDays.length) {
+    return activeDays.slice(-7).map(([date, row]) => ({
+      date,
+      count: row.count,
+      peakHour: row.peakHour,
+    }));
+  }
+  const history = [];
+  for (let i = 6; i >= 0; i--) {
+    history.push({
+      date: isoDay(new Date(today.getTime() - i * 86400000)),
+      count: 0,
+      peakHour: null,
+    });
+  }
+  return history;
+}
+
 /**
  * Agregado con la forma exacta del panel (stats, timeline, heatmap,
  * devices, topForms). Se reutiliza para la entidad del `entity_admin`:
@@ -48,13 +95,13 @@ export async function computeInsights(forms) {
   const formIds = forms.map((f) => f._id);
 
   const totalViews = forms.reduce((s, f) => s + (f.views || 0), 0);
-  // Todos los cortes (total, por formulario, timeline, media, heatmap,
-  // dispositivos y serie horaria) salen de UNA consulta `GROUPING SETS`
+  // Todos los cortes (total, por formulario, timeline, media, heatmap y
+  // dispositivos) salen de UNA consulta `GROUPING SETS`
   // sobre `responses` —antes eran siete escaneos de la misma tabla, con el
   // conteo total calculado dos veces—. El conteo real por formulario sale
   // de esa misma pasada y sustituye al contador desnormalizado.
   const aggregate = await responseRepo.insightsAggregateByForms(formIds, 14);
-  const { timeline, avgCompletionTime, heatmap, devices, hourly } = aggregate;
+  const { timeline, avgCompletionTime, heatmap, devices } = aggregate;
   const perFormCountRows = aggregate.counts;
 
   // Conteo real por formulario: sustituye al contador desnormalizado.
@@ -68,44 +115,12 @@ export async function computeInsights(forms) {
     ? Math.round((totalResponses / totalViews) * 100)
     : 0;
 
-  // Serie diaria (con hora pico) por formulario: últimos 7 días, rellenada
-  // con ceros para los días sin actividad. Fuente real de respuestas.
-  const hourlyByForm = new Map();
-  hourly.forEach((w) => {
-    if (!hourlyByForm.has(w.form)) hourlyByForm.set(w.form, []);
-    hourlyByForm.get(w.form).push({ date: w.date, hour: w.hour, count: w.count });
-  });
-
-  const isoDay = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-  const historyFor = (formId, responseCount) => {
-    const raw = hourlyByForm.get(formId) || [];
-    const byDay = new Map();
-    raw.forEach(({ date, hour, count }) => {
-      if (!byDay.has(date)) byDay.set(date, { count: 0, peakHour: null, peakHourCount: 0 });
-      const row = byDay.get(date);
-      row.count += count;
-      if (count >= row.peakHourCount) {
-        row.peakHourCount = count;
-        row.peakHour = hour;
-      }
-    });
-    const today = new Date();
-    const history = [];
-    for (let i = 6; i >= 0; i--) {
-      const day = isoDay(new Date(today.getTime() - i * 86400000));
-      const row = byDay.get(day);
-      history.push({
-        date: day,
-        count: row ? row.count : 0,
-        peakHour: row && row.count > 0 ? row.peakHour : null,
-      });
-    }
-    return history.length ? history : [{ date: isoDay(today), count: responseCount, peakHour: null }];
-  };
-
-  const topForms = [...forms]
+  // Selección de destacados primero: su serie diaria (con hora pico) se
+  // pide SOLO para esos formularios y sin cota temporal, porque el
+  // mini-histograma se ancla a los últimos días CON respuestas de cada uno
+  // (`buildTopFormHistory`) — la serie horaria de 14 días del agregado
+  // dejaba en cero a los formularios con respuestas de semanas atrás.
+  const selected = [...forms]
     .map((f) => ({
       ...f,
       realCount: perFormCounts.has(f._id)
@@ -113,7 +128,16 @@ export async function computeInsights(forms) {
         : 0,
     }))
     .sort((a, b) => b.realCount - a.realCount)
-    .slice(0, 6)
+    .slice(0, 6);
+
+  const activityHourly = await responseRepo.hourlyByForms(selected.map((f) => f._id));
+  const hourlyByForm = new Map();
+  activityHourly.forEach((w) => {
+    if (!hourlyByForm.has(w.form)) hourlyByForm.set(w.form, []);
+    hourlyByForm.get(w.form).push({ date: w.date, hour: w.hour, count: w.count });
+  });
+
+  const topForms = selected
     .map((f) => ({
       id: f._id,
       /* El slug viaja SIEMPRE: en el escaparate de invitados la fila abre
@@ -129,7 +153,7 @@ export async function computeInsights(forms) {
         ? Math.round((f.realCount / f.views) * 100)
         : 0,
       color: f.settings?.primaryColor || "#0c8b7c",
-      history: historyFor(f._id, f.realCount),
+      history: buildTopFormHistory(hourlyByForm.get(f._id) || []),
     }));
 
   return {

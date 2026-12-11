@@ -150,22 +150,26 @@ export async function timelineByForms(formIds) {
 }
 
 /**
- * Serie por formulario de los últimos días: día (YYYY-MM-DD), hora (0-23)
- * y total de respuestas. Alimenta el mini-histograma semanal y el kicker
- * "MIÉ · 8A" del tooltip de "Formularios destacados" con datos reales.
+ * Serie por formulario: día (YYYY-MM-DD), hora (0-23) y total de
+ * respuestas. Alimenta el mini-histograma y el kicker del tooltip de
+ * "Formularios destacados" con datos reales. Sin `days` no hay cota
+ * temporal (toda la actividad de esos formularios): el mini-histograma se
+ * ancla a los últimos días CON respuestas de cada formulario, aunque sean
+ * de semanas atrás; con `days` se acota a la ventana reciente indicada.
  */
-export async function hourlyByForms(formIds, days = 14) {
+export async function hourlyByForms(formIds, days = null) {
   if (!formIds.length) return [];
+  const bounded = days != null;
   const { rows } = await query(
     `SELECT form,
       to_char(submitted_at, 'YYYY-MM-DD') AS date,
       EXTRACT(HOUR FROM submitted_at)::int AS hour,
       COUNT(*)::int AS count
     FROM responses
-    WHERE form = ANY($1::uuid[]) AND submitted_at >= CURRENT_DATE - $2::int
+    WHERE form = ANY($1::uuid[])${bounded ? " AND submitted_at >= CURRENT_DATE - $2::int" : ""}
     GROUP BY form, date, hour
     ORDER BY date, hour`,
-    [formIds, days],
+    bounded ? [formIds, days] : [formIds],
   );
   return rows;
 }
