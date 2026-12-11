@@ -1,6 +1,5 @@
 import { forwardRef, useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Plus, Search, FolderOpen } from "lucide-react";
 import { useForms } from "../../hooks/useForms.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
@@ -12,36 +11,11 @@ import { Skeleton, EmptyState } from "../ui/Feedback.jsx";
 import { ConfirmModal } from "../ui/Modal.tsx";
 import { FormCard } from "./FormCard.jsx";
 import { FilteredFormsList } from "./FilteredFormsList.jsx";
+import { FormsGrid } from "./FormsGrid.jsx";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { builderPath } from "../../lib/routes.js";
-
-const FILTER_EASE_OUT = [0.23, 1, 0.32, 1];
-
-function getFilterMotion(reduceMotion, delay = 0) {
-  const duration = reduceMotion ? 0.12 : 0.15;
-  const enterTransform = reduceMotion ? "translateY(0px)" : "translateY(4px)";
-  const exitTransform = reduceMotion ? "translateY(0px)" : "translateY(-4px)";
-
-  return {
-    initial: { opacity: 0, transform: enterTransform },
-    animate: {
-      opacity: 1,
-      transform: "translateY(0px)",
-      transition: {
-        duration,
-        ease: FILTER_EASE_OUT,
-        delay: reduceMotion ? 0 : delay,
-      },
-    },
-    exit: {
-      opacity: 0,
-      transform: exitTransform,
-      transition: { duration, ease: FILTER_EASE_OUT },
-    },
-  };
-}
 
 /**
  * Self-contained forms list: filter tabs, search, responsive card grid and a
@@ -60,7 +34,6 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
   ref
 ) {
   const navigate = useNavigate();
-  const reduceMotion = useReducedMotion();
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const { isAuthenticated, user } = useAuth();
@@ -246,38 +219,23 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
             />
           )
         ) : (
-          <AnimatePresence initial={false} mode="popLayout">
-            {visibleForms.length === 0 ? (
-              <motion.div key="forms-empty" {...getFilterMotion(reduceMotion)}>
-                {emptyState}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="forms-grid"
-                className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-                {...getFilterMotion(reduceMotion)}
-              >
-                <AnimatePresence initial={false} mode="popLayout">
-                  {visibleForms.map((form, index) => (
-                    <motion.div
-                      key={form._id}
-                      {...getFilterMotion(reduceMotion, Math.min(index * 0.02, 0.06))}
-                    >
-                      <FormCard
-                        form={form}
-                        index={index}
-                        publicOnly={publicOnly}
-                        guestMode={guestMode}
-                        onDuplicate={handleDuplicate}
-                        onDelete={setToDelete}
-                        onPatch={handlePatch}
-                      />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </motion.div>
+          <FormsGrid
+            forms={visibleForms}
+            className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            empty={emptyState}
+          >
+            {(form, index) => (
+              <FormCard
+                form={form}
+                index={index}
+                publicOnly={publicOnly}
+                guestMode={guestMode}
+                onDuplicate={handleDuplicate}
+                onDelete={setToDelete}
+                onPatch={handlePatch}
+              />
             )}
-          </AnimatePresence>
+          </FormsGrid>
         )}
       </div>
 

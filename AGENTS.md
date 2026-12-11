@@ -4,6 +4,84 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-11
 
+### Formularios: al filtrar ya no se solapan las tarjetas (fuera el deslizamiento FLIP)
+
+**Reporte:** «en la pagina de gestion del gestor de formularios como
+aparecen tantos cards de formularios cuando cambio entre los filtros
+de:Todos. Públicos, borradores, favoritos y archivados se solapan
+entre si los formularios cuando se desaparecen y cuando aparecen,
+necesito que esta transicion salir y entrar de los formularios en
+dependencia del filtro debe ser suave y fluida sin trabarse, verifica
+que esta sucediendo y arreglalo».
+
+**Verificación (arnés temporal con el `FormsGrid` real + Chrome headless
+por CDP, rectángulos de cada tarjeta cada 40 ms):** la versión anterior
+seguía solapando —peor caso **23 372–52 768 px²** (hasta ~90 % de una
+tarjeta) a mitad de transición— porque hacía las tres cosas a la vez:
+las salientes flotaban en su celda con `popLayout` mientras las demás
+se deslizaban (`layout` FLIP) **a través** de ellas, y al deslizarse
+las que permanecen cruzaban sus trayectorias entre sí o con las
+entrantes en su celda final. Sin solape permanente al terminar.
+
+**Cambio (solo frontend):** desaparece el deslizamiento por la rejilla.
+El nuevo `src/components/forms/FormsGrid.jsx` (compartido por panel,
+Mis Formularios y portada vía `FormsBrowser`/`FilteredFormsList`)
+filtra en **dos fases**: 1) las que salen y las que cambian de celda se
+fundan en su sitio (0,22 s), sin que nada se mueva; 2) al relevo
+(250 ms) las salientes salen del DOM y las recolocadas —ya en su celda,
+invisibles— se funden al entrar con las nuevas (0,28 s escalonadas).
+El cambio de celda nunca se ve en tránsito, así que no hay trayectorias
+que cruzar ni tarjetas flotando. Sin `popLayout`/`layout`/`AnimatePresence`
+de tarjetas; la carga inicial no anima y con movimiento reducido el
+relevo es inmediato con fundido rápido. `filterMotion.js` pierde
+`FILTER_LAYOUT_TRANSITION`/`FILTER_EASE_IN_OUT` y gana las constantes
+de fase. Sustituye el enfoque por-simulación de la entrada anterior
+(«filtrar entra/sale suave»), cuyo deslizamiento era la causa.
+
+**Verificación:** sonda CDP tras el arreglo: **0 solapes visibles** en
+Todos→Favoritos, Favoritos→Todos, Todos→Archivados y
+Archivados→Borradores, con capturas intermedias limpias · focalizado
+22/22 · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 · `qa:brand` 0
+conflictos (1 congelamiento preexistente) · `qa:routes` 124/2
+(baseline). Arnés y sonda retirados. Sin reinicio de backend.
+
+### Formularios: filtrar entra/sale suave en inicio, panel y Mis Formularios
+
+**Reporte:** «tanto en la pagina de inicio en el filtro de formularios como
+en la pagina de panel de gestion del gestor de formularios en la
+seccion:Tus formularios y la pagina de Mis formularios la trasicion en el
+filtro de esos formularios cuando aparecen y cuando desaparecen, quiero
+que esa trasicion sea mucho mas suave que no se tan brusca».
+
+**Causa raíz:** había dos sistemas distintos y ninguno deslizaba a las
+tarjetas que permanecían. Panel/Mis Formularios (`FormsBrowser`) fundía
+entrar/salir en 0,15 s con `popLayout` pero las que se quedaban saltaban a
+su nueva celda; la portada (`FilteredFormsList` + `useFilterAnimation`)
+usaba keyframes CSS de 460 ms, también sin reubicar a las que permanecían.
+
+**Cambio (solo frontend):**
+- `src/components/forms/filterMotion.js` (nuevo) — movimiento único
+  compartido: `getFilterMotion` (enter/exit 0,28 s, ease-out fuerte
+  `[0.23, 1, 0.32, 1]`, desplazamiento corto `translateY(10px) scale(0.98)`
+  al entrar y `-6px` al salir, cascada ≤0,08 s) y
+  `FILTER_LAYOUT_TRANSITION` (0,35 s, ease-in-out fuerte
+  `[0.77, 0, 0.175, 1]`) para que las que permanecen se deslicen a su nueva
+  celda. Con `prefers-reduced-motion`: solo opacidad, 0,12 s, sin
+  desplazamiento ni deslizamiento.
+- `FormsBrowser.jsx` (panel «Tus formularios» y Mis Formularios) — usa el
+  módulo compartido: las tarjetas llevan `layout` + la transición de
+  deslizamiento; `initial={false}` mantiene fuera la animación de carga.
+- `FilteredFormsList.jsx` (portada) — reescrito sobre Motion con el mismo
+  movimiento (`AnimatePresence` + `popLayout` + `layout`); se retiran el
+  hook `useFilterAnimation` y los keyframes de `FilteredFormsList.css`
+  (queda solo la rejilla). Sin `will-change` permanente por tarjeta.
+
+**Verificación:** focalizado 21/21 (`forms-filter-animation`,
+`home-performance`, `role-auth-empty-state-copy`,
+`dashboard-single-load`, `form-card-performance`) · `tsc` 0 · `oxlint` 0
+en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento
+preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio de backend.
+
 ### Rendimiento: el acceso al panel es ~3,5× más rápido (bcryptjs 12 → 10, con migración)
 
 **Reporte:** «cuando un usuario ingresa las credenciales y le da al botón

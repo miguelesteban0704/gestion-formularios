@@ -1,7 +1,10 @@
-/* Listado filtrado del escaparate: misma grilla del sistema, animación propia. */
+/* Rejilla del escaparate: misma grilla del sistema. La animación de
+   filtrado (entrar/salir/deslizar) vive en `filterMotion.js` vía Motion,
+   igual que en el panel: aquí no quedan keyframes de filtro. */
 .filtered-forms-list__grid {
   display: grid;
   gap: 20px;
+  position: relative;
 }
 
 @media (min-width: 640px) {
@@ -13,66 +16,5 @@
 @media (min-width: 1024px) {
   .filtered-forms-list__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* Sin promoción permanente de capa en `.filter-item`: retenía una capa de
-   composición por tarjeta de la rejilla pública para siempre. El navegador
-   ya promociona el elemento mientras corre la animación de entrada/salida. */
-
-.filter-item--enter {
-  animation: filterFadeIn 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.filter-item--exit {
-  animation: filterFadeOut 460ms cubic-bezier(0.4, 0, 0.2, 1) both;
-  pointer-events: none;
-}
-
-@keyframes filterFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes filterFadeOut {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-5px) scale(0.99);
-  }
-}
-
-.empty-state--animated {
-  animation: emptyFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes emptyFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .filter-item--enter,
-  .filter-item--exit {
-    animation: none;
-  }
-  .filter-item--exit {
-    display: none;
-  }
-  .empty-state--animated {
-    animation: none;
   }
 }
