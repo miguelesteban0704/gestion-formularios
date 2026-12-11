@@ -19,6 +19,8 @@ import {
   buildPalette,
   rgbTriplet,
 } from "../lib/exportTheme.js";
+import { renderChartPng } from "../lib/exportCharts.js";
+import { localizedStoredLabel } from "../lib/i18n.js";
 import { assetUrl } from "../lib/api.js";
 import { downloadBlob, formatDuration } from "../lib/utils.js";
 
@@ -183,16 +185,52 @@ function dayLabel(iso, language) {
   }
 }
 
-function slugify(text) {
-  return (
-    String(text || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "estadisticas"
-  );
+function cleanSlug(text) {
+  return String(text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+/* El respaldo tambien viene traducido (`t("insights")`): el nombre del archivo
+ * es texto que ve la persona que descarga, y no puede salir en espanol fijo
+ * con la aplicacion en ingles solo porque el titulo venga vacio. */
+function slugify(text, fallbackText) {
+  return cleanSlug(text) || cleanSlug(fallbackText);
+}
+
+/** `2026-10-01` -> `1 oct`, el rotulo corto del eje X de los charts. */
+function dayShortLabel(iso, language) {
+  const [y, m, d] = String(iso || "").slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return String(iso || "");
+  try {
+    return new Intl.DateTimeFormat(language || "es", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(y, m - 1, d)));
+  } catch {
+    return String(iso || "").slice(5, 10);
+  }
+}
+
+/**
+ * Dibuja las secciones `kind: "chart"` del modelo a PNG, una vez por
+ * documento. Cada generador incrusta el mismo PNG; lo que no se pudo dibujar
+ * (sin canvas) no entra en el mapa y su seccion se omite, porque la tabla
+ * gemela con los mismos datos va justo despues en el modelo.
+ */
+export async function buildChartImages(model, palette) {
+  const images = new Map();
+  for (const section of model.sections) {
+    if (section.kind !== "chart") continue;
+    const img = await renderChartPng(section, palette);
+    if (img) images.set(section.id, img);
+  }
+  return images;
 }
 
 /** Excel no admite `:\ / ? * [ ]` en un nombre de hoja y corta a 31. */
@@ -208,12 +246,26 @@ function sheetName(title, fallback) {
 /* ═══════════════════════════════════════════════════════════════════════════
  * Modelo de documento
  *
- * Un modelo es `{ title, subtitle, meta, sections, filename }` y una seccion es
+ * Un modelo es `{ title, subtitle, brand, dashboardTag, summaryTitle, meta,
+ * chartsTitle, sections, filename }` y una seccion es
  * `{ id, kind, title, columns, rows }`, donde `kind` distingue una tabla de
  * datos (`table`, con fila de cabecera) de un bloque de metricas (`kv`, sin
  * ella). Las columnas llevan un `weight` relativo --no un ancho-- porque cada
  * generador lo reparte sobre su propia medida util: puntos en el PDF, porcentaje
  * en Word y caracteres en Excel.
+ *
+ * Hay un tercer `kind`, `chart`: un grafico (`area`, `hbar` o `donut`) que
+ * viaja SIEMPRE emparejado con su tabla gemela de los mismos datos, justo
+ * antes que ella. Si el grafico se puede dibujar (canvas del navegador) se
+ * incrusta como imagen y la tabla queda como anexo de datos; si no, la
+ * seccion de chart se omite y el documento conserva la tabla. El par
+ * chart+tabla comparte titulo a proposito: quien pinta el titulo del chart
+ * suprime el de la tabla siguiente, para no titular dos veces lo mismo.
+ *
+ * Todo texto visible del documento nace aqui, ya traducido con el `t` de la
+ * aplicacion: los generadores no llevan ni un solo literal de idioma. Un
+ * literal en un generador sale en espanol (o en ingles) con la app en el otro
+ * idioma, y solo se ve al abrir el archivo descargado.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /** Metadatos comunes: quien exporta y cuando. */
@@ -247,6 +299,49 @@ export function buildStatsModel({
   return modelFromOverview({ insights, meta, t, language, day });
 }
 
+/* Las etiquetas de pregunta llegan guardadas con el idioma con el que se creó
+ * el formulario (plantillas e IA): un campo de provincia creado desde la
+ * plantilla trae «Province» aunque la app esté en español. La pantalla las
+ * resuelve con `localizedStoredLabel` (QuestionChart) y el documento exportado
+ * tiene que decir lo mismo que la vista de la que sale, así que el modelo
+ * aplica el mismo ayudante: etiqueta conocida de plantilla/diccionario o valor
+ * por defecto del tipo → su forma de LanguageContext; pregunta redactada por
+ * la persona → tal cual la escribió. */
+function questionDisplayLabel(q, t) {
+  return localizedStoredLabel(q?.label, q?.type, t) || "—";
+}
+
+/* El backend emite las opciones de sí/no como literales canónicos en inglés
+ * («Yes»/«No», analytics.service) sin importar el idioma de la petición. En
+ * una pregunta `yes_no` esos dos valores son el dato, no texto de la persona:
+ * se traducen con las claves de siempre. En cualquier otro tipo una opción
+ * que diga «Yes» la escribió el autor del formulario y se respeta. */
+function breakdownOptionLabel(q, b, t) {
+  const raw = b?.label ?? "—";
+  if (q?.type === "yes_no") {
+    if (raw === "Yes") return t("yes");
+    if (raw === "No") return t("no");
+  }
+  return raw;
+}
+
+/* Los navegadores llegan del backend como etiquetas canónicas en inglés
+ * («Chrome», «Other»…) y la pantalla las traduce al idioma activo
+ * (Insights/EntityStats). El documento tiene que decir lo mismo que la vista
+ * de la que sale, así que se aplica el mismo mapa; un nombre que no esté en
+ * el mapa se respeta tal cual. */
+function deviceDisplayLabel(label, t) {
+  return (
+    {
+      Chrome: t("browserChrome"),
+      Firefox: t("browserFirefox"),
+      Safari: t("browserSafari"),
+      Edge: t("browserEdge"),
+      Other: t("browserOther"),
+    }[label] || label
+  );
+}
+
 /** Vista de un formulario concreto. */
 function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
   const stats = analytics?.stats || {};
@@ -274,6 +369,16 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
   });
 
   if (timeline.length) {
+    sections.push({
+      id: "chart-timeline",
+      kind: "chart",
+      chartType: "area",
+      title: t("exportTimeline"),
+      data: {
+        categories: timeline.map((d) => dayShortLabel(d.date, language)),
+        values: timeline.map((d) => Number(d.count) || 0),
+      },
+    });
     sections.push({
       id: "timeline",
       kind: "table",
@@ -303,7 +408,7 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
         { key: "coverage", label: t("exportCoverage"), weight: 1, align: "right" },
       ],
       rows: questions.map((q) => ({
-        label: q.label || "—",
+        label: questionDisplayLabel(q, t),
         type: typeLabel(q.type),
         total: num(q.responses ?? q.total),
         coverage: pct(q.total, q.responses ?? totalResponses),
@@ -315,9 +420,27 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
      documento: "el 40% eligio A" en una columna compacta obliga a saltar del
      resumen a la pregunta; con su propia tabla se lee de un vistazo. */
   for (const q of questions) {
-    const label = q.label || "—";
+    const label = questionDisplayLabel(q, t);
     if (Array.isArray(q.breakdown) && q.breakdown.length) {
       const isRank = q.breakdown.some((b) => b.averageRank != null);
+      /* Barras ordenadas de mayor a menor: el patron de respuesta se ve de un
+       * vistazo y la tabla gemela conserva el orden original del dato. */
+      sections.push({
+        id: `chart-q-${q.id}`,
+        kind: "chart",
+        chartType: "hbar",
+        title: label,
+        data: {
+          items: [...q.breakdown]
+            .sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0))
+            .slice(0, 10)
+            .map((b) => ({
+              label: breakdownOptionLabel(q, b, t),
+              value: Number(b.count) || 0,
+              valueText: `${num(b.count)} · ${pct(b.count, q.total)}`,
+            })),
+        },
+      });
       sections.push({
         id: `q-${q.id}`,
         kind: "table",
@@ -331,7 +454,7 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
             : []),
         ],
         rows: q.breakdown.map((b) => ({
-          label: b.label ?? "—",
+          label: breakdownOptionLabel(q, b, t),
           count: num(b.count),
           share: pct(b.count, q.total),
           averageRank: b.averageRank != null ? String(b.averageRank) : "",
@@ -361,9 +484,16 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
   return {
     title,
     subtitle: form?.title || t("noTitle"),
+    /* Marca y rotulo del panel: texto que los generadores pintan tal cual en
+     * la cabecera de cada documento. Se resuelve aqui, con `t()`, como el
+     * resto de etiquetas del modelo: ningun generador lleva literales. */
+    brand: t("exportBrand"),
+    dashboardTag: t("exportDashboard"),
+    summaryTitle: t("exportSummary"),
     meta,
+    chartsTitle: t("exportCharts"),
     sections,
-    filename: `${slugify(form?.title || t("insights"))}-${day}`,
+    filename: `${slugify(form?.title, t("insights"))}-${day}`,
   };
 }
 
@@ -398,6 +528,16 @@ function modelFromOverview({ insights, meta, t, language, day }) {
 
   if (timeline.length) {
     sections.push({
+      id: "chart-timeline",
+      kind: "chart",
+      chartType: "area",
+      title: t("exportTimeline"),
+      data: {
+        categories: timeline.map((d) => dayShortLabel(d.date, language)),
+        values: timeline.map((d) => Number(d.count) || 0),
+      },
+    });
+    sections.push({
       id: "timeline",
       kind: "table",
       title: t("exportTimeline"),
@@ -416,6 +556,20 @@ function modelFromOverview({ insights, meta, t, language, day }) {
 
   if (devices.length) {
     sections.push({
+      id: "chart-devices",
+      kind: "chart",
+      chartType: "donut",
+      title: t("devices"),
+      data: {
+        slices: devices.map((d) => ({
+          label: deviceDisplayLabel(d.label, t),
+          value: Number(d.value) || 0,
+        })),
+        total: deviceTotal,
+        centerLabel: t("exportSessions"),
+      },
+    });
+    sections.push({
       id: "devices",
       kind: "table",
       /* Estas tres reusen las claves que ya usa la pantalla --`devices`,
@@ -430,7 +584,7 @@ function modelFromOverview({ insights, meta, t, language, day }) {
         { key: "share", label: t("exportShare"), weight: 1, align: "right" },
       ],
       rows: devices.map((d) => ({
-        label: d.label,
+        label: deviceDisplayLabel(d.label, t),
         value: num(d.value),
         share: pct(d.value, deviceTotal),
       })),
@@ -438,6 +592,21 @@ function modelFromOverview({ insights, meta, t, language, day }) {
   }
 
   if (topForms.length) {
+    sections.push({
+      id: "chart-topForms",
+      kind: "chart",
+      chartType: "hbar",
+      title: t("topForms"),
+      data: {
+        items: [...topForms]
+          .sort((a, b) => (Number(b.responses) || 0) - (Number(a.responses) || 0))
+          .map((f) => ({
+            label: f.title || "—",
+            value: Number(f.responses) || 0,
+            valueText: num(f.responses),
+          })),
+      },
+    });
     sections.push({
       id: "topForms",
       kind: "table",
@@ -462,9 +631,14 @@ function modelFromOverview({ insights, meta, t, language, day }) {
   return {
     title: t("insights"),
     subtitle: t("performanceAllForms"),
+    /* Mismos campos de cabecera que en la vista de formulario: ver alli. */
+    brand: t("exportBrand"),
+    dashboardTag: t("exportDashboard"),
+    summaryTitle: t("exportSummary"),
     meta,
+    chartsTitle: t("exportCharts"),
     sections,
-    filename: `estadisticas-${day}`,
+    filename: `${slugify(t("insights"))}-${day}`,
   };
 }
 
@@ -480,7 +654,7 @@ export async function generateXlsx(model, palette, logo) {
      sitio, `exportStats`. */
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = model.meta.find((m) => m.label)?.value || "Formly";
+  wb.creator = model.meta.find((m) => m.label)?.value || model.brand || model.title;
   wb.created = new Date();
 
   let imageId = null;
@@ -488,7 +662,13 @@ export async function generateXlsx(model, palette, logo) {
     imageId = wb.addImage({ base64: logo.dataUrl.slice(logo.dataUrl.indexOf(",") + 1), extension: "png" });
   }
 
-  const cover = wb.addWorksheet(sheetName(model.subtitle, "Resumen"), {
+  /* Los charts se dibujan una vez y se incrustan como imagen (PNG): ExcelJS
+   * no tiene API de graficos nativos aprovechable, y asi el Excel lleva el
+   * mismo dibujo que Word y PDF. Sin canvas el mapa sale vacio y no se crea
+   * ninguna hoja de graficos: las tablas ya llevan esos datos. */
+  const chartImages = await buildChartImages(model, palette);
+
+  const cover = wb.addWorksheet(sheetName(model.subtitle, model.summaryTitle || model.title), {
     views: [{ showGridLines: false }],
   });
   cover.views = [{ showGridLines: false }];
@@ -532,7 +712,7 @@ export async function generateXlsx(model, palette, logo) {
 
   const chipRow = cover.getRow(imageId ? 7 : 6);
   const chipCell = chipRow.getCell(1);
-  chipCell.value = "Panel ejecutivo";
+  chipCell.value = model.dashboardTag || model.title;
   chipCell.font = { bold: true, size: 9, color: { argb: argbHex(palette.onStrong) } };
   chipCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argbHex(palette.primary) } };
   chipCell.alignment = { horizontal: "center" };
@@ -546,23 +726,58 @@ export async function generateXlsx(model, palette, logo) {
     row.getCell(2).font = { size: 10, color: { argb: argbHex(palette.ink) } };
   });
 
-  const coverWidths = [34, 26];
-  cover.columns.forEach((col, i) => {
-    col.width = coverWidths[i] || 18;
-  });
+  /* Tres tarjetas KPI por fila: cada una ocupa dos columnas fusionadas
+   * (rotulo sobre fondo claro, valor grande debajo), separadas por una
+   * columna estrecha de aire. Sustituye a la lista plana de metricas: el
+   * resumen se lee como el panel de la pantalla de estadisticas. */
+  const CARD_PAIRS = [
+    [1, 2],
+    [4, 5],
+    [7, 8],
+  ];
+  /* Con el setter, no con el getter: `ws.columns` es null hasta que existe
+   * la primera columna, y leerlo con forEach antes de tiempo revienta (y
+   * con las celdas ya escritas solo alcanzaba las columnas 1-2). */
+  cover.columns = [26, 26, 3, 26, 26, 3, 26, 26].map((width) => ({ width }));
 
   const summary = model.sections.find((s) => s.kind === "kv");
+  let coverEndRow = metaStart + model.meta.length;
   if (summary) {
-    const start = metaStart + model.meta.length + 1;
+    const start = coverEndRow + 1;
+    const cardBorder = {
+      top: { style: "thin", color: { argb: argbHex(palette.rule) } },
+      bottom: { style: "thin", color: { argb: argbHex(palette.rule) } },
+      left: { style: "thin", color: { argb: argbHex(palette.rule) } },
+      right: { style: "thin", color: { argb: argbHex(palette.rule) } },
+    };
     summary.rows.forEach((r, i) => {
-      const row = cover.getRow(start + i);
-      row.getCell(1).value = r.label;
-      row.getCell(1).font = { size: 11, color: { argb: argbHex(palette.ink) } };
-      row.getCell(2).value = r.value;
-      row.getCell(2).font = { bold: true, size: 11, color: { argb: argbHex(palette.strong) } };
-      row.getCell(2).alignment = { horizontal: "right" };
-      row.getCell(1).border = { bottom: { style: "hair", color: { argb: argbHex(palette.rule) } } };
-      row.getCell(2).border = { bottom: { style: "hair", color: { argb: argbHex(palette.rule) } } };
+      const [c1, c2] = CARD_PAIRS[i % CARD_PAIRS.length];
+      const labelRow = start + Math.floor(i / CARD_PAIRS.length) * 2;
+      const valueRow = labelRow + 1;
+      cover.mergeCells(labelRow, c1, labelRow, c2);
+      cover.mergeCells(valueRow, c1, valueRow, c2);
+
+      const labelCell = cover.getCell(labelRow, c1);
+      labelCell.value = r.label;
+      labelCell.font = { bold: true, size: 9, color: { argb: argbHex(palette.muted) } };
+      labelCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argbHex(palette.primaryLight) } };
+      labelCell.alignment = { horizontal: "center", vertical: "middle" };
+
+      const valueCell = cover.getCell(valueRow, c1);
+      valueCell.value = r.value;
+      valueCell.font = { bold: true, size: 16, color: { argb: argbHex(palette.strong) } };
+      valueCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argbHex(palette.paper) } };
+      valueCell.alignment = { horizontal: "center", vertical: "middle" };
+
+      for (let c = c1; c <= c2; c += 1) {
+        cover.getCell(labelRow, c).border = cardBorder;
+        cover.getCell(valueRow, c).border = cardBorder;
+        cover.getCell(labelRow, c).fill = labelCell.fill;
+        cover.getCell(valueRow, c).fill = valueCell.fill;
+      }
+      cover.getRow(labelRow).height = 16;
+      cover.getRow(valueRow).height = 27;
+      coverEndRow = valueRow;
     });
   }
 
@@ -602,6 +817,55 @@ export async function generateXlsx(model, palette, logo) {
     ws.getColumn(1).width = Math.min(60, ws.getColumn(1).width + 20);
   }
 
+  /* Charts: el primero del modelo (la evolucion diaria) abre la portada bajo
+   * las tarjetas KPI; el resto vive en su propia hoja, cada uno con el titulo
+   * de su seccion sobre la imagen, y las hojas de tablas hacen de anexo de
+   * datos. Una imagen anclada no ocupa celdas: se reservan las filas que
+   * cubre fijando su alto, para que el titulo siguiente no quede tapado. */
+  const placeChart = (ws, section, startRow) => {
+    const img = chartImages.get(section.id);
+    const displayW = 780;
+    const displayH = Math.round(displayW / img.ratio);
+    const titleRow = ws.getRow(startRow);
+    const titleCell = titleRow.getCell(1);
+    titleCell.value = section.title;
+    titleCell.font = { bold: true, size: 13, color: { argb: argbHex(palette.strong) } };
+    titleRow.height = 20;
+
+    const chartImageId = wb.addImage({
+      base64: img.dataUrl.slice(img.dataUrl.indexOf(",") + 1),
+      extension: "png",
+    });
+    ws.addImage(chartImageId, {
+      tl: { col: 0.1, row: startRow },
+      ext: { width: displayW, height: displayH },
+    });
+
+    const reserved = Math.ceil(displayH / 20) + 1;
+    for (let r = startRow + 1; r <= startRow + reserved; r += 1) ws.getRow(r).height = 20;
+    return startRow + reserved + 2;
+  };
+
+  const heroSection = model.sections.find((s) => s.kind === "chart" && chartImages.has(s.id));
+  if (heroSection) placeChart(cover, heroSection, coverEndRow + 2);
+
+  const restCharts = model.sections.filter(
+    (s) => s.kind === "chart" && chartImages.has(s.id) && s !== heroSection
+  );
+  if (restCharts.length) {
+    const ws = wb.addWorksheet(sheetName(model.chartsTitle || model.title, model.chartsTitle || model.title), {
+      views: [{ showGridLines: false }],
+    });
+    ws.views = [{ showGridLines: false }];
+    ws.properties.tabColor = { argb: argbHex(palette.accent) };
+    /* Setter y no getter: en una hoja recien creada `ws.columns` es null
+     * (ExcelJS no crea las columnas hasta la primera celda) y el forEach de
+     * siempre lanza "Cannot read properties of null (reading 'forEach')". */
+    ws.columns = Array.from({ length: 8 }, (_, i) => ({ width: i === 0 ? 30 : 18 }));
+    let row = 1;
+    for (const section of restCharts) row = placeChart(ws, section, row);
+  }
+
   const buffer = await wb.xlsx.writeBuffer();
   return { data: buffer, filename: `${model.filename}.xlsx`, mime: MIME.xlsx };
 }
@@ -626,6 +890,8 @@ export async function generateDocx(model, palette, logo) {
     VerticalAlign,
     WidthType,
   } = await import("docx");
+
+  const chartImages = await buildChartImages(model, palette);
 
   const noSide = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
   const noBorders = {
@@ -679,7 +945,7 @@ export async function generateDocx(model, palette, logo) {
           new Paragraph({
             spacing: { after: 20 },
             children: [
-              new TextRun({ text: "CubaGob", bold: true, size: 18, color: bareHex(palette.primaryDark) }),
+              new TextRun({ text: model.brand || model.title, bold: true, size: 18, color: bareHex(palette.primaryDark) }),
             ],
           }),
           new Paragraph({
@@ -708,7 +974,7 @@ export async function generateDocx(model, palette, logo) {
     new Paragraph({
       spacing: { before: 0, after: 80 },
       children: [
-        new TextRun({ text: "Dashboard ejecutivo", bold: true, size: 16, color: bareHex(palette.primaryDark) }),
+        new TextRun({ text: model.dashboardTag || model.title, bold: true, size: 16, color: bareHex(palette.primaryDark) }),
       ],
     }),
   ];
@@ -725,43 +991,109 @@ export async function generateDocx(model, palette, logo) {
     );
   }
 
-  for (const section of model.sections) {
-    children.push(
-      new Paragraph({
-        spacing: { before: 320, after: 120 },
-        children: [
-          new TextRun({ text: section.title, bold: true, size: 24, color: bareHex(palette.strong) }),
-        ],
-      })
-    );
+  const sectionTitle = (section) =>
+    new Paragraph({
+      spacing: { before: 320, after: 120 },
+      children: [
+        new TextRun({ text: section.title, bold: true, size: 24, color: bareHex(palette.strong) }),
+      ],
+    });
 
-    const headerCells =
-      section.kind === "table"
-        ? [
-            new TableRow({
-              tableHeader: true,
-              children: section.columns.map((c) =>
-                new TableCell({
-                  shading: { type: ShadingType.CLEAR, fill: bareHex(palette.strong), color: "auto" },
-                  margins: { top: 60, bottom: 60, left: 90, right: 90 },
-                  children: [
-                    new Paragraph({
-                      alignment: c.align === "right" ? AlignmentType.RIGHT : AlignmentType.LEFT,
-                      children: [
-                        new TextRun({
-                          text: c.label,
-                          bold: true,
-                          size: 18,
-                          color: bareHex(palette.onStrong),
-                        }),
-                      ],
-                    }),
-                  ],
-                })
-              ),
+  /* El chart y su tabla gemela comparten titulo (ver el modelo): se pinta una
+   * sola vez, sobre el grafico, y la tabla siguiente va sin titular. Sin
+   * imagen el chart se omite entero y la tabla conserva el suyo. */
+  let skipNextTitle = null;
+  for (const section of model.sections) {
+    if (section.kind === "chart") {
+      const img = chartImages.get(section.id);
+      if (!img) continue;
+      children.push(sectionTitle(section));
+      const imgW = 640;
+      children.push(
+        new Paragraph({
+          spacing: { after: 120 },
+          children: [
+            new ImageRun({
+              data: img.bytes,
+              type: "png",
+              transformation: { width: imgW, height: Math.round(imgW / img.ratio) },
             }),
-          ]
-        : [];
+          ],
+        })
+      );
+      skipNextTitle = section.title;
+      continue;
+    }
+
+    if (section.title !== skipNextTitle) children.push(sectionTitle(section));
+    skipNextTitle = null;
+
+    if (section.kind === "kv") {
+      /* Metricas como tarjetas: valor grande sobre su rotulo, tres por fila.
+       * La ultima fila se rellena con celdas vacias para que la rejilla no
+       * se descuadre. */
+      const cols = Math.min(3, Math.max(1, section.rows.length));
+      const cardRows = [];
+      for (let i = 0; i < section.rows.length; i += cols) {
+        const slice = section.rows.slice(i, i + cols);
+        const cells = slice.map(
+          (r) =>
+            new TableCell({
+              shading: { type: ShadingType.CLEAR, fill: bareHex(palette.wash), color: "auto" },
+              margins: { top: 120, bottom: 120, left: 160, right: 160 },
+              children: [
+                new Paragraph({
+                  spacing: { after: 60 },
+                  children: [
+                    new TextRun({ text: String(r.value ?? ""), bold: true, size: 30, color: bareHex(palette.strong) }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [new TextRun({ text: String(r.label ?? ""), size: 16, color: bareHex(palette.muted) })],
+                }),
+              ],
+            })
+        );
+        while (cells.length < cols) {
+          cells.push(
+            new TableCell({
+              shading: { type: ShadingType.CLEAR, fill: bareHex(palette.paper), color: "auto" },
+              children: [new Paragraph({ children: [] })],
+            })
+          );
+        }
+        cardRows.push(new TableRow({ children: cells }));
+      }
+      children.push(
+        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: tableBorders, rows: cardRows })
+      );
+      continue;
+    }
+
+    const headerCells = [
+      new TableRow({
+        tableHeader: true,
+        children: section.columns.map((c) =>
+          new TableCell({
+            shading: { type: ShadingType.CLEAR, fill: bareHex(palette.strong), color: "auto" },
+            margins: { top: 60, bottom: 60, left: 90, right: 90 },
+            children: [
+              new Paragraph({
+                alignment: c.align === "right" ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                children: [
+                  new TextRun({
+                    text: c.label,
+                    bold: true,
+                    size: 18,
+                    color: bareHex(palette.onStrong),
+                  }),
+                ],
+              }),
+            ],
+          })
+        ),
+      }),
+    ];
 
     const bodyRows = section.rows.map((r, ri) =>
       new TableRow({
@@ -779,7 +1111,7 @@ export async function generateDocx(model, palette, logo) {
                     text: String(r[c.key] ?? ""),
                     size: 19,
                     color: bareHex(palette.ink),
-                    bold: section.kind === "kv" && c.align === "right",
+                    bold: false,
                   }),
                 ],
               }),
@@ -799,7 +1131,7 @@ export async function generateDocx(model, palette, logo) {
   }
 
   const doc = new Document({
-    creator: model.meta[0]?.value || "Formly",
+    creator: model.meta[0]?.value || model.brand || model.title,
     title: `${model.title} - ${model.subtitle}`,
     description: model.meta.map((m) => `${m.label}: ${m.value}`).join(" | "),
     sections: [{ properties: {}, children }],
@@ -818,6 +1150,7 @@ export async function generatePdf(model, palette, logo) {
   const { default: autoTable } = await import("jspdf-autotable");
 
   const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
+  const chartImages = await buildChartImages(model, palette);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const M = 44;
@@ -831,6 +1164,7 @@ export async function generatePdf(model, palette, logo) {
   const onStrong = rgbTriplet(palette.onStrong);
   const rule = rgbTriplet(palette.rule);
   const wash = rgbTriplet(palette.wash);
+  const paper = rgbTriplet(palette.paper);
 
   /* ── Cabecera premium tipo dashboard ejecutivo ── */
   const bannerY = M;
@@ -841,13 +1175,16 @@ export async function generatePdf(model, palette, logo) {
   doc.setDrawColor(...primaryDark);
   doc.roundedRect(M, bannerY, bannerW, bannerH, 16, 16, "S");
 
-  const badgeW = 110;
+  const badgeText = model.dashboardTag || model.title;
+  doc.setFont("helvetica", "bold").setFontSize(8.2);
+  /* La pildora se dimensiona con el texto ya traducido: en ingles el rotulo
+   * es mas largo que en espanol y un ancho fijo lo dejaria cortado. */
+  const badgeW = Math.max(110, doc.getTextWidth(badgeText) + 28);
   const badgeH = 18;
   doc.setFillColor(...onStrong);
   doc.roundedRect(pageW - M - badgeW - 8, bannerY + 12, badgeW, badgeH, 9, 9, "F");
   doc.setTextColor(...primary);
-  doc.setFont("helvetica", "bold").setFontSize(8.2);
-  doc.text("Dashboard ejecutivo", pageW - M - badgeW / 2 - 8, bannerY + 25, { align: "center" });
+  doc.text(badgeText, pageW - M - badgeW / 2 - 8, bannerY + 25, { align: "center" });
 
   const LOGO_H = 28;
   let textX = M + 20;
@@ -859,7 +1196,7 @@ export async function generatePdf(model, palette, logo) {
 
   doc.setTextColor(...onStrong);
   doc.setFont("helvetica", "bold").setFontSize(10.5);
-  doc.text("CubaGob", textX, bannerY + 26);
+  doc.text(model.brand || model.title, textX, bannerY + 26);
 
   const textW = pageW - textX - M - 18;
   let cursor = bannerY + 45;
@@ -891,16 +1228,80 @@ export async function generatePdf(model, palette, logo) {
   cursor += 12;
 
   /* ── Secciones ── */
+  /* El chart y su tabla gemela comparten titulo (ver el modelo): se pinta una
+   * sola vez, sobre el grafico, y la tabla siguiente va sin titular. */
+  let skipNextTitle = null;
   for (const section of model.sections) {
-    const titleLines = doc.splitTextToSize(section.title, usable);
-    const needed = titleLines.length * 14 + 26;
+    if (section.kind === "chart") {
+      const img = chartImages.get(section.id);
+      if (!img) continue;
+      let drawW = usable;
+      let drawH = usable / img.ratio;
+      if (drawH > pageH - M * 2 - 40) {
+        drawH = pageH - M * 2 - 40;
+        drawW = drawH * img.ratio;
+      }
+      const chartTitleLines = doc.splitTextToSize(section.title, usable);
+      const chartNeeded = chartTitleLines.length * 14 + 16 + drawH + 20;
+      if (cursor + chartNeeded > pageH - M - 30) {
+        doc.addPage();
+        cursor = M + 6;
+      }
+      doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
+      doc.text(chartTitleLines, M, cursor + 10);
+      cursor += chartTitleLines.length * 14 + 16;
+      doc.addImage(img.dataUrl, "PNG", M + (usable - drawW) / 2, cursor, drawW, drawH, undefined, "FAST");
+      cursor += drawH + 20;
+      skipNextTitle = section.title;
+      continue;
+    }
+
+    const showTitle = section.title !== skipNextTitle;
+    skipNextTitle = null;
+    const titleLines = showTitle ? doc.splitTextToSize(section.title, usable) : [];
+    const needed = showTitle ? titleLines.length * 14 + 26 : 8;
     if (cursor + needed > pageH - M - 30) {
       doc.addPage();
       cursor = M + 6;
     }
-    doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
-    doc.text(titleLines, M, cursor + 10);
-    cursor += needed;
+    if (showTitle) {
+      doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
+      doc.text(titleLines, M, cursor + 10);
+      cursor += needed;
+    }
+
+    if (section.kind === "kv") {
+      /* Metricas como tarjetas: valor grande con su rotulo debajo y una
+       * guioncito de acento, tres por fila. Es el mismo panel que la
+       * portada del Excel y las tarjetas de Word, dibujado con primitivas. */
+      const cols = Math.min(3, Math.max(1, section.rows.length));
+      const gap = 10;
+      const cardW = (usable - (cols - 1) * gap) / cols;
+      const cardH = 56;
+      const rowCount = Math.ceil(section.rows.length / cols);
+      const totalH = rowCount * cardH + Math.max(0, rowCount - 1) * gap;
+      if (cursor + totalH > pageH - M - 30) {
+        doc.addPage();
+        cursor = M + 6;
+      }
+      section.rows.forEach((r, i) => {
+        const cx = M + (i % cols) * (cardW + gap);
+        const cy = cursor + Math.floor(i / cols) * (cardH + gap);
+        doc.setFillColor(...paper);
+        doc.setDrawColor(...rule);
+        doc.setLineWidth(0.7);
+        doc.roundedRect(cx, cy, cardW, cardH, 8, 8, "FD");
+        doc.setFillColor(...primary);
+        doc.roundedRect(cx + 12, cy + 9, 26, 3.5, 1.7, 1.7, "F");
+        doc.setFont("helvetica", "bold").setFontSize(16).setTextColor(...strong);
+        doc.text(String(r.value ?? ""), cx + cardW / 2, cy + 34, { align: "center" });
+        doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...muted);
+        const labelLines = doc.splitTextToSize(String(r.label ?? ""), cardW - 16);
+        doc.text(labelLines[0] || "", cx + cardW / 2, cy + 48, { align: "center" });
+      });
+      cursor += totalH + 20;
+      continue;
+    }
 
     const totalWeight = section.columns.reduce((s, c) => s + (c.weight || 1), 0);
     const columnStyles = {};
@@ -990,7 +1391,14 @@ export const EXPORT_FORMATS = [
  */
 export async function exportStats({ format, ...modelInput }) {
   const generate = GENERATORS[format];
-  if (!generate) throw new Error(`Formato de exportacion no soportado: ${format}`);
+  /* El mensaje acaba en el toast de error de la pantalla: tambien es texto de
+   * la aplicacion y va con la misma `t` que el resto de la exportacion. */
+  if (!generate) {
+    const { t } = modelInput;
+    throw new Error(
+      typeof t === "function" ? t("exportUnsupportedFormat", { format }) : `exportUnsupportedFormat: ${format}`
+    );
+  }
 
   const palette = buildPalette(modelInput.accent);
   const logo = await loadLogoPng(resolveLogoSource(modelInput).src);

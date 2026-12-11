@@ -273,6 +273,21 @@ check(
   theme.normalizeHex("#abc") === "#aabbcc"
 );
 check("Un color sucio cae al acento por defecto", theme.normalizeHex("no-es-un-color", "#00D2FF") === "#00D2FF");
+check(
+  "La paleta trae la pista y el gris de los charts",
+  sample.track === theme.TRACK && sample.neutral === theme.NEUTRAL_SERIES,
+  `track=${sample.track} neutral=${sample.neutral}`
+);
+check(
+  "seriesColors devuelve un color por categoria y abre/cierra en la marca",
+  theme.seriesColors(sample, 4).length === 4 &&
+    theme.seriesColors(sample, 4)[0] === theme.normalizeHex(sample.strong) &&
+    theme.seriesColors(sample, 4)[3] === theme.normalizeHex(sample.accent)
+);
+check(
+  "ramp con un solo paso devuelve el origen",
+  theme.ramp("#00D2FF", "#000000", 1)[0] === "#00d2ff"
+);
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * 4. Modelo de documento
@@ -286,7 +301,17 @@ check(
   ["timeline", "devices", "topForms"].every((id) => overviewModel.sections.some((s) => s.id === id))
 );
 check("La vista general lleva metadatos", overviewModel.meta.length === 2 && overviewModel.meta[0].value === "Ada Lovelace");
-check("El nombre de archivo lleva la fecha", /^estadisticas-\d{4}-\d{2}-\d{2}$/.test(overviewModel.filename), overviewModel.filename);
+/* Con la `t` identidad de esta sonda, `t("insights")` vale "insights": el
+ * nombre sale de esa clave, no de un literal en espanol. Que en cada idioma
+ * sale su palabra lo comprueba la seccion 11 con el diccionario real. */
+check("El nombre de archivo lleva la fecha", /^insights-\d{4}-\d{2}-\d{2}$/.test(overviewModel.filename), overviewModel.filename);
+check(
+  "La marca y el rotulo del panel viajan en el modelo, ya resueltos con t()",
+  overviewModel.brand === "exportBrand" &&
+    overviewModel.dashboardTag === "exportDashboard" &&
+    overviewModel.summaryTitle === "exportSummary",
+  `${overviewModel.brand} / ${overviewModel.dashboardTag} / ${overviewModel.summaryTitle}`
+);
 
 const formModel = service.buildStatsModel({ scope: "form", form: FORM, analytics: ANALYTICS, user: USER, t, typeLabel: (x) => `field_${x}`, language: "es" });
 check("El formulario usa su propio titulo", formModel.subtitle === FORM.title);
@@ -310,6 +335,40 @@ const radioSection = formModel.sections.find((s) => s.id === "q-q1");
 check(
   "Una eleccion normal NO lleva la columna de posicion media",
   radioSection && !radioSection.columns.some((c) => c.key === "averageRank")
+);
+
+/* Los charts viajan como secciones propias, cada uno emparejado con su tabla
+ * gemela de los mismos datos justo despues. En esta sonda (Node, sin canvas)
+ * no se dibujan: lo que se comprueba aqui es el MODELO (tipos, datos y
+ * orden), y en los generadores que sin imagen la seccion se omite sin
+ * duplicar su tabla. El dibujo en si lo prueba el navegador. */
+const chartTimeline = overviewModel.sections.find((s) => s.id === "chart-timeline");
+check(
+  "La vista general trae su chart de evolucion diaria (area)",
+  chartTimeline?.kind === "chart" && chartTimeline.chartType === "area" && chartTimeline.data.values.length === 2,
+  chartTimeline?.id
+);
+const chartDevices = overviewModel.sections.find((s) => s.id === "chart-devices");
+check(
+  "La vista general trae su donut de dispositivos",
+  chartDevices?.chartType === "donut" && chartDevices.data.slices.length === 3 && chartDevices.data.total === 1543,
+  chartDevices?.data?.total
+);
+const chartTop = overviewModel.sections.find((s) => s.id === "chart-topForms");
+check(
+  "La vista general trae sus barras de formularios destacados",
+  chartTop?.chartType === "hbar" && chartTop.data.items.length === 2 && chartTop.data.items[0].label === "Alfa"
+);
+check(
+  "El formulario trae un chart por pregunta con distribucion mas el de evolucion",
+  formModel.sections.filter((s) => s.kind === "chart").length === 4,
+  formModel.sections.filter((s) => s.kind === "chart").map((s) => s.id).join(", ")
+);
+const chartQ1 = formModel.sections.find((s) => s.id === "chart-q-q1");
+check(
+  "El chart de una pregunta ordena de mayor a menor",
+  chartQ1?.chartType === "hbar" && chartQ1.data.items.map((it) => it.value).join(",") === "60,40,20",
+  chartQ1?.data?.items?.map((it) => it.value).join(",")
 );
 
 const sampleSection = formModel.sections.find((s) => s.id === "s-q3");
@@ -383,6 +442,10 @@ check(
   wb.worksheets.length === tableSections.length + 1,
   `${wb.worksheets.length} hojas para ${tableSections.length + 1} esperadas`
 );
+/* En Node no hay canvas, asi que los charts no se dibujan y el libro lleva
+ * solo el logo (el mismo precedente que la obtencion del PNG del logo: lo
+ * dibujado se prueba en el navegador). En el navegador las imagenes de los
+ * charts se suman a `wb.media` y aparece la hoja de graficos. */
 check("El logo queda incrustado en el libro", wb.media.length === 1, `${wb.media.length} imagenes`);
 check(
   "La portada lleva el logo de marca",
@@ -394,6 +457,10 @@ const coverValues = [];
 cover.eachRow((row) => row.eachCell((cell) => coverValues.push(String(cell.value ?? ""))));
 check("La portada trae el titulo del formulario", coverValues.some((v) => v === FORM.title));
 check("La portada trae el nombre de quien exporta", coverValues.some((v) => v === "Ada Lovelace"));
+/* El chip de la portada es el `dashboardTag` del modelo (aqui, la clave
+ * identidad): si un generador volviera a escribir "Panel ejecutivo" a mano,
+ * este valor ya no apareceria en la hoja. */
+check("El chip de la portada sale del modelo", coverValues.some((v) => v === formModel.dashboardTag));
 
 const sheet = wb.worksheets[1];
 const headerCell = sheet.getRow(1).getCell(1);
@@ -428,9 +495,13 @@ check(
   entryNames.some((n) => n.startsWith("word/media/") && n.endsWith(".png")),
   entryNames.filter((n) => n.startsWith("word/media/")).join(", ")
 );
+/* Las secciones `chart` no consumen tabla: con imagen son un parrafo con la
+ * imagen y sin imagen (Node) se omiten, porque su tabla gemela de los mismos
+ * datos es la seccion siguiente. Cuentan solo las de datos (tabla y metricas,
+ * estas ultimas como rejilla de tarjetas KPI: una tabla igualmente). */
 check(
   "Una tabla por seccion de datos mas la de cabecera",
-  (documentXml.match(/<w:tbl>/g) || []).length === formModel.sections.length + 1,
+  (documentXml.match(/<w:tbl>/g) || []).length === formModel.sections.filter((s) => s.kind !== "chart").length + 1,
   `${(documentXml.match(/<w:tbl>/g) || []).length} tablas`
 );
 check(
@@ -444,6 +515,13 @@ check(
 );
 check("Aparece el nombre de quien exporta", documentXml.includes("Ada Lovelace"));
 check("Aparece el titulo del formulario", documentXml.includes(FORM.title));
+/* Marca y rotulo de cabecera: vienen del modelo (`brand`/`dashboardTag`),
+ * no de literales del generador. Con la `t` identidad aqui se ven las claves. */
+check(
+  "La cabecera de Word pinta la marca y el rotulo del modelo",
+  documentXml.includes(formModel.brand) && documentXml.includes(formModel.dashboardTag),
+  `${formModel.brand} / ${formModel.dashboardTag}`
+);
 check(
   "Las filas repetibles de cabecera se declaran",
   documentXml.includes("<w:tblHeader/>")
@@ -551,6 +629,12 @@ check(
 check("El PDF pagina", rawPdf.includes("/Type /Page") || rawPdf.includes("/Type/Page"));
 check("El PDF lleva el titulo del formulario", pdfText.includes("Encuesta de satisfaccion 2026"));
 check("El PDF lleva el nombre de quien exporta", pdfText.includes("Ada Lovelace"));
+/* Igual que en Word: marca y rotulo salen del modelo, no de literales. */
+check(
+  "El PDF pinta la marca y el rotulo del modelo",
+  pdfText.includes(formModel.brand) && pdfText.includes(formModel.dashboardTag),
+  `${formModel.brand} / ${formModel.dashboardTag}`
+);
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * 9. La vista general tambien genera los tres
@@ -615,8 +699,16 @@ const FUENTE_TRADUCCIONES = fs.readFileSync(
    contexto solo para que una sonda lo lea: se lee el fuente, que es lo que va a
    los ojos del que lo escribe. */
 function clavesDe(idioma) {
-  const bloque = FUENTE_TRADUCCIONES.split(`\n  ${idioma}: {`)[1];
-  if (!bloque) throw new Error(`no encuentro el bloque ${idioma} en LanguageContext`);
+  /* El bloque se corta en el idioma siguiente: sin cortar, el mapa de `en`
+   * seguia hasta el final del fichero y las claves de `es` --con la misma
+   * sangria de cuatro espacios-- sobrescribian los valores en ingles. Asi
+   * "en" devolvia textos en espanol y una comprobacion en ingles podia
+   * pasar comparando espanol contra espanol. */
+  const inicio = FUENTE_TRADUCCIONES.indexOf(`\n  ${idioma}: {`);
+  if (inicio < 0) throw new Error(`no encuentro el bloque ${idioma} en LanguageContext`);
+  const resto = FUENTE_TRADUCCIONES.slice(inicio);
+  const corte = resto.slice(1).search(/\n  (?:en|es): \{/);
+  const bloque = corte >= 0 ? resto.slice(0, corte + 1) : resto;
   return new Map(
     [...bloque.matchAll(/^ {4}([A-Za-z_][A-Za-z0-9_]*):[ \t]*(.*?),?$/gm)].map((m) => [
       m[1],
@@ -707,6 +799,13 @@ const TRADUCIDO = [];
 function recorrer(modelo) {
   if (typeof modelo.title === "string") TRADUCIDO.push(["titulo", modelo.title]);
   if (typeof modelo.subtitle === "string") TRADUCIDO.push(["subtitulo", modelo.subtitle]);
+  /* Los campos de cabecera que pintan los tres generadores: marca, rotulo
+   * del panel, titulo de la hoja de resumen y de la de graficos. Si uno se
+   * quedara sin traducir, saldria la clave impresa en cada documento. */
+  if (typeof modelo.brand === "string") TRADUCIDO.push(["marca", modelo.brand]);
+  if (typeof modelo.dashboardTag === "string") TRADUCIDO.push(["rotuloPanel", modelo.dashboardTag]);
+  if (typeof modelo.summaryTitle === "string") TRADUCIDO.push(["tituloResumen", modelo.summaryTitle]);
+  if (typeof modelo.chartsTitle === "string") TRADUCIDO.push(["tituloGraficos", modelo.chartsTitle]);
   for (const m of modelo.meta || []) TRADUCIDO.push(["meta", m.label]);
   for (const s of modelo.sections) {
     if (s.title) TRADUCIDO.push([`${s.id}.titulo`, s.title]);
@@ -757,6 +856,226 @@ check(
   "La columna del formulario se nombra con su palabra",
   seccionTop?.columns?.[0]?.label === DICCIONARIO.es.get("form"),
   seccionTop?.columns?.[0]?.label
+);
+
+/* Los textos fijos de cabecera que antes escribian los generadores a mano
+ * ("Panel ejecutivo", "Dashboard ejecutivo", "CubaGob", los respaldos de
+ * hoja "Resumen"/"Graficos", el respaldo "Formly" y el nombre de archivo
+ * `estadisticas-…`): ahora nacen en el modelo desde `exportBrand` /
+ * `exportDashboard` / `exportSummary` / `exportCharts` / `insights`, y en
+ * cada idioma el documento dice su palabra. Se comprueba el texto de verdad
+ * en los dos idiomas, no solo que la clave exista. */
+check(
+  "En espanol la marca y el panel salen de sus claves",
+  modeloReal.brand === DICCIONARIO.es.get("exportBrand") &&
+    modeloReal.dashboardTag === DICCIONARIO.es.get("exportDashboard") &&
+    modeloReal.summaryTitle === DICCIONARIO.es.get("exportSummary"),
+  `${modeloReal.brand} / ${modeloReal.dashboardTag}`
+);
+check(
+  "En espanol el nombre de archivo es estadisticas-<fecha>",
+  /^estadisticas-\d{4}-\d{2}-\d{2}$/.test(modeloReal.filename),
+  modeloReal.filename
+);
+
+const tRealEn = (key) => DICCIONARIO.en.get(key) ?? DICCIONARIO.es.get(key) ?? key;
+const modeloEn = service.buildStatsModel({
+  scope: "overview",
+  insights: INSIGHTS,
+  user: USER,
+  t: tRealEn,
+  typeLabel: (type) => tRealEn(`field_${type}`),
+  language: "en",
+});
+check(
+  "En ingles la marca y el panel salen de sus claves",
+  modeloEn.brand === DICCIONARIO.en.get("exportBrand") &&
+    modeloEn.dashboardTag === DICCIONARIO.en.get("exportDashboard") &&
+    modeloEn.summaryTitle === DICCIONARIO.en.get("exportSummary"),
+  `${modeloEn.brand} / ${modeloEn.dashboardTag}`
+);
+check(
+  "En ingles el nombre de archivo es insights-<fecha>, no estadisticas",
+  /^insights-\d{4}-\d{2}-\d{2}$/.test(modeloEn.filename),
+  modeloEn.filename
+);
+
+/* Y la red de seguridad en el fuente: ningun generador vuelve a escribir un
+ * literal de idioma. Se buscan las formas entrecomilladas (un comentario que
+ * mencione CubaGob no cuenta: no se imprime en ningun documento). */
+const LITERALES_PROHIBIDOS = [
+  '"Panel ejecutivo"',
+  '"Dashboard ejecutivo"',
+  '"CubaGob"',
+  '"Formly"',
+  '"Resumen"',
+  '"Graficos"',
+  '"estadisticas"',
+  "`estadisticas-",
+  '"Formato de exportacion no soportado',
+];
+const literalesHallados = LITERALES_PROHIBIDOS.filter((literal) => FUENTE_SERVICIO.includes(literal));
+check(
+  "El servicio no lleva literales de idioma en los generadores",
+  literalesHallados.length === 0,
+  literalesHallados.join(", ")
+);
+
+/* Las etiquetas de pregunta que llegan GUARDADAS con el idioma con el que se
+ * creó el formulario: una plantilla crea el campo de provincia con «Province»
+ * (y el de municipio con «Municipality») aunque la app esté en español. En
+ * pantalla las resuelve `localizedStoredLabel` (QuestionChart) y el documento
+ * exportado tiene que decir lo mismo que la vista de la que sale; antes el
+ * modelo copiaba `q.label` tal cual y esos dos textos salían en inglés en los
+ * tres documentos. Se comprueba con el diccionario real en los dos idiomas,
+ * y tambien que una opción «Yes» escrita por el autor en una pregunta radio
+ * NO se traduce: solo se traducen las de `yes_no`, que el backend emite como
+ * dato canónico («Yes»/«No») sin mirar el idioma. */
+const ANALYTICS_ETIQUETAS = {
+  stats: { totalResponses: 10, views: 20, conversionRate: 50, completionRate: 90, avgCompletionTime: 30 },
+  timeline: [],
+  questions: [
+    {
+      id: "qe1",
+      label: "Province",
+      type: "province",
+      total: 8,
+      breakdown: [
+        { label: "La Habana", count: 5 },
+        { label: "Matanzas", count: 3 },
+      ],
+    },
+    {
+      id: "qe2",
+      label: "Municipality",
+      type: "municipality",
+      total: 8,
+      breakdown: [{ label: "Habana del Este", count: 8 }],
+    },
+    {
+      id: "qe3",
+      label: "¿Acepta los terminos?",
+      type: "yes_no",
+      total: 10,
+      breakdown: [
+        { label: "Yes", count: 7 },
+        { label: "No", count: 3 },
+      ],
+    },
+    {
+      id: "qe4",
+      label: "¿Que color prefiere?",
+      type: "radio",
+      total: 10,
+      breakdown: [
+        { label: "Yes", count: 4 },
+        { label: "Blue", count: 6 },
+      ],
+    },
+  ],
+};
+
+function modeloFormEtiquetas(tFn, language) {
+  return service.buildStatsModel({
+    scope: "form",
+    form: FORM,
+    analytics: ANALYTICS_ETIQUETAS,
+    user: USER,
+    t: tFn,
+    typeLabel: (type) => tFn(`field_${type}`),
+    language,
+  });
+}
+
+function filasPreguntas(modelo) {
+  return modelo.sections.find((s) => s.id === "questions")?.rows || [];
+}
+function opcionesPregunta(modelo, idPregunta) {
+  return modelo.sections.find((s) => s.id === `q-${idPregunta}`)?.rows?.map((r) => r.label) || [];
+}
+
+const formEtiquetasEs = modeloFormEtiquetas(tReal, "es");
+const filasEs = filasPreguntas(formEtiquetasEs);
+check(
+  "En espanol, «Province»/«Municipality» guardados salen como Provincia/Municipio",
+  filasEs[0]?.label === DICCIONARIO.es.get("field_province") &&
+    filasEs[1]?.label === DICCIONARIO.es.get("field_municipality"),
+  `${filasEs[0]?.label} / ${filasEs[1]?.label}`
+);
+check(
+  "En espanol, el titulo de la tabla de provincia tambien esta localizado",
+  formEtiquetasEs.sections.find((s) => s.id === "q-qe1")?.title === DICCIONARIO.es.get("field_province"),
+  formEtiquetasEs.sections.find((s) => s.id === "q-qe1")?.title
+);
+check(
+  "En espanol, las opciones Yes/No de una yes_no se traducen",
+  opcionesPregunta(formEtiquetasEs, "qe3").join("|") ===
+    `${DICCIONARIO.es.get("yes")}|${DICCIONARIO.es.get("no")}`,
+  opcionesPregunta(formEtiquetasEs, "qe3").join("|")
+);
+check(
+  "Una opcion «Yes» escrita por el autor en radio se respeta tal cual",
+  opcionesPregunta(formEtiquetasEs, "qe4").includes("Yes"),
+  opcionesPregunta(formEtiquetasEs, "qe4").join("|")
+);
+
+const formEtiquetasEn = modeloFormEtiquetas(tRealEn, "en");
+const filasEn = filasPreguntas(formEtiquetasEn);
+check(
+  "En ingles, las etiquetas guardadas de provincia/municipio salen en ingles",
+  filasEn[0]?.label === DICCIONARIO.en.get("field_province") &&
+    filasEn[1]?.label === DICCIONARIO.en.get("field_municipality"),
+  `${filasEn[0]?.label} / ${filasEn[1]?.label}`
+);
+check(
+  "En ingles, las opciones Yes/No de una yes_no salen en ingles",
+  opcionesPregunta(formEtiquetasEn, "qe3").join("|") ===
+    `${DICCIONARIO.en.get("yes")}|${DICCIONARIO.en.get("no")}`,
+  opcionesPregunta(formEtiquetasEn, "qe3").join("|")
+);
+
+/* Los navegadores de la vista general: el backend los emite en ingles
+ * («Chrome», «Other») y la pantalla los traduce con las claves `browser*`.
+ * El documento dice lo mismo que la vista, en la tabla y en el donut. */
+const INSIGHTS_NAVEGADORES = {
+  ...INSIGHTS,
+  devices: [
+    { label: "Chrome", value: 10 },
+    { label: "Other", value: 4 },
+  ],
+};
+const navegadoresEs = service.buildStatsModel({
+  scope: "overview",
+  insights: INSIGHTS_NAVEGADORES,
+  user: USER,
+  t: tReal,
+  typeLabel: (type) => tReal(`field_${type}`),
+  language: "es",
+});
+const navegadoresEn = service.buildStatsModel({
+  scope: "overview",
+  insights: INSIGHTS_NAVEGADORES,
+  user: USER,
+  t: tRealEn,
+  typeLabel: (type) => tRealEn(`field_${type}`),
+  language: "en",
+});
+const etiquetasNavegador = (modelo) =>
+  modelo.sections.find((s) => s.id === "devices")?.rows?.map((r) => r.label) || [];
+const porcionesNavegador = (modelo) =>
+  modelo.sections.find((s) => s.id === "chart-devices")?.data?.slices?.map((s) => s.label) || [];
+check(
+  "En espanol, «Other» sale como «Otro» en la tabla y en el donut de navegadores",
+  etiquetasNavegador(navegadoresEs).join("|") ===
+    `${DICCIONARIO.es.get("browserChrome")}|${DICCIONARIO.es.get("browserOther")}` &&
+    porcionesNavegador(navegadoresEs).join("|") === etiquetasNavegador(navegadoresEs).join("|"),
+  `${etiquetasNavegador(navegadoresEs).join("|")} / ${porcionesNavegador(navegadoresEs).join("|")}`
+);
+check(
+  "En ingles, «Other» sale como «Other» en los navegadores",
+  etiquetasNavegador(navegadoresEn).join("|") ===
+    `${DICCIONARIO.en.get("browserChrome")}|${DICCIONARIO.en.get("browserOther")}`,
+  etiquetasNavegador(navegadoresEn).join("|")
 );
 
 /* Los tipos de campo se declaran en `FIELD_DEFS`, que es la fuente que

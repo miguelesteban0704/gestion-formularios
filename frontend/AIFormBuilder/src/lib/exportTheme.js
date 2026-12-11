@@ -102,6 +102,25 @@ export const tint = (hex, weight = 0.9) => mix(hex, "#ffffff", weight);
 /** Oscurece hacia el negro. Base de los titulos de seccion. */
 export const shade = (hex, weight = 0.3) => mix(hex, "#000000", weight);
 
+/** Rampa secuencial monocroma de `from` a `to` en `n` pasos (n >= 1). */
+export function ramp(from, to, n) {
+  if (n <= 1) return [normalizeHex(from, DEFAULT_ACCENT)];
+  return Array.from({ length: n }, (_, i) => mix(from, to, i / (n - 1)));
+}
+
+/* Gris para «Otros» y pistas de graficos: nunca compite con la marca. */
+export const NEUTRAL_SERIES = "#94a3b8";
+export const TRACK = "#eef2f7";
+
+/**
+ * Colores de una serie categorica (donut, barras agrupadas): una rampa del tono
+ * profundo al claro de la propia marca, no un arcoiris. Asi los graficos salen
+ * siempre del mismo acento que la cuenta y no pelean con el resto del documento.
+ */
+export function seriesColors(palette, n) {
+  return ramp(palette.strong, palette.accent, Math.max(1, n));
+}
+
 /** Texto legible sobre `hex`. Delegado en la regla de contraste del proyecto. */
 export const inkOn = (hex) => checkOnAccent(hex);
 
@@ -231,5 +250,7 @@ export function buildPalette(accent) {
     muted: INK_MUTED,
     rule: RULE,
     paper: PAPER,
+    track: TRACK,
+    neutral: NEUTRAL_SERIES,
   };
 }

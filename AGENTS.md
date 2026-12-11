@@ -4,6 +4,186 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-11
 
+### Rendimiento: el acceso al panel es ~3,5× más rápido (bcryptjs 12 → 10, con migración)
+
+**Reporte:** «cuando un usuario ingresa las credenciales y le da al botón
+entrar se demora tanto en acceder al panel de gestión».
+
+**Medición antes de tocar:** `bcryptjs` (JS puro) a coste 12 —el que tenía
+`ROUNDS`— tardaba **~485 ms por comparación** en esta máquina (coste 11:
+~170 ms; coste 10: ~95 ms; cada punto son 2×). El login inexistente medido
+contra el backend corriendo: 349–603 ms. El resto de la ruta (lookup,
+sesión, auditoría) son milisegundos: el coste dominaba.
+
+**Cambio (backend, 3 archivos):**
+- `backend/utils/password.js` — `ROUNDS` 12 → 10, más `hashCost()` y
+  `needsRehash()`. Ojo: comparar lee el coste del hash guardado, así que
+  bajar el número a secas no acelera a ningún usuario existente.
+- `backend/controllers/localAuth.controller.js` — tras verificar la
+  contraseña, si el hash viene de otro coste se re-hashea en segundo plano
+  (fire-and-forget) vía el nuevo `updatePasswordHash`: el primer acceso tras
+  el despliegue paga el coste viejo **una** vez; los siguientes, el nuevo.
+  Además dejan de bloquear la respuesta el reset de intentos, la expulsión
+  de sesiones por rol y las auditorías del login. `createSession` sigue
+  awaited a propósito: `protect` valida la fila de sesión en cada petición
+  y el token no debe llegar antes de que exista.
+- `backend/repositories/user.repo.js` — `updatePasswordHash` (solo toca
+  `password_hash` y `password_set_at`).
+
+**Verificación:** instancia aislada en el puerto 8001 contra la misma BD,
+con un usuario desechable de hash a coste 12 (creado y borrado por la sonda
+temporal, ya retirada): login #1 1293 ms → hash migrado a 10 → login #2
+**374 ms**; inexistente 221 ms. `node --check` 0 en tocados · `test:mail`
+13/13 (zona no tocada). **Hay que reiniciar el backend** para cargar el
+cambio; el frontend no se toca.
+
+### Rendimiento: exportar estadísticas ~2-4× más rápido (charts sin supersampling)
+
+**Reporte:** «cuando le doy al botón de exportar en las estadísticas se
+demora tanto en descargar el documento».
+
+**Medición (arnés temporal en Chrome headless contra Vite, formulario
+sintético de 30 preguntas / 32 charts con datos distintos por pregunta):**
+dibujar los charts a SS=2 (1920 px de ancho) costaba 625 ms y generaba
+**7,13 MB de PNG**; XLSX 2440 ms / 6,59 MB, DOCX 1883 ms / 6,84 MB y
+**PDF 6423 ms** (jsPDF re-codifica cada PNG). Los tres documentos muestran
+los charts a 640–780 px: la mitad de la resolución era peso muerto en las
+tres fases caras (codificar, embeber, comprimir).
+
+**Cambio (solo frontend):** `src/lib/exportCharts.js` — `SS` 2 → 1: se
+dibuja a 960 px, que es lo que se incrusta. Sin cambios de formato ni de
+contenido; el `ratio` de cada imagen no cambia y la sonda de Node (sin
+canvas) ni se entera.
+
+**Verificación:** mismo arnés, después: charts 241 ms / 2,38 MB · XLSX
+1099 ms / 2,32 MB · DOCX 794 ms / 2,30 MB · PDF 1799 ms / 1,65 MB
+(−55 %…−72 % de tiempo). Arnés retirado tras medir. Puertas:
+`qa:export` 124/124 · `tsc` 0 · `lint` 0 en tocados · `build` 0 ·
+`qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes`
+124/2 (baseline). Sin reinicio de backend.
+
+### Exportaciones: Provincia/Municipio guardados en inglés ya se localizan
+
+**Reporte:** «siguen existiendo textos fijos como Provincia y Municipio que
+aparecen como Municipality y Province» en los documentos exportados.
+
+**Causa raíz:** no eran literales del generador, sino el `label` guardado en
+el formulario: las plantillas/IA crean el campo de provincia con «Province»
+y el de municipio con «Municipality», y al exportar el modelo copiaba
+`q.label` tal cual. En pantalla ya se resuelve con `localizedStoredLabel`
+(`QuestionChart`), pero la exportación no lo usaba — de ahí la asimetría.
+
+**Cambio (solo frontend):**
+- `exportService.js` — tres ayudantes en el modelo, con el mismo criterio que
+  la pantalla: `questionDisplayLabel` aplica `localizedStoredLabel(label,
+  type, t)` a la tabla resumen y a los títulos por pregunta;
+  `breakdownOptionLabel` traduce «Yes»/«No» solo en preguntas `yes_no` (el
+  backend los emite como dato canónico); `deviceDisplayLabel` traduce los
+  navegadores (`Chrome`…`Other` → `browser*`) en el donut y la tabla, como ya
+  hacen `Insights`/`EntityStats`. Una pregunta redactada por la persona y una
+  opción «Yes» escrita por el autor en una radio se respetan tal cual.
+- `qa/export-probe.js` (§11, +8 comprobaciones) — modelos reales es/en con
+  etiquetas guardadas «Province»/«Municipality», opciones yes_no y
+  navegadores «Chrome»/«Other»: el documento dice Provincia/Municipio, Sí/No
+  y Otro según el idioma activo.
+
+**Verificación:** `qa:export` 124/124 · `tsc` 0 · `lint` 0 errores en
+tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento
+preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio de backend.
+
+### Exportaciones: fuera los textos fijos de los documentos
+
+**Reporte:** «en los archivos que se exportan están apareciendo textos fijos
+que no están integrados en el LanguageContext». Con la app en inglés, los
+documentos salían mezclando español de literales del código.
+
+**Literales que había:** «Panel ejecutivo» (chip Excel), «Dashboard
+ejecutivo» (Word/PDF), «CubaGob» (cabeceras), respaldos de hoja
+«Resumen»/«Graficos», el nombre `estadisticas-<fecha>`, el autor «Formly»
+en metadatos y el error de formato no soportado del toast.
+
+**Cambio (solo frontend):**
+- `LanguageContext.jsx` — `exportBrand`, `exportDashboard` y
+  `exportUnsupportedFormat` en es/en. Se retiran 7 claves muertas del
+  bloque español (`Add`, `Empty`, …) que duplicaban a las `rank*` y
+  rompían la paridad (1198 = 1198 tras la limpieza).
+- `exportService.js` — el modelo gana `brand`, `dashboardTag` y
+  `summaryTitle` resueltos con `t()`; ningún generador conserva un literal
+  de idioma. El nombre de archivo sale de `t("insights")`
+  (`estadisticas-…` / `insights-…` según el idioma) y la píldora del PDF
+  mide su ancho con el texto ya traducido.
+- `qa/export-probe.js` — el lector de diccionarios de la sonda cortaba mal
+  el bloque `en` (los valores en español sobrescribían a los ingleses y
+  ocultaban el fallo); corregido, la §11 comprueba el modelo real en ambos
+  idiomas, que Excel/Word/PDF pintan esos campos y que el fuente no
+  contiene los literales antiguos.
+
+**Verificación:** `qa:export` 116/116 · `tsc` 0 · `lint` 0 errores en
+tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento
+preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio de backend.
+
+### Fix: exportar a Excel fallaba en el navegador (`ws.columns` null)
+
+**Reporte:** «No se pudieron exportar tus datos. Cannot read properties of
+null (reading 'forEach')» al exportar estadísticas.
+
+**Causa raíz (reproducida en Chrome headless):** solo Excel y solo en el
+navegador. ExcelJS deja `_columns = null` hasta la primera columna/celda; la
+hoja «Gráficos» del rediseño de exportación hacía `ws.columns.forEach` sin
+haber escrito nada. En Node no se veía porque sin canvas no hay charts ni
+hoja nueva.
+
+**Cambio (solo frontend, 1 archivo):** en `exportService.js` los anchos de
+la hoja de gráficos y de la portada se asignan con el setter
+`ws.columns = [...]`. De paso, la portada ya aplica los anchos a las 8
+columnas (las tarjetas KPI exteriores quedaban al ancho por defecto).
+
+**Verificación:** arnés temporal en Chrome (retirado): xlsx OK 281 KB con
+hojas portada+tablas+«Gráficos» y 3 imágenes; docx/pdf OK · `node --check` 0
+· `lint` 0 en el tocado · `qa:export` 107/107 · `build` 0. Sin reinicio de
+backend.
+
+### Exportación de estadísticas: rediseño premium con charts en Excel, Word y PDF
+
+**Objetivo (petición del usuario):** revisar el cambio sin commitear de
+`exportTheme.js` y rediseñar los tres documentos exportados dibujando charts
+modernos y premium en cada uno —incluido Excel—.
+
+**Lo que traía `exportTheme.js`:** 21 líneas sin commitear — `ramp()`
+monocroma, `seriesColors(palette, n)`, `NEUTRAL_SERIES`/`TRACK` y
+`palette.track`/`palette.neutral` — de las que ningún generador se servía
+todavía. El respaldo sin trackear `exportTheme-.js` (versión anterior) queda
+intacto.
+
+**Cambios (solo frontend, 4 archivos + 1 nuevo + sonda):**
+- `src/lib/exportCharts.js` (nuevo) — `renderChartPng()`: dibuja en canvas
+  (×2) y devuelve PNG, el único formato que aceptan ExcelJS/`docx`/jsPDF, así
+  el mismo chart se incrusta en los tres documentos. Tipos: área suave con
+  degradado y pico marcado (evolución diaria), barras horizontales con pista
+  y degradado por barra (desglose por pregunta y destacados; «Otros» en
+  gris) y donut con total al centro (dispositivos). Sin canvas devuelve
+  `null` y el documento conserva la tabla gemela.
+- `src/services/exportService.js` — el modelo gana `kind: "chart"`
+  emparejado con su tabla (título compartido). Excel: portada con tarjetas
+  KPI, chart de evolución en portada y hoja «Gráficos» con el resto. Word:
+  métricas como tarjetas KPI y charts como imagen. PDF: métricas como
+  tarjetas dibujadas y charts `addImage` con salto de página calculado.
+- `src/contexts/LanguageContext.jsx` — `exportCharts` es/en y, de paso, las
+  traducciones es de `recoverySentTitle/Body` (asimetría preexistente que
+  tumbaba la §11 de la sonda).
+- `qa/export-probe.js` — chequeos de paleta/charts del modelo y cuenta de
+  tablas sin los `chart`.
+
+**Contrato de datos intacto:** sin backend ni endpoints nuevos; los datos ya
+viajaban en `analytics`/`insights`. Sin canvas, los documentos salen como
+antes (solo tablas).
+
+**Verificación:** `qa:export` 107/107 · visual en Chrome headless (arnés
+temporal retirado; ajustado el techo del eje Y según la captura) · `tsc` 0 ·
+`lint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1
+congelamiento preexistente en `HomeHeroSection.jsx:418`) · `qa:routes` 124/2
+(baseline). No requiere reiniciar el backend.
+
 ### Estadísticas: la barra del tooltip de destacados se pinta el día real de las respuestas
 
 **Problema (reporte del usuario):** tras añadir el mes al tooltip, la barra

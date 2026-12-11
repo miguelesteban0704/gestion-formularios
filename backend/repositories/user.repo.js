@@ -221,6 +221,14 @@ export async function createLocalUser({ name, email, username, passwordHash, rol
   return mapUser(rows[0]);
 }
 
+/** Migración transparente del hash al coste vigente (solo toca el hash). */
+export async function updatePasswordHash(userId, passwordHash) {
+  await query(
+    `UPDATE users SET password_hash = $2, password_set_at = now() WHERE id = $1`,
+    [userId, passwordHash],
+  );
+}
+
 export async function setLocalPassword(userId, passwordHash) {
   await query(
     `UPDATE users SET password_hash = $2, password_set_at = now(),

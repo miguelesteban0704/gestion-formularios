@@ -1,8 +1,25 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 
-/** Coste calibrado para login interactivo sin castigar el event-loop. */
-const ROUNDS = 12;
+/** Coste calibrado para login interactivo sin castigar el event-loop.
+ *  bcryptjs es JS puro: a coste 12 la comparación tardaba ~0,5 s (medido en
+ *  esta máquina) y dominaba el tiempo de acceso; a coste 10 son ~0,1 s. Los
+ *  hashes ya guardados a 12 se migran solos al primer login tras el cambio
+ *  (ver `needsRehash` y `localLogin`): comparar lee el coste del propio hash,
+ *  así que bajar ROUNDS sin migrar no aceleraría a nadie. */
+const ROUNDS = 10;
+
+/** Coste embebido en un hash bcrypt (`$2b$12$…`); null si no es un hash. */
+export function hashCost(hash) {
+  const m = /^\$2[aby]\$(\d{2})\$/.exec(String(hash || ""));
+  return m ? Number(m[1]) : null;
+}
+
+/** ¿El hash viene de un coste distinto al vigente? (migración transparente) */
+export function needsRehash(hash) {
+  const cost = hashCost(hash);
+  return cost !== null && cost !== ROUNDS;
+}
 
 export async function hashPassword(plain) {
   if (!plain || String(plain).length < 8) {

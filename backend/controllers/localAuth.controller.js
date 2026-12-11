@@ -5,7 +5,7 @@ import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 import { signToken, generateJti, getTokenExpiryDate } from "../utils/token.js";
 import { absoluteExpiryFrom, maxConcurrentForRole } from "../utils/sessionPolicy.js";
-import { hashPassword, verifyPassword } from "../utils/password.js";
+import { hashPassword, verifyPassword, needsRehash } from "../utils/password.js";
 import { getClientIp, parseDeviceInfo } from "./auth.controller.js";
 import * as userRepo from "../repositories/user.repo.js";
 import * as sessionRepo from "../repositories/session.repo.js";
@@ -75,17 +75,23 @@ async function issueLocalSession(req, user) {
       expiresAt: getTokenExpiryDate(),
       absoluteExpiresAt,
     });
-    // Respetar el tope de sesiones concurrentes del rol: cierra las más
-    // antiguas conservando solo las permitidas.
-    const max = maxConcurrentForRole(user.role);
-    const evicted = await sessionRepo.deactivateOldestBeyond(user._id, max);
-    if (evicted > 0) {
-      await auditNow(req, "session.concurrent_evicted", { entityType: "user", entityId: user._id, evicted });
-    }
   } catch (e) {
     console.warn("[local-auth] no se pudo registrar la sesión:", e.message);
   }
-  await auditNow(req, "auth.local.login", { entityType: "user", entityId: user._id });
+  // La expulsión de sesiones viejas (tope por rol) y la auditoría no bloquean
+  // la respuesta: el cliente ya puede navegar al panel mientras terminan en
+  // segundo plano. createSession sí va awaited —`protect` valida la fila de
+  // sesión en cada petición y el token no debe llegar antes de que exista—.
+  sessionRepo
+    .deactivateOldestBeyond(user._id, maxConcurrentForRole(user.role))
+    .then((evicted) => {
+      if (evicted > 0) {
+        return auditNow(req, "session.concurrent_evicted", { entityType: "user", entityId: user._id, evicted });
+      }
+      return undefined;
+    })
+    .catch(() => {});
+  auditNow(req, "auth.local.login", { entityType: "user", entityId: user._id }).catch(() => {});
   const { passwordHash: _passwordHash, failedLoginAttempts: _attempts, lockedUntil: _locked, ...safeUser } = user;
   return { token, user: safeUser };
 }
@@ -239,7 +245,16 @@ export const localLogin = asyncHandler(async (req, res) => {
       lockedUntil ? "Cuenta bloqueada temporalmente, intenta más tarde" : "Credenciales inválidas",
     );
   }
-  await userRepo.resetLoginAttempts(user._id);
+  // No bloquean la respuesta: el reset de intentos y, si el hash venía de un
+  // coste anterior al vigente, su migración transparente. La contraseña ya
+  // está probada: este primer acceso paga el coste viejo una vez al comparar
+  // y los siguientes ya van al nuevo. Best-effort, nunca rompe el login.
+  userRepo.resetLoginAttempts(user._id).catch(() => {});
+  if (needsRehash(user.passwordHash)) {
+    hashPassword(password)
+      .then((hash) => userRepo.updatePasswordHash(user._id, hash))
+      .catch(() => {});
+  }
 
   /* La puerta manda: `/a/:slug` está atado a la entidad y al rol de SU URL de
      acceso (un enlace de gestor de entidad no admite a un gestor de
