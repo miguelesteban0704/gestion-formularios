@@ -125,17 +125,26 @@ function QuestionBody({ question }) {
   }
 
   /* ── Donut Prism para yes_no y conjuntos pequeños (≤ 4 opciones) ── */
+  const localizeBreakdownLabel = (d) => {
+    // El backend emite «Yes»/«No» canónicos; en pantalla se localiza igual que
+    // en el documento exportado (`t("yes")` / `t("no")`).
+    if (question.type === "yes_no") {
+      if (d.label === "Yes") return t("yes");
+      if (d.label === "No") return t("no");
+    }
+    return d.label;
+  };
   if (
     question.type === "yes_no" ||
     (!RATING_TYPES.includes(question.type) && question.type !== "number" && data.length <= 4)
   ) {
-    return <PrismDonut data={data.map((d) => ({ label: d.label, value: d.count }))} palette={PRISM_PALS} idBase={`q-${question.id}`} />;
+    return <PrismDonut data={data.map((d) => ({ label: localizeBreakdownLabel(d), value: d.count }))} palette={PRISM_PALS} idBase={`q-${question.id}`} />;
   }
 
   /* ── Barras horizontales Prism para conjuntos grandes / escalas / número ── */
   return (
     <div>
-      <PrismBars data={data.map((d) => ({ label: d.label, value: d.count }))} />
+      <PrismBars data={data.map((d) => ({ label: localizeBreakdownLabel(d), value: d.count }))} />
     </div>
   );
 }

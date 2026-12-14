@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
+import { isPublishedStatus } from "../lib/statsWindow.js";
+import { createRefreshScheduler } from "../lib/refreshScheduler.js";
 import { useForms } from "../hooks/useForms.js";
 import {
   Plus,
@@ -48,18 +50,22 @@ export default function Dashboard() {
 
   // SSE: refresca la lista compartida (conteos y rejilla) sin recargar la
   // página, en silencio (sin skeleton ni conteos a cero). El canal `general`
-  // cubre a todos los roles autenticados; el fallback de polling del hook
-  // mantiene la actualización si el EventSource se cae. `_fallbackPoll` se
-  // ignora para no duplicar el sondeo.
-  const lastStatsUpdate = useRef(0);
+  // cubre a todos los roles autenticados; el fallback de polling del hook y
+  // el resync al reconectar TAMBIÉN refrescan (antes se descartaban).
+  const dashboardSchedulerRef = useRef(null);
+  const reloadRef = useRef(reload);
+  useEffect(() => {
+    reloadRef.current = reload;
+  }, [reload]);
+  useEffect(() => {
+    const scheduler = createRefreshScheduler(() => reloadRef.current({ silent: true }), 900);
+    dashboardSchedulerRef.current = scheduler;
+    return () => scheduler.dispose();
+  }, []);
   useRealtimeStats({
     general: true,
-    onStatsUpdated: (eventData) => {
-      if (eventData?._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastStatsUpdate.current < 900) return;
-      lastStatsUpdate.current = now;
-      reload({ silent: true });
+    onStatsUpdated: () => {
+      dashboardSchedulerRef.current?.trigger();
     },
   });
 
@@ -67,7 +73,7 @@ export default function Dashboard() {
     const active = allForms.filter((f) => !f.isArchived);
     return {
       total: active.length,
-      published: active.filter((f) => f.status === "published").length,
+      published: active.filter((f) => isPublishedStatus(f.status)).length,
       draft: active.filter((f) => f.status === "draft").length,
       visibility: countFormVisibility(active),
       responses: active.reduce((s, f) => s + (f.responseCount || 0), 0),

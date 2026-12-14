@@ -18,6 +18,30 @@ export async function query(text, params = []) {
   return { rows: result.rows };
 }
 
+/**
+ * Ejecuta `fn(client)` dentro de una transacción: COMMIT si resuelve,
+ * ROLLBACK si lanza. El cliente queda libre en ambos caminos. Lo usan las
+ * mutaciones que tocan dos tablas a la vez (insertar/borrar una respuesta y
+ * ajustar `forms.response_count`) para que el contador desnormalizado nunca
+ * se desplace de las filas reales por un fallo entre ambas escrituras.
+ */
+export async function withTransaction(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const value = await fn(client);
+    await client.query("COMMIT");
+    return value;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function migrate() {
   await query(`CREATE EXTENSION IF NOT EXISTS pgcrypto;`);
 

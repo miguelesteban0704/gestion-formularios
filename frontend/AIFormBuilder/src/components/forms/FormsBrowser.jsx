@@ -1,9 +1,10 @@
-import { forwardRef, useCallback, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Search, FolderOpen } from "lucide-react";
 import { useForms } from "../../hooks/useForms.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
+import { isPublishedStatus } from "../../lib/statsWindow.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { Button } from "../ui/Button.jsx";
 import { Input } from "../ui/Input.jsx";
@@ -79,14 +80,14 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
   // la misma semántica que el servidor (título por subcadena sin distinción
   // de mayúsculas; archivados solo en su pestaña).
   const visibleForms = useMemo(() => {
-    let list = publishedOnly ? forms.filter((f) => f.status === "published") : forms;
+    let list = publishedOnly ? forms.filter((f) => isPublishedStatus(f.status)) : forms;
     if (isControlled && !guestMode) {
       const query = search.trim().toLowerCase();
       list = list.filter((f) => {
         if (query && !(f.title || "").toLowerCase().includes(query)) return false;
         switch (safeFilter) {
           case "published":
-            return !f.isArchived && f.status === "published";
+            return !f.isArchived && isPublishedStatus(f.status);
           case "draft":
             return !f.isArchived && f.status === "draft";
           case "favorites":
@@ -106,15 +107,11 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
   // no hay token y ya sondea `useForms`; el hook no conecta sin token igualmente.
   // Con fuente controlada el padre es el único suscriptor y refresca la lista
   // compartida: aquí ni se abre la conexión (`enabled: false`).
-  const lastStatsUpdate = useRef(0);
   useRealtimeStats({
     general: true,
     enabled: !isControlled,
-    onStatsUpdated: (eventData) => {
-      if (isControlled || guestMode || eventData?._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastStatsUpdate.current < 900) return;
-      lastStatsUpdate.current = now;
+    onStatsUpdated: () => {
+      if (isControlled || guestMode) return;
       reload();
     },
   });

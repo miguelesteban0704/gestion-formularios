@@ -412,9 +412,9 @@ export const publicAggregate = asyncHandler(async (req, res) => {
   }
   const totals = {
     forms: all.length,
-    responses: perForm.reduce((s, f) => s + f.responses, 0),
+    responses: sumPublicResponseCounts(all, counts),
     publicResponses: sumPublicResponseCounts(all, counts),
-    views: perForm.reduce((s, f) => s + f.views, 0),
+    views: all.reduce((s, f) => s + (f.views || 0), 0),
     publicForms: visibilityCounts.public,
     unlistedForms: visibilityCounts.unlisted,
     privateForms: visibilityCounts.private,

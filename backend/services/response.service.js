@@ -7,6 +7,13 @@ import { isQuestionVisible, isConsentDeclined } from "../utils/visibility.js";
 import { broadcast } from "../utils/realtime.js";
 import { emitStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
 import { validatePhone, countryFromPattern } from "../utils/phoneRules.js";
+import { withTransaction } from "../config/db.js";
+
+/** Un tiempo negativo o no numérico sesgaría la media a la baja; se sanea a entero >= 0. */
+export function sanitizeCompletionTime(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+}
 
 export async function submitResponse(
   slug,
@@ -69,6 +76,11 @@ export async function submitResponse(
   }
 
   const normalized = [];
+  /* Snapshot de visibles al enviar: qué preguntas VIO esta persona. La
+     analítica lo usa como denominador por pregunta (visible = contestada o
+     saltada; no vista = ni una cosa ni la otra). Sin snapshot, las respuestas
+     históricas cuentan contra las preguntas actuales del formulario. */
+  const visibleQuestionIds = [];
 
   /* Puerta de consentimiento: si la persona dijo que No, se guarda SOLO esa
      respuesta y no se exige nada más (ni siquiera lo obligatorio, que no llegó
@@ -89,6 +101,7 @@ export async function submitResponse(
        directo a la API. */
     if (!declined && !isQuestionVisible(q, answerById)) continue;
 
+    visibleQuestionIds.push(q.id);
     const value = answerById.get(q.id);
     const isEmpty =
       value === undefined ||
@@ -112,18 +125,24 @@ export async function submitResponse(
     });
   }
 
-  const response = await responseRepo.createResponse({
-    form: form._id,
-    answers: normalized,
-    completionTime,
-    meta: declined ? { ...meta, declined: true } : meta,
-    respondentSub,
-    respondentName,
-    respondentEmail,
-    respondentUsername,
-  });
-
-  await formRepo.incrementResponseCount(form._id, 1);
+  const safeCompletionTime = sanitizeCompletionTime(completionTime);
+  const mergedMeta = {
+    ...(meta || {}),
+    visibleQuestionIds,
+    ...(declined ? { declined: true } : {}),
+  };
+  const { response } = await withTransaction((client) =>
+    responseRepo.createResponseWithCounter(client, {
+      form: form._id,
+      answers: normalized,
+      completionTime: safeCompletionTime,
+      meta: mergedMeta,
+      respondentSub,
+      respondentName,
+      respondentEmail,
+      respondentUsername,
+    }),
+  );
   // Tiempo real: notifica a todos los suscritos a este formulario con exactitud
   try {
     broadcast(String(form._id), "response_created", {
@@ -251,8 +270,10 @@ export async function deleteResponse(responseId, actorOrId) {
 
   await getStatsForm(response.form, actorOrId);
   const formForStats = await formRepo.findFormById(response.form);
-  await responseRepo.deleteResponse(responseId);
-  await formRepo.incrementResponseCount(response.form, -1);
+  const { rowCount } = await withTransaction((client) =>
+    responseRepo.deleteResponseWithCounter(client, responseId),
+  );
+  if (!rowCount) return;
   try {
     broadcast(String(response.form), "response_deleted", { responseId, formId: String(response.form) });
     emitStatsUpdated({

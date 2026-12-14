@@ -110,9 +110,11 @@ export async function computeInsights(forms) {
   );
 
   const totalResponses = aggregate.totalResponses;
-  const published = forms.filter((f) => f.status === "published" && !f.isArchived).length;
+  const published = forms.filter(
+    (f) => ["published", "visible", "publico"].includes(f.status) && !f.isArchived,
+  ).length;
   const conversion = totalViews
-    ? Math.round((totalResponses / totalViews) * 100)
+    ? Math.max(0, Math.min(100, Math.round((totalResponses / totalViews) * 100)))
     : 0;
 
   // Selección de destacados primero: su serie diaria (con hora pico) se
@@ -150,7 +152,7 @@ export async function computeInsights(forms) {
       responses: f.realCount,
       views: f.views || 0,
       conversion: f.views
-        ? Math.round((f.realCount / f.views) * 100)
+        ? Math.max(0, Math.min(100, Math.round((f.realCount / f.views) * 100)))
         : 0,
       color: f.settings?.primaryColor || "#0c8b7c",
       history: buildTopFormHistory(hourlyByForm.get(f._id) || []),

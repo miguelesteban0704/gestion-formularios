@@ -122,14 +122,10 @@ export default function PublicStats() {
   useSpotlightHotkey(spotlightOpen, setSpotlightOpen);
 
   // SSE: actualización en tiempo real de estadísticas (canal general, super_admin).
-  const lastStatsUpdate = useRef(0);
+  // `_fallbackPoll` y `_resync` también refrescan.
   useRealtimeStats({
     general: true,
-    onStatsUpdated: (eventData) => {
-      if (eventData._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastStatsUpdate.current < 900) return;
-      lastStatsUpdate.current = now;
+    onStatsUpdated: () => {
       runSearch(entityId, visibility);
     },
   });

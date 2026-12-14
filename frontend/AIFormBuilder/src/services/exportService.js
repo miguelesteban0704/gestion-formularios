@@ -150,7 +150,12 @@ function num(value) {
 function pct(part, total) {
   const a = Number(part) || 0;
   const b = Number(total) || 0;
-  return `${b ? Math.round((a / b) * 100) : 0}%`;
+  if (!b) return "0%";
+  /* Un decimal, como la pantalla (`toFixed(1)`): redondear al entero hacía
+     que 1/3 saliera 33% en el documento y 33.3% en la vista. Se recorta el
+     `.0` final para no ensuciar los enteros exactos. */
+  const v = Math.round(((a / b) * 100) * 10) / 10;
+  return `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
 }
 
 function formatStamp(date, language) {
@@ -379,6 +384,7 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
         values: timeline.map((d) => Number(d.count) || 0),
       },
     });
+    let cumulative = 0;
     sections.push({
       id: "timeline",
       kind: "table",
@@ -387,12 +393,55 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
         { key: "date", label: t("exportDate"), weight: 2 },
         { key: "count", label: t("responses"), weight: 1, align: "right" },
         { key: "share", label: t("exportShare"), weight: 1, align: "right" },
+        { key: "cumulative", label: t("exportCumulative"), weight: 1, align: "right" },
       ],
-      rows: timeline.map((d) => ({
-        date: dayLabel(d.date, language),
-        count: num(d.count),
-        share: pct(d.count, totalResponses),
+      rows: timeline.map((d) => {
+        cumulative += Number(d.count) || 0;
+        return {
+          date: dayLabel(d.date, language),
+          count: num(d.count),
+          share: pct(d.count, totalResponses),
+          cumulative: num(cumulative),
+        };
+      }),
+    });
+  }
+
+  /* Dispositivos/navegadores de ESTE formulario (`analytics.devices`): la
+     pantalla los pinta en Analytics y el documento los omitía. */
+  const formDevices = analytics?.devices || [];
+  if (formDevices.length) {
+    const deviceTotal = formDevices.reduce((s, d) => s + (Number(d.value) || 0), 0);
+    sections.push({
+      id: "devices",
+      kind: "table",
+      title: t("devices"),
+      columns: [
+        { key: "label", label: t("exportDevice"), weight: 3 },
+        { key: "value", label: t("exportSessions"), weight: 1, align: "right" },
+        { key: "share", label: t("exportShare"), weight: 1, align: "right" },
+      ],
+      rows: formDevices.map((d) => ({
+        label: deviceDisplayLabel(d.label, t),
+        value: num(d.value),
+        share: pct(d.value, deviceTotal),
       })),
+    });
+  }
+
+  /* Encuestados IDP verificados: la pantalla los lista; el documento al
+     menos declara cuántos hay (sin volcar identidades en el anexo). */
+  const respondents = analytics?.respondents || [];
+  if (respondents.length) {
+    sections.push({
+      id: "respondents",
+      kind: "kv",
+      title: t("idpRespondents"),
+      columns: [
+        { key: "label", label: t("exportMetric"), weight: 3 },
+        { key: "value", label: t("exportValue"), weight: 2, align: "right" },
+      ],
+      rows: [{ label: t("idpRespondents"), value: num(respondents.length) }],
     });
   }
 
@@ -405,12 +454,18 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
         { key: "label", label: t("exportQuestion"), weight: 5 },
         { key: "type", label: t("exportType"), weight: 2 },
         { key: "total", label: t("responses"), weight: 1, align: "right" },
+        { key: "skipped", label: t("exportSkipped"), weight: 1, align: "right" },
         { key: "coverage", label: t("exportCoverage"), weight: 1, align: "right" },
       ],
+      /* `total` = contestadas (misma cifra que encabeza cada tarjeta en
+         pantalla); antes el resumen ponía el total de la encuesta y la
+         cobertura salía con otro denominador. `skipped` cuadra la cuenta:
+         contestadas + sin responder = respuestas que vieron la pregunta. */
       rows: questions.map((q) => ({
         label: questionDisplayLabel(q, t),
         type: typeLabel(q.type),
-        total: num(q.responses ?? q.total),
+        total: num(q.total),
+        skipped: num(q.skipped ?? Math.max(0, (q.responses ?? totalResponses) - (q.total || 0))),
         coverage: pct(q.total, q.responses ?? totalResponses),
       })),
     });
@@ -423,6 +478,35 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
     const label = questionDisplayLabel(q, t);
     if (Array.isArray(q.breakdown) && q.breakdown.length) {
       const isRank = q.breakdown.some((b) => b.averageRank != null);
+      const hasAverageScore = q.breakdown.some((b) => b.averageScore != null);
+      const hasAverage = q.average != null;
+      /* Denominador ÚNICO con la pantalla: contestadas + sin responder (los
+         que vieron la pregunta). Con `q.total` (solo contestadas) una opción
+         con 4 de 8 contestadas de 10 envíos salía 50% en el documento y 40%
+         en pantalla. */
+      const denom =
+        q.skipped != null ? (Number(q.total) || 0) + (Number(q.skipped) || 0) : q.responses ?? q.total;
+      const skippedCount = Number(q.skipped) || 0;
+      const optionRows = [
+        ...q.breakdown.map((b) => ({
+          label: breakdownOptionLabel(q, b, t),
+          count: num(b.count),
+          share: pct(b.count, denom),
+          averageRank: b.averageRank != null ? String(b.averageRank) : "",
+          averageScore: b.averageScore != null ? String(b.averageScore) : "",
+        })),
+        ...(skippedCount > 0
+          ? [
+              {
+                label: t("exportSkipped"),
+                count: num(skippedCount),
+                share: pct(skippedCount, denom),
+                averageRank: "",
+                averageScore: "",
+              },
+            ]
+          : []),
+      ];
       /* Barras ordenadas de mayor a menor: el patron de respuesta se ve de un
        * vistazo y la tabla gemela conserva el orden original del dato. */
       sections.push({
@@ -437,7 +521,7 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
             .map((b) => ({
               label: breakdownOptionLabel(q, b, t),
               value: Number(b.count) || 0,
-              valueText: `${num(b.count)} · ${pct(b.count, q.total)}`,
+              valueText: `${num(b.count)} · ${pct(b.count, denom)}`,
             })),
         },
       });
@@ -452,12 +536,16 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
           ...(isRank
             ? [{ key: "averageRank", label: t("exportAverageRank"), weight: 1, align: "right" }]
             : []),
+          ...(hasAverageScore
+            ? [{ key: "averageScore", label: t("exportAverage"), weight: 1, align: "right" }]
+            : []),
+          ...(hasAverage
+            ? [{ key: "average", label: t("exportAverage"), weight: 1, align: "right" }]
+            : []),
         ],
-        rows: q.breakdown.map((b) => ({
-          label: breakdownOptionLabel(q, b, t),
-          count: num(b.count),
-          share: pct(b.count, q.total),
-          averageRank: b.averageRank != null ? String(b.averageRank) : "",
+        rows: optionRows.map((r, i) => ({
+          ...r,
+          ...(hasAverage && i === 0 ? { average: String(q.average) } : hasAverage ? { average: "" } : {}),
         })),
       });
     }
@@ -471,11 +559,17 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
           { key: "index", label: "#", weight: 1 },
           { key: "text", label: t("exportSample"), weight: 8 },
         ],
-        rows: q.samples.slice(0, MAX_SAMPLES).map((raw, i) => {
-          const text = String(raw);
-          const clipped = text.length > MAX_SAMPLE_LEN ? `${text.slice(0, MAX_SAMPLE_LEN)}...` : text;
-          return { index: String(i + 1), text: clipped };
-        }),
+        rows: [
+          ...q.samples.slice(0, MAX_SAMPLES).map((raw, i) => {
+            const text = String(raw);
+            const clipped = text.length > MAX_SAMPLE_LEN ? `${text.slice(0, MAX_SAMPLE_LEN)}...` : text;
+            return { index: String(i + 1), text: clipped };
+          }),
+          /* Aviso de truncamiento: sin él, 20 respuestas abiertas parecían 8. */
+          ...(q.samples.length > MAX_SAMPLES
+            ? [{ index: "…", text: `(${q.samples.length} · ${t("exportSamples")}: ${MAX_SAMPLES})` }]
+            : []),
+        ],
       });
     }
   }
@@ -591,6 +685,38 @@ function modelFromOverview({ insights, meta, t, language, day }) {
     });
   }
 
+  /* Mapa de calor (día × hora) tal como lo pinta la pantalla: antes el
+     documento general lo omitía aunque el payload ya lo traía. */
+  const heatmap = insights?.heatmap || [];
+  if (heatmap.length) {
+    const weekdayName = (day) => {
+      try {
+        return new Intl.DateTimeFormat(language || "es", { weekday: "long", timeZone: "UTC" }).format(
+          new Date(Date.UTC(2024, 0, 7 + Number(day))),
+        );
+      } catch {
+        return String(day);
+      }
+    };
+    sections.push({
+      id: "heatmap",
+      kind: "table",
+      title: t("busiestDays"),
+      columns: [
+        { key: "day", label: t("exportDate"), weight: 2 },
+        { key: "hour", label: t("time"), weight: 1, align: "right" },
+        { key: "count", label: t("responses"), weight: 1, align: "right" },
+      ],
+      rows: [...heatmap]
+        .sort((a, b) => a.day - b.day || a.hour - b.hour)
+        .map((h) => ({
+          day: weekdayName(h.day),
+          hour: `${h.hour}:00`,
+          count: num(h.count),
+        })),
+    });
+  }
+
   if (topForms.length) {
     sections.push({
       id: "chart-topForms",
@@ -615,13 +741,21 @@ function modelFromOverview({ insights, meta, t, language, day }) {
         { key: "title", label: t("form"), weight: 5 },
         { key: "status", label: t("exportStatus"), weight: 2 },
         { key: "responses", label: t("responses"), weight: 1, align: "right" },
+        { key: "share", label: t("exportShare"), weight: 1, align: "right" },
         { key: "views", label: t("totalViews"), weight: 1, align: "right" },
         { key: "conversion", label: t("conversion"), weight: 1, align: "right" },
       ],
       rows: topForms.map((f) => ({
         title: f.title || "—",
-        status: f.status === "published" ? t("published") : t("drafts"),
+        /* Publicado incluye los estados legados (`visible`/`publico`); un
+           borrador archivado no es simplemente «borrador» a secas. */
+        status: f.isArchived
+          ? t("statusArchived")
+          : ["published", "visible", "publico"].includes(f.status)
+            ? t("published")
+            : t("drafts"),
         responses: num(f.responses),
+        share: pct(f.responses, totalResponses),
         views: num(f.views),
         conversion: `${f.conversion ?? 0}%`,
       })),

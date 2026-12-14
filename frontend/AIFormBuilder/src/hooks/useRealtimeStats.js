@@ -48,17 +48,16 @@ export function useRealtimeStats({
     // `enabled=false`: el padre ya mantiene la suscripción y refresca la
     // fuente compartida; aquí ni siquiera se abre el EventSource.
     if (!enabled) return;
-    // No conectar si no hay token (usuario no autenticado)
-    const token = getToken();
-    if (!token) return;
+    // No conectar si no hay token (usuario no autenticado). El token se
+    // relee en CADA connect(): tras un refresh de sesión el viejo ya no
+    // sirve y reconectar con él caería en 401 en bucle.
+    if (!getToken()) return;
 
     let es = null;
     let pollId = null;
     let closed = false;
     let retryMs = 1500;
-
-    const base = getResolvedApiBase();
-    const url = `${base}/events/stats?token=${encodeURIComponent(token)}`;
+    let hasOpened = false;
 
     const startPollingFallback = () => {
       if (pollId) clearInterval(pollId);
@@ -69,6 +68,23 @@ export function useRealtimeStats({
 
     const connect = () => {
       if (closed) return;
+      // Cierra la conexión anterior antes de abrir otra: reconectar sin
+      // cerrar duplicaba EventSources y los avisos llegaban dos veces.
+      if (es) {
+        try { es.close(); } catch {}
+        es = null;
+      }
+      if (pollId) {
+        clearInterval(pollId);
+        pollId = null;
+      }
+      const token = getToken();
+      if (!token) {
+        startPollingFallback();
+        return;
+      }
+      const base = getResolvedApiBase();
+      const url = `${base}/events/stats?token=${encodeURIComponent(token)}`;
       try {
         es = new EventSource(url);
       } catch (err) {
@@ -113,6 +129,14 @@ export function useRealtimeStats({
           clearInterval(pollId);
           pollId = null;
         }
+        // Resync al (re)conectar: lo que pasó mientras el SSE estaba caído
+        // no se reemite; sin esto la pantalla quedaba vieja hasta el próximo
+        // evento. La primera apertura no hace falta (la carga inicial ya
+        // trajo los datos), pero es inofensiva si el consumidor deduplica.
+        if (hasOpened) {
+          onStatsUpdatedRef.current?.({ _resync: true });
+        }
+        hasOpened = true;
       };
     };
 

@@ -372,7 +372,24 @@ check(
 );
 
 const sampleSection = formModel.sections.find((s) => s.id === "s-q3");
-check("Las respuestas abiertas se limitan a 8 filas", sampleSection.rows.length === 8, `hay ${sampleSection?.rows.length}`);
+check(
+  "Las respuestas abiertas se limitan a 8 filas mas aviso de truncamiento",
+  sampleSection.rows.length === 9 && sampleSection.rows[8].index === "…",
+  `hay ${sampleSection?.rows.length}`
+);
+const summaryQ = formModel.sections.find((s) => s.id === "questions");
+check(
+  "El resumen usa contestadas (q.total) y declara las sin responder",
+  summaryQ?.columns.some((c) => c.key === "skipped") &&
+    summaryQ.rows[0].total === String(ANALYTICS.questions[0].total),
+  summaryQ?.rows[0]?.total
+);
+const ratingQ = formModel.sections.find((s) => s.id === "q-q4");
+check(
+  "La media de la valoracion viaja al documento",
+  ratingQ?.columns.some((c) => c.key === "average") && ratingQ.rows[0].average === String(ANALYTICS.questions[3].average),
+  ratingQ?.columns.map((c) => c.key).join(",")
+);
 check(
   "Cada respuesta abierta se recorta",
   sampleSection.rows.every((r) => r.text.length <= 165),

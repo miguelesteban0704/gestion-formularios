@@ -4,6 +4,20 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-14
 
+### Estadísticas: paridad 100% pantalla ↔ backend ↔ Excel/Word/PDF
+
+**Reporte:** «revisa al detalle todas las páginas de estadísticas y todos los datos de formularios; corrige cualquier discrepancia y refleja la información actualizada correctamente en Excel, Word y PDF».
+
+**Causas raíz:** (1) el fallback SSE (`_fallbackPoll`) se descartaba en todos los consumidores y el hook no resincronizaba al reconectar ni releía el token; (2) alcances divergentes (super_admin incluía `unlisted` en el agregado pero lo vetaba en el detalle; archivados alcanzables por slug; `visibility` NULL excluida por `<>` sin COALESCE); (3) `response_count` se ajustaba fuera de transacción y el borrado podía descontar sin fila; (4) sin snapshot de visibles, `skipped`/finalización castigaban preguntas nunca vistas y duplicados por envío contaban doble; (5) la exportación usaba otro denominador (`q.total`) que la pantalla, omitía «Sin responder», medias, dispositivos por formulario, acumulada y el heatmap.
+
+**Cambio (frontend + backend):**
+- Backend — `withTransaction` (db.js) para insertar/borrar respuesta + contador (`rowCount`); `visibleQuestionIds` en `meta` al enviar y `completionTime` saneado; `buildQuestionAnalytics` deduplica por envío y calcula `skipped` sobre lo visible; `computeCompletionRate` exportada con denominador snapshot; conversión con clamp 0–100; archivados fuera de `findPublishedBySlug`/`incrementViews`; `emitFormStatsChanged` en vista/publicar/visibilidad/archivar/borrar/duplicar/crear; `canSeeStats` super_admin = no privado; `publicAggregate` con denominador único (`sumPublicResponseCounts(all, counts)`).
+- Frontend — `useRealtimeStats` relee token por `connect()`, cierra la anterior y emite `_resync` al reconectar tras caída; consumidores ya no descartan `_fallbackPoll` (Insights/EntityStats/Dashboard con `createRefreshScheduler` con trailing, Inbox suscrito); `responsesDeltaNatural` (ventanas naturales de 7 días) e `isPublishedStatus` (legados `visible`/`publico`) en `lib/statsWindow.js`; filtro `archived` de EntityForms por `isArchived`; `message` fuera del conteo de finalización; Sí/No localizado en `QuestionChart`.
+- Exportación — denominador único (contestadas + sin responder) con fila «Sin responder», columna de promedio (media y `averageScore`), dispositivos y encuestados IDP por formulario, acumulada diaria, heatmap día×hora en la vista general, cuota y estado real en destacados, porcentaje a 1 decimal y aviso de truncamiento de muestras. Claves `exportAverage`/`exportSkipped`/`exportCumulative`/`statusArchived` es/en.
+- Pruebas nuevas: `backend/qa/stats-parity.test.js` (9) y `frontend/.../qa/stats-realtime-parity.test.js` (9); `qa/export-probe.js` ampliado a 126.
+
+**Verificación:** backend focalizado 37/37 · frontend focalizado 34/34 · `qa:export` 126/126 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend.**
+
 ### Auditoría: Reconectar recarga la Bitácora completa (y el SSE ya trae el Actor)
 
 **Reporte:** «cuando gestiono algún elemento la tabla se actualiza pero en Actor sale "Usuario no identificado / Sistema" y solo se arregla recargando; Reconectar no cambia nada. Quiero que Reconectar cargue solo la tabla, como una recarga de página».

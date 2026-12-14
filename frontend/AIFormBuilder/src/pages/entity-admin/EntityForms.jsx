@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
 import {
@@ -102,14 +102,9 @@ export default function EntityForms() {
   // SSE: actualización en tiempo real de estadísticas (canal de entidad).
   // `user.entityId` es el UUID que el backend usa en `entity:{entityId}` (igual
   // que en EntityStats), así el filtro del hook coincide con el evento.
-  const lastStatsUpdate = useRef(0);
   useRealtimeStats({
     entityId: user?.entityId,
-    onStatsUpdated: (eventData) => {
-      if (eventData._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastStatsUpdate.current < 900) return;
-      lastStatsUpdate.current = now;
+    onStatsUpdated: () => {
       loadForms();
     },
   });
@@ -130,10 +125,16 @@ export default function EntityForms() {
   }, [forms]);
 
   // Estado y visibilidad se filtran sobre lo cargado (sin ir al servidor).
+  // «archived» no es un status: archivar es `isArchived`, así que filtrar por
+  // `f.status !== "archived"` dejaba la pestaña siempre vacía.
   const filtered = useMemo(() => {
     return forms.filter((f) => {
-      if (status && f.status !== status) return false;
-      if (visibility && f.visibility !== visibility) return false;
+      if (status === "archived") {
+        if (!f.isArchived) return false;
+      } else if (status) {
+        if (f.status !== status || f.isArchived) return false;
+      }
+      if (visibility && (f.visibility || "public") !== visibility) return false;
       return true;
     });
   }, [forms, status, visibility]);

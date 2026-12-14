@@ -84,7 +84,7 @@ export async function listResponsesByForm(formId) {
  */
 export async function listAnswerRowsByForm(formId) {
   const { rows } = await query(
-    `SELECT answers, completion_time, respondent_sub, respondent_name,
+    `SELECT answers, completion_time, meta, respondent_sub, respondent_name,
             respondent_email, respondent_username, submitted_at
      FROM responses WHERE form = $1 ORDER BY submitted_at DESC`,
     [formId],
@@ -92,6 +92,7 @@ export async function listAnswerRowsByForm(formId) {
   return rows.map((row) => ({
     answers: row.answers || [],
     completionTime: row.completion_time,
+    meta: row.meta || {},
     respondentSub: row.respondent_sub || null,
     respondentName: row.respondent_name || null,
     respondentEmail: row.respondent_email || null,
@@ -136,6 +137,54 @@ export async function findResponseById(id) {
 
 export async function deleteResponse(id) {
   await query(`DELETE FROM responses WHERE id = $1`, [id]);
+}
+
+/**
+ * Inserta la respuesta y suma 1 a `forms.response_count` en la MISMA
+ * transacción (`client` viene de `withTransaction`). Si la segunda escritura
+ * falla, la primera se revierte: el contador nunca queda por encima de las
+ * filas reales.
+ */
+export async function createResponseWithCounter(client, { form, answers, completionTime, meta, respondentSub, respondentName, respondentEmail, respondentUsername }) {
+  const { rows } = await client.query(
+    `INSERT INTO responses (form, answers, completion_time, meta, respondent_sub, respondent_name, respondent_email, respondent_username, is_anonymous)
+     VALUES ($1, $2::jsonb, $3, $4::jsonb, $5, $6, $7, $8, $9) RETURNING *`,
+    [
+      form,
+      JSON.stringify(answers || []),
+      completionTime || 0,
+      JSON.stringify(meta || {}),
+      respondentSub || null,
+      respondentName || null,
+      respondentEmail || null,
+      respondentUsername || null,
+      respondentSub ? false : true,
+    ],
+  );
+  const upd = await client.query(
+    `UPDATE forms SET response_count = response_count + 1 WHERE id = $1`,
+    [form],
+  );
+  return { response: mapResponse(rows[0]), counterRowCount: upd.rowCount };
+}
+
+/**
+ * Borra la respuesta y resta 1 SOLO si la fila existía (`rowCount`): un
+ * doble borrado concurrente no puede dejar el contador en negativo ni
+ * descuadrado. Misma transacción que la inserción.
+ */
+export async function deleteResponseWithCounter(client, id) {
+  const del = await client.query(`DELETE FROM responses WHERE id = $1 RETURNING form`, [id]);
+  const formId = del.rows[0]?.form || null;
+  let counterRowCount = 0;
+  if (formId) {
+    const upd = await client.query(
+      `UPDATE forms SET response_count = GREATEST(response_count - 1, 0) WHERE id = $1`,
+      [formId],
+    );
+    counterRowCount = upd.rowCount;
+  }
+  return { deletedFormId: formId, rowCount: del.rowCount, counterRowCount };
 }
 
 export async function timelineByForms(formIds) {

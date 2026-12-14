@@ -25,6 +25,8 @@ import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
 import { PageHeader } from "../Insights.jsx";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
+import { responsesDeltaNatural } from "../../lib/statsWindow.js";
+import { createRefreshScheduler } from "../../lib/refreshScheduler.js";
 
 /* Mismo diferido que en Insights: los KPIs pintan sin descargar Recharts. */
 const PrismHeatmap = lazy(() => import("../../components/analytics/PrismHeatmap.jsx"));
@@ -53,7 +55,6 @@ export default function EntityStats() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState("Day");
-  const lastEntityStatsUpdate = useRef(0);
   const inflightRef = useRef(null);
 
   /* Petición deduplicada (StrictMode en dev y avisos SSE seguidos). */
@@ -89,15 +90,18 @@ export default function EntityStats() {
     fetchEntityStats().finally(() => setLoading(false));
   }, [isAuthenticated, authLoading, fetchEntityStats]);
 
-  // SSE para actualización de stats de entidad en tiempo real
+  // SSE para actualización de stats de entidad en tiempo real (incluye el
+  // fallback de polling y el resync al reconectar: refrescan, no se descartan).
+  const entityStatsSchedulerRef = useRef(null);
+  useEffect(() => {
+    const scheduler = createRefreshScheduler(() => fetchEntityStats(), 900);
+    entityStatsSchedulerRef.current = scheduler;
+    return () => scheduler.dispose();
+  }, [fetchEntityStats]);
   useRealtimeStats({
     entityId,
-    onStatsUpdated: (eventData) => {
-      if (eventData._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastEntityStatsUpdate.current < 900) return;
-      lastEntityStatsUpdate.current = now;
-      fetchEntityStats();
+    onStatsUpdated: () => {
+      entityStatsSchedulerRef.current?.trigger();
     },
   });
 
@@ -106,13 +110,10 @@ export default function EntityStats() {
     [data, range],
   );
 
-  const responsesDelta = useMemo(() => {
-    const tl = data?.timeline || [];
-    const recent = tl.slice(-7).reduce((s, x) => s + x.count, 0);
-    const prev = tl.slice(-14, -7).reduce((s, x) => s + x.count, 0);
-    if (!prev) return recent ? 100 : 0;
-    return Math.round(((recent - prev) / prev) * 100);
-  }, [data]);
+  const responsesDelta = useMemo(
+    () => responsesDeltaNatural(data?.timeline || []),
+    [data],
+  );
 
   // Traducir los nombres de navegador al idioma activo (incluye "Other" → "Otro")
   const devices = data?.devices || [];

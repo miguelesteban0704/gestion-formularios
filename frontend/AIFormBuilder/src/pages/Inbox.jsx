@@ -21,6 +21,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { insightsApi } from "../services/index.js";
+import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
 import { useDebounce } from "../hooks/useDebounce.js";
 import { RespondentCard } from "../components/responses/RespondentCard.jsx";
 import { cn, formatDate, formatDuration, initials } from "../lib/utils.js";
@@ -44,6 +45,14 @@ export default function Inbox() {
   const search = useDebounce(searchInput, 300);
   const [formFilter, setFormFilter] = useState("all");
   const [active, setActive] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // En vivo: una respuesta nueva recarga la bandeja (con la búsqueda actual)
+  // sin recargar la página. Incluye fallback/resync del hook.
+  useRealtimeStats({
+    enabled: isAuthenticated,
+    onStatsUpdated: () => setRefreshTick((n) => n + 1),
+  });
 
   useEffect(() => {
     if (authLoading) {
@@ -61,7 +70,7 @@ export default function Inbox() {
       .then((d) => setResponses(d.responses))
       .catch((err) => toast.error(err.message))
       .finally(() => setLoading(false));
-  }, [search, isAuthenticated, authLoading]);
+  }, [search, isAuthenticated, authLoading, refreshTick]);
 
   // Limpieza inmediata al cerrar sesión
   useEffect(() => {

@@ -78,7 +78,7 @@ export async function findFormById(id) {
 
 export async function findPublishedBySlug(slug) {
   const { rows } = await query(
-    `SELECT * FROM forms WHERE slug = $1 AND status IN ('published', 'visible', 'publico')`,
+    `SELECT * FROM forms WHERE slug = $1 AND status IN ('published', 'visible', 'publico') AND is_archived = false`,
     [slug],
   );
   return mapForm(rows[0]);
@@ -201,16 +201,18 @@ export async function updateFormLogo(id, logoUrl, updatedBy = null) {
 
 export async function incrementViews(slug) {
   const { rows } = await query(
-    `UPDATE forms SET views = views + 1 WHERE slug = $1 AND status IN ('published', 'visible', 'publico')
-     RETURNING status, visibility, is_archived`,
+    `UPDATE forms SET views = views + 1 WHERE slug = $1 AND status IN ('published', 'visible', 'publico') AND is_archived = false
+     RETURNING id, status, visibility, is_archived, entity_id`,
     [slug],
   );
   const form = rows[0];
   return form
     ? {
+        _id: form.id,
         status: form.status,
         visibility: form.visibility,
         isArchived: form.is_archived,
+        entityId: form.entity_id,
       }
     : null;
 }
@@ -296,7 +298,7 @@ export async function listPublishedForStats({ listedOnly = false } = {}) {
     "is_archived = false",
     "COALESCE(visibility, 'public') <> 'private'",
   ];
-  if (listedOnly) where.push("visibility <> 'unlisted'");
+  if (listedOnly) where.push("COALESCE(visibility, 'public') <> 'unlisted'");
   const { rows } = await query(
     `${STATS_SELECT} WHERE ${where.join(" AND ")}
      ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST`,
@@ -328,7 +330,7 @@ export async function listPublishedForGuests({ search = "", entityId = "", visib
     "f.is_archived = false",
   ];
   const params = [];
-  if (listedOnly) where.push("f.visibility <> 'unlisted'", "f.visibility <> 'private'");
+  if (listedOnly) where.push("COALESCE(f.visibility, 'public') <> 'unlisted'", "COALESCE(f.visibility, 'public') <> 'private'");
   if (search.trim()) {
     params.push(`%${search.trim()}%`);
     where.push(`(f.title ILIKE $${params.length} OR f.description ILIKE $${params.length})`);

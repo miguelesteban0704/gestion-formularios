@@ -112,11 +112,12 @@ export default function Analytics() {
     onDeleted: refreshAnalytics,
   });
 
-  // SSE para actualización de stats en tiempo real (sin polling)
+  // SSE para actualización de stats en tiempo real. El fallback `_fallbackPoll`
+  // y el `_resync` al reconectar también refrescan (antes se descartaban y la
+  // página quedaba vieja si el EventSource se caía).
   useRealtimeStats({
     formId: id,
-    onStatsUpdated: (eventData) => {
-      if (eventData._fallbackPoll) return;
+    onStatsUpdated: () => {
       refreshAnalytics();
     },
   });
@@ -168,7 +169,7 @@ export default function Analytics() {
   const questions = analytics?.questions || [];
   const hasData = stats.totalResponses > 0;
   const answerableQuestions = (form?.questions || []).filter(
-    (question) => !["section", "heading", "paragraph", "image"].includes(question.type)
+    (question) => !["section", "heading", "paragraph", "image", "message"].includes(question.type)
   ).length;
 
   return (

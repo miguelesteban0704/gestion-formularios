@@ -12,7 +12,7 @@ export async function getFormAnalytics(formId, actorOrId) {
  * La puerta de visibilidad vive aquí: lo privado nunca sale por este camino.
  */
 export async function getPublicFormAnalytics(form) {
-  if (!form || (form.visibility || "public") === "private") {
+  if (!form || form.isArchived || (form.visibility || "public") === "private") {
     const { ApiError } = await import("../utils/ApiError.js");
     throw ApiError.notFound("This form is not available");
   }
@@ -38,7 +38,9 @@ async function computeForForm(form) {
 
   const totalResponses = responses.length;
   const views = form.views || 0;
-  const conversionRate = views ? Math.round((totalResponses / views) * 100) : 0;
+  const conversionRate = views
+    ? Math.max(0, Math.min(100, Math.round((totalResponses / views) * 100)))
+    : 0;
 
   const answerableCount = form.questions.filter(
     (q) => !STATIC_FIELD_TYPES.includes(q.type),
@@ -68,14 +70,36 @@ async function computeForForm(form) {
   };
 }
 
-function computeCompletionRate(responses, answerableCount) {
+/**
+ * Finalización media: respuestas contestadas / preguntas VISTAS por envío.
+ * Con snapshot (`meta.visibleQuestionIds`) el denominador es lo que la
+ * persona vio (las ocultas por condición no cuentan ni a favor ni en contra);
+ * sin snapshot (histórico) se usa el nº de preguntas contestables actuales.
+ * Dedupe por pregunta dentro de cada envío: dos entradas para la misma
+ * pregunta cuentan una sola vez.
+ */
+export function computeCompletionRate(responses, answerableCount) {
   if (!responses.length || !answerableCount) return 0;
-  const total = responses.reduce(
-    (sum, r) =>
-      sum + Math.min(r.answers.length, answerableCount) / answerableCount,
-    0,
-  );
-  return Math.round((total / responses.length) * 100);
+  let total = 0;
+  let counted = 0;
+  for (const r of responses) {
+    const seen = new Set();
+    for (const a of r.answers || []) {
+      if (a?.questionId) seen.add(a.questionId);
+    }
+    const snapshot = Array.isArray(r.meta?.visibleQuestionIds) && r.meta.visibleQuestionIds.length
+      ? r.meta.visibleQuestionIds
+      : null;
+    const denom = snapshot ? snapshot.length : answerableCount;
+    if (!denom) continue;
+    const answered = snapshot
+      ? snapshot.filter((id) => seen.has(id)).length
+      : Math.min(seen.size, denom);
+    total += answered / denom;
+    counted += 1;
+  }
+  if (!counted) return 0;
+  return Math.round((total / counted) * 100);
 }
 
 /* ── Texto «Otros» ────────────────────────────────────────────────────────
@@ -180,12 +204,27 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
      crecía como preguntas × respuestas × respuestas-por-envío. Ahora cada
      rama consume directamente la lista ya indexada de su pregunta. */
   const answersByQuestion = new Map();
+  /* Dedupe por (envío, pregunta): dos entradas para la misma pregunta en un
+     mismo envío cuentan UNA sola vez (la primera). Y cada pregunta sabe a
+     qué envíos era invisible según el snapshot (ni contestada ni saltada). */
+  const visibleCountByQuestion = new Map();
+  let noSnapshotCount = 0;
   for (const r of responses) {
+    const snapshot = Array.isArray(r.meta?.visibleQuestionIds) && r.meta.visibleQuestionIds.length
+      ? new Set(r.meta.visibleQuestionIds)
+      : null;
+    if (!snapshot) noSnapshotCount += 1;
+    const seen = new Set();
     for (const a of r.answers || []) {
       if (!a || a.questionId === undefined || a.questionId === null) continue;
+      if (seen.has(a.questionId)) continue;
+      seen.add(a.questionId);
       const bucket = answersByQuestion.get(a.questionId);
       if (bucket) bucket.push(a);
       else answersByQuestion.set(a.questionId, [a]);
+    }
+    for (const qid of snapshot || []) {
+      visibleCountByQuestion.set(qid, (visibleCountByQuestion.get(qid) || 0) + 1);
     }
   }
   return form.questions
@@ -204,13 +243,19 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
         .filter((v) => v !== undefined && v !== null && v !== "");
 
       const answered = values.length;
+      /* Saltadas = envíos que VIERON la pregunta y no la contestaron. Sin
+         snapshot en ningún envío, visibleCount queda en 0 y se cae al total
+         de la encuesta (comportamiento histórico para respuestas viejas). */
+      const sawIt = visibleCountByQuestion.get(q.id) || 0;
+      const eligible = sawIt + noSnapshotCount;
       const base = {
         id: q.id,
         label: q.label,
         type: q.type,
         total: answered,
         responses: totalResponses,
-        skipped: Math.max(0, totalResponses - answered),
+        skipped: Math.max(0, eligible - answered),
+        visible: eligible,
       };
 
       if (isCatalogQuestion(q)) {

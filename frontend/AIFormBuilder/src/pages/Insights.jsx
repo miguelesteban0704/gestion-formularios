@@ -22,6 +22,8 @@ import { InsightKpiGrid } from "../components/analytics/InsightKpis.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
+import { responsesDeltaNatural } from "../lib/statsWindow.js";
+import { createRefreshScheduler } from "../lib/refreshScheduler.js";
 
 /* Los gráficos (Recharts) se cargan en diferido: los KPIs y la cabecera pintan
    sin esperar a descargarlos ni ejecutarlos, y cada chart entra con su
@@ -46,7 +48,6 @@ export default function Insights() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState("Day");
-  const lastInsightsUpdate = useRef(0);
   const inflightRef = useRef(null);
 
   /* Petición deduplicada: StrictMode (dev) y los avisos SSE casi seguidos ya
@@ -83,15 +84,19 @@ export default function Insights() {
     fetchInsights().finally(() => setLoading(false));
   }, [isAuthenticated, authLoading, fetchInsights]);
 
-  // SSE para actualización de stats generales en tiempo real (super_admin)
+  // SSE para actualización de stats generales en tiempo real (super_admin).
+  // El `_fallbackPoll` (SSE caído) y el `_resync` (reconectar) SÍ refrescan:
+  // son justo los caminos que evitaban que la pantalla quedara vieja.
+  const insightsSchedulerRef = useRef(null);
+  useEffect(() => {
+    const scheduler = createRefreshScheduler(() => fetchInsights(), 900);
+    insightsSchedulerRef.current = scheduler;
+    return () => scheduler.dispose();
+  }, [fetchInsights]);
   useRealtimeStats({
     general: true,
-    onStatsUpdated: (eventData) => {
-      if (eventData._fallbackPoll) return;
-      const now = Date.now();
-      if (now - lastInsightsUpdate.current < 900) return;
-      lastInsightsUpdate.current = now;
-      fetchInsights();
+    onStatsUpdated: () => {
+      insightsSchedulerRef.current?.trigger();
     },
   });
 
@@ -100,13 +105,10 @@ export default function Insights() {
     [data, range, t],
   );
 
-  const responsesDelta = useMemo(() => {
-    const tl = data?.timeline || [];
-    const recent = tl.slice(-7).reduce((s, x) => s + x.count, 0);
-    const prev = tl.slice(-14, -7).reduce((s, x) => s + x.count, 0);
-    if (!prev) return recent ? 100 : 0;
-    return Math.round(((recent - prev) / prev) * 100);
-  }, [data]);
+  const responsesDelta = useMemo(
+    () => responsesDeltaNatural(data?.timeline || []),
+    [data],
+  );
 
   // Traducir los nombres de navegador al idioma activo (incluye "Other" → "Otro")
   const devices = data?.devices || [];

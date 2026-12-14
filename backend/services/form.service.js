@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { ApiError } from "../utils/ApiError.js";
 import * as formRepo from "../repositories/form.repo.js";
 import * as notificationRepo from "../repositories/notification.repo.js";
-import { emitPublicStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
+import { emitPublicStatsUpdated, emitStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
 import { auditNow } from "../middleware/rbac.js";
 
 /**
@@ -66,7 +66,7 @@ export function canSeeStats(actorOrId, form) {
   // Invitado: estadísticas solo de lo público (propio o ajeno). Lo privado
   // no muestra botón de estadísticas y el backend lo veta aquí también.
   if (actor.isGuest) return form.visibility !== "private";
-  if (actor.role === "super_admin") return form.visibility === "public";
+  if (actor.role === "super_admin") return (form.visibility || "public") !== "private";
   if (!actor.role) return sameId(form.owner, actor._id);
   if (actor.role === "entity_admin") {
     return !!form.entityId && !!actor.entityId && sameId(form.entityId, actor.entityId);
@@ -178,9 +178,31 @@ export async function getGuestFormDetail(slug, respondent = null) {
 }
 
 
+/**
+ * Avisa a las estadísticas que un formulario cambió de alcance (vista nueva,
+ * publicar/despublicar, archivar, visibilidad, borrado, duplicado). Sin esto
+ * las páginas agregadas solo se enteraban al recargar o al llegar una
+ * respuesta: el toggle de visibilidad no movía los KPI hasta el F5.
+ * `form` puede ser el mapeado de `form.repo` o el retorno parcial de
+ * `incrementViews` (`_id`/`entityId` según el caso).
+ */
+export function emitFormStatsChanged(form) {
+  if (!form) return;
+  const formId = form._id ? String(form._id) : undefined;
+  try {
+    emitStatsUpdated({
+      formId,
+      entityId: form.entityId ? String(form.entityId) : undefined,
+      timestamp: new Date().toISOString(),
+      isPublic: isPublicStatsForm(form),
+    });
+  } catch {}
+}
+
 export async function registerView(slug) {
   const form = await formRepo.incrementViews(slug);
-  if (isPublicStatsForm(form)) {
+  if (form) emitFormStatsChanged(form);
+  else if (isPublicStatsForm(form)) {
     emitPublicStatsUpdated(new Date().toISOString());
   }
 }
@@ -242,6 +264,7 @@ export async function createForm(actorOrId, payload = {}, options = {}) {
     formTitle: form.title,
   }, { ip: actor.ip, userAgent: actor.userAgent });
 
+  emitFormStatsChanged(form);
   return form;
 }
 
@@ -289,6 +312,9 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
   if (["ai", "blank"].includes(current.creationSource)) {
     await notificationRepo.createFormCreatedNotification(current.owner, form);
   }
+  if ("isArchived" in patch || "visibility" in patch || "isFavorite" in patch) {
+    emitFormStatsChanged(form);
+  }
   return form;
 }
 
@@ -311,6 +337,7 @@ export async function setVisibility(formId, actorOrId, value) {
     visibility,
     updatedBy: asActor(actorOrId)._id,
   });
+  emitFormStatsChanged(form);
   return { form, from: current.visibility, to: visibility };
 }
 
@@ -464,18 +491,20 @@ export async function setPublishState(formId, actorOrId, shouldPublish) {
     }
   }
 
-  return formRepo.updateForm(formId, {
+  const updated = await formRepo.updateForm(formId, {
     status: shouldPublish ? "published" : "draft",
     publishedAt: shouldPublish ? new Date() : null,
     updatedBy: asActor(actorOrId)._id,
     ...(shouldPublish ? { questionsI18n, questions } : {}),
   });
+  emitFormStatsChanged(updated);
+  return updated;
 }
 
 export async function duplicateForm(formId, actorOrId) {
   const actor = asActor(actorOrId);
   const form = await getWritableForm(formId, actor);
-  return formRepo.createForm(actor._id, {
+  const copy = await formRepo.createForm(actor._id, {
     title: `${form.title} (Copy)`,
     description: form.description,
     theme: form.theme,
@@ -486,11 +515,14 @@ export async function duplicateForm(formId, actorOrId) {
     categoryId: form.categoryId,
     visibility: form.visibility,
   });
+  emitFormStatsChanged(copy);
+  return copy;
 }
 
 export async function deleteForm(formId, actorOrId) {
-  await getWritableForm(formId, actorOrId);
+  const current = await getWritableForm(formId, actorOrId);
   await formRepo.deleteForm(formId);
+  emitFormStatsChanged(current);
 }
 
 export { getOwnedForm };
