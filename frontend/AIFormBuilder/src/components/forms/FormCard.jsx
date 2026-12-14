@@ -25,6 +25,7 @@ import { Badge } from "../ui/Feedback.jsx";
 import { Dropdown, MenuItem, MenuDivider } from "../ui/Dropdown.jsx";
 import { cn, hexToRgba } from "@/shared/skills";
 import { TimeAgo } from "../ui/TimeAgo.jsx";
+import { BlackTip } from "../ui/BlackTip.jsx";
 import "./form-card-time.css";
 import { accents } from "@/shared/styles/tokens";
 import { formCardAccent } from "../../lib/formCardAccent.js";
@@ -363,20 +364,18 @@ function FormCardBase({ form, index = 0, publicOnly = false, guestMode = false, 
           quedaría a distinta altura en cada una.
         */}
         <div className="mt-auto flex items-center gap-2 pt-3 text-xs text-ink-muted">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1 font-medium transition-colors group-hover:bg-surface dark:bg-slate-800/70"
-            title={t("responses")}
-          >
-            <ClipboardCheck className="h-3.5 w-3.5 text-brand-500 dark:text-brand-300" aria-hidden="true" />
-            <span aria-label={`${form.responseCount || 0} ${t("responses")}`}>{form.responseCount || 0}</span>
-          </span>
-          <span
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1 font-medium transition-colors group-hover:bg-surface dark:bg-slate-800/70"
-            title={t("views") ?? "Views"}
-          >
-            <Eye className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" aria-hidden="true" />
-            <span aria-label={`${form.views || 0} ${t("views") ?? "views"}`}>{form.views || 0}</span>
-          </span>
+          <BlackTip label={t("responses")}>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1 font-medium transition-colors group-hover:bg-surface dark:bg-slate-800/70">
+              <ClipboardCheck className="h-3.5 w-3.5 text-brand-500 dark:text-brand-300" aria-hidden="true" />
+              <span aria-label={`${form.responseCount || 0} ${t("responses")}`}>{form.responseCount || 0}</span>
+            </span>
+          </BlackTip>
+          <BlackTip label={t("views") ?? "Views"}>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1 font-medium transition-colors group-hover:bg-surface dark:bg-slate-800/70">
+              <Eye className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+              <span aria-label={`${form.views || 0} ${t("views") ?? "views"}`}>{form.views || 0}</span>
+            </span>
+          </BlackTip>
           {/* Tiempo relativo con el mismo badge de la bandeja de entrada
               (`.ix-time`): píldora tintada en #001eff con punto pulsante
               (`form-card-time.css`), en vez del `TimeBadge` sólido

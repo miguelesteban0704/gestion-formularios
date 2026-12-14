@@ -279,7 +279,7 @@ try {
         entityId: user._id,
         ip,
         userAgent,
-        details: { evicted },
+        details: { evicted, userName: user.name || undefined, userEmail: user.email || undefined },
       }).catch(() => {});
     }
     const active = await sessionRepo.listActiveByUser(user._id);

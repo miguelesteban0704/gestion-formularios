@@ -46,6 +46,8 @@ import {
   formatActor,
   formatIP,
   formatDetail,
+  formatRole,
+  getAuditTarget,
   isSystemAction,
 } from "../../lib/auditFormat.js";
 import {
@@ -67,6 +69,7 @@ import {
 } from "../../components/admin/ListChrome.jsx";
 import { useRealtimeAudit } from "../../hooks/useRealtimeAudit.js";
 import { StatusModal } from "../../components/ui/Modal.tsx";
+import { BlackTip } from "../../components/ui/BlackTip.jsx";
 
 /* Los Prefijos agrupan la bitácora en lecturas de usuario y no son un adorno:
    "user." son cuentas, "entity." el catálogo de entidades, "access_url." los
@@ -384,7 +387,84 @@ function flattenDetails(value, prefix = "", depth = 0, out = []) {
   return out;
 }
 
-function FieldValue({ value, isEs }) {
+/* Etiquetas humanas para las claves técnicas del detalle. La idea no es
+   esconder el registro, sino decir lo mismo sin obligar a leer IDs: el
+   objeto afectado ya se presenta arriba con nombre; aquí cada campo se
+   nombra en lenguaje de la página y los UUID viajan cortos (el completo
+   queda en el tooltip negro premium del gestor global). */
+function DETAIL_FIELD_LABELS(L) {
+  return {
+    userName: L("Usuario", "User"),
+    userEmail: L("Correo electrónico", "Email"),
+    email: L("Correo electrónico", "Email"),
+    username: L("Usuario (acceso)", "Username"),
+    userRole: L("Rol", "Role"),
+    role: L("Rol", "Role"),
+    entityName: L("Entidad", "Entity"),
+    entityCode: L("Código de la entidad", "Entity code"),
+    formTitle: L("Formulario", "Form"),
+    title: L("Título", "Title"),
+    categoryName: L("Categoría", "Category"),
+    categoryCode: L("Código de la categoría", "Category code"),
+    category: L("Categoría", "Category"),
+    accessUrlSlug: L("Enlace de acceso", "Access link"),
+    newAccessUrlSlug: L("Enlace nuevo", "New link"),
+    slug: L("Enlace de acceso", "Access link"),
+    accessUrlId: L("URL de acceso (ID)", "Access URL (ID)"),
+    scopeEntityId: L("Entidad (ID)", "Entity (ID)"),
+    name: L("Nombre", "Name"),
+    name_es: L("Nombre (ES)", "Name (ES)"),
+    name_en: L("Nombre (EN)", "Name (EN)"),
+    code: L("Código", "Code"),
+    shortName: L("Siglas", "Short name"),
+    isActive: L("Activa", "Active"),
+    is_active: L("Activa", "Active"),
+    isArchived: L("Archivado", "Archived"),
+    isFavorite: L("Favorito", "Favorite"),
+    creationSource: L("Origen", "Source"),
+    from: L("Antes", "Before"),
+    to: L("Después", "After"),
+    keys: L("Claves modificadas", "Changed keys"),
+    reason: L("Motivo", "Reason"),
+    evicted: L("Sesiones cerradas", "Closed sessions"),
+    revokedOthers: L("Otras sesiones cerradas", "Other sessions closed"),
+    jti: L("Sesión (ID)", "Session (ID)"),
+  };
+}
+
+function detailFieldLabel(path, L, action = "") {
+  const labels = DETAIL_FIELD_LABELS(L);
+  if (labels[path]) return labels[path];
+  if ((path === "from" || path === "to") && String(action).includes("visibility")) {
+    return path === "from"
+      ? L("Visibilidad anterior", "Previous visibility")
+      : L("Visibilidad nueva", "New visibility");
+  }
+  return path;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i;
+const VISIBILITY_LABELS = {
+  public: ["Público", "Public"],
+  unlisted: ["Privado (solo enlace)", "Private (link only)"],
+  private: ["Restringido (con acceso)", "Restricted (sign-in)"],
+};
+const SOURCE_LABELS = {
+  template: ["Plantilla", "Template"],
+  blank: ["En blanco", "Blank"],
+  ai: ["Generado con IA", "AI-generated"],
+};
+const REASON_LABELS = {
+  disabled: ["Correo no configurado", "Mail not configured"],
+  mail_not_configured: ["Correo no configurado", "Mail not configured"],
+};
+
+function humanCodedValue(map, value, isEs) {
+  const hit = map[String(value)];
+  return hit ? (isEs ? hit[0] : hit[1]) : null;
+}
+
+function FieldValue({ value, isEs, path = "", action = "", rt }) {
   if (value === null || value === undefined || value === "") return <span className="adt-nil">—</span>;
   if (typeof value === "boolean") {
     return (
@@ -395,18 +475,45 @@ function FieldValue({ value, isEs }) {
   }
   if (typeof value === "number") return <span className="adt-mono">{value}</span>;
   const s = String(value);
+  // Códigos técnicos → palabra entendible sin abrir el JSON.
+  if ((path === "role" || path === "userRole") && rt) {
+    return <>{formatRole(s, rt)}</>;
+  }
+  if ((path === "from" || path === "to") && String(action).includes("visibility")) {
+    const label = humanCodedValue(VISIBILITY_LABELS, s, isEs);
+    if (label) return <>{label}</>;
+  }
+  if (path === "creationSource") {
+    const label = humanCodedValue(SOURCE_LABELS, s, isEs);
+    if (label) return <>{label}</>;
+  }
+  if (path === "reason") {
+    const label = humanCodedValue(REASON_LABELS, s, isEs);
+    if (label) return <>{label}</>;
+  }
   if (ISO_DATE_RE.test(s)) {
     const d = new Date(s);
     if (!Number.isNaN(d.getTime())) return <span title={s}>{d.toLocaleString(isEs ? "es" : "en")}</span>;
+  }
+  // UUID suelto (URL de acceso, entidad de alcance…): corto y con el
+  // completo al pasar el ratón, en vez de tapar la fila con 36 caracteres.
+  if (UUID_RE.test(s) && s.length > 8) {
+    return (
+      <span className="adt-mono" title={s}>
+        {s.slice(0, 8)}…
+      </span>
+    );
   }
   return <>{s}</>;
 }
 
 function CopyBtn({ done, onClick, label }) {
   return (
-    <button type="button" className="adt-copy" data-done={done ? "true" : undefined} onClick={onClick} aria-label={label} title={label}>
-      {done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-    </button>
+    <BlackTip label={label}>
+      <button type="button" className="adt-copy" data-done={done ? "true" : undefined} onClick={onClick} aria-label={label}>
+        {done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      </button>
+    </BlackTip>
   );
 }
 
@@ -456,16 +563,22 @@ function AuditDetailModal({ log, onClose, rt }) {
   const ipLabel = formatIP(safeLog.ip || "", rt);
   const system = isSystemAction(safeLog.action || "");
 
-  // Nombre del elemento afectado (formulario, entidad, usuario, etc.) extraído de los detalles.
-  // Se prioriza el nombre legible sobre el ID técnico para que el usuario entienda de qué se trata.
+  // Elemento afectado resuelto POR TIPO: en un user.create el titular es la
+  // persona (nombre, o su correo), no la entidad de contexto ni el UUID.
+  // `target.secondary` junta correo/rol/entidad/código para decidir rápido.
   const detailsMap = safeLog.details || {};
-  const targetName =
-    detailsMap.formTitle ||
-    detailsMap.entityName ||
-    detailsMap.userName ||
-    detailsMap.name ||
-    detailsMap.title ||
-    null;
+  const target = getAuditTarget(safeLog, rt);
+  const targetName = target.name;
+  const targetTypeLabels = {
+    user: L("Usuario", "User"),
+    entity: L("Entidad", "Entity"),
+    form: L("Formulario", "Form"),
+    category: L("Categoría", "Category"),
+    access_url: L("URL de acceso", "Access URL"),
+    settings: L("Configuración", "Settings"),
+    session: L("Sesión", "Session"),
+  };
+  const targetTypeLabel = targetTypeLabels[target.type] || target.type || "-";
 
   const created = useMemo(() => {
     const d = safeLog.createdAt ? new Date(safeLog.createdAt) : null;
@@ -486,6 +599,33 @@ function AuditDetailModal({ log, onClose, rt }) {
     }
   }, [raw]);
   const fields = useMemo(() => flattenDetails(details), [details]);
+  // Campos TAL COMO se muestran: sin duplicar lo que ya dice el sistema
+  // (tipo/ID del objeto en su tarjeta, nombre canónico ya presentado como
+  // titular) y sin claves alias que repiten el mismo valor dos veces.
+  const dEntityName = detailsMap.entityName;
+  const dFormTitle = detailsMap.formTitle;
+  const dUserName = detailsMap.userName;
+  const dCategoryName = detailsMap.categoryName;
+  const dUserEmail = detailsMap.userEmail;
+  const dAccessUrlSlug = detailsMap.accessUrlSlug;
+  const dSlug = detailsMap.slug;
+  const dCodeShown = detailsMap.entityCode || detailsMap.categoryCode;
+  const displayFields = useMemo(
+    () =>
+      fields.filter((f) => {
+        if (f.path === "entityType" || f.path === "entityId") return false;
+        if (f.path === "scopeEntityId" && dEntityName) return false;
+        if (f.path === "accessUrlId" && (dAccessUrlSlug || dSlug)) return false;
+        if (f.path === "name" && (dEntityName || dFormTitle || dUserName || dCategoryName)) return false;
+        if (f.path === "title" && dFormTitle) return false;
+        if (f.path === "name_es" && dCategoryName) return false;
+        if (f.path === "email" && dUserEmail) return false;
+        if (f.path === "slug" && dAccessUrlSlug) return false;
+        if (f.path === "code" && dCodeShown) return false;
+        return true;
+      }),
+    [fields, dEntityName, dFormTitle, dUserName, dCategoryName, dUserEmail, dAccessUrlSlug, dSlug, dCodeShown],
+  );
 
   const [jsonView, setJsonView] = useState(raw ? "details" : "record");
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -637,7 +777,6 @@ function AuditDetailModal({ log, onClose, rt }) {
                   <div className="min-w-0">
                     <p className="adt-val">{actor.primary || rt("auditUnknownActor")}</p>
                     {actor.secondary && <p className="adt-sub">{actor.secondary}</p>}
-                    {actor.entity && <p className="adt-sub">{actor.entity}</p>}
                   </div>
                 </div>
                 {system && <span className="adt-sys">{L("Acción de sistema", "System action")}</span>}
@@ -697,21 +836,41 @@ function AuditDetailModal({ log, onClose, rt }) {
                     {L("Objeto afectado", "Affected object")}
                   </h3>
                   <dl className="adt-kv">
-                    {targetName && (
-                      <div className="adt-kv-row">
-                        <dt>{L("elemento", "element")}</dt>
-                        <dd className="adt-row">
-                          <span className="adt-val">{targetName}</span>
-                        </dd>
-                      </div>
-                    )}
+                    <div className="adt-kv-row">
+                      <dt>{L("elemento", "element")}</dt>
+                      <dd>
+                        {targetName ? (
+                          <>
+                            <p className="adt-val">{targetName}</p>
+                            {target.secondary && <p className="adt-sub">{target.secondary}</p>}
+                          </>
+                        ) : (
+                          <>
+                            <p className="adt-val">
+                              {L("Sin nombre registrado", "No name recorded")}
+                            </p>
+                            <p className="adt-sub">
+                              {L(
+                                "Este registro es anterior al guardado del nombre del elemento; se conserva su ID para identificarlo.",
+                                "This record predates name snapshots; its ID is kept for identification.",
+                              )}
+                            </p>
+                          </>
+                        )}
+                      </dd>
+                    </div>
                     {safeLog.entityType && (
                       <div className="adt-kv-row">
                         <dt>{L("tipo", "type")}</dt>
-                        <dd className="adt-row"><span className="adt-mono">{String(safeLog.entityType)}</span></dd>
+                        <dd className="adt-row">
+                          <span>
+                            <span className="adt-val">{targetTypeLabel}</span>{" "}
+                            <span className="adt-sub adt-mono">({String(safeLog.entityType)})</span>
+                          </span>
+                        </dd>
                       </div>
                     )}
-                    {safeLog.entityId && !targetName && (
+                    {safeLog.entityId && (
                       <div className="adt-kv-row">
                         <dt>{L("id", "id")}</dt>
                         <dd className="adt-row">
@@ -729,21 +888,34 @@ function AuditDetailModal({ log, onClose, rt }) {
               )}
 
               {/* Campos del detalle */}
-              {fields.length > 0 && (
+              {displayFields.length > 0 ? (
                 <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
                   <h3 className="adt-label">
                     <span className="adt-label-icon"><Files aria-hidden="true" /></span>
                     {L("Campos del detalle", "Detail fields")}
-                    <span className="adt-label-end adt-mono">{fields.length}</span>
+                    <span className="adt-label-end adt-mono">{displayFields.length}</span>
                   </h3>
                   <dl className="adt-kv">
-                    {fields.map((f) => (
+                    {displayFields.map((f) => (
                       <div className="adt-kv-row" key={f.path}>
-                        <dt>{f.path}</dt>
-                        <dd><FieldValue value={f.value} isEs={isEs} /></dd>
+                        <dt>{detailFieldLabel(f.path, L, safeLog.action)}</dt>
+                        <dd><FieldValue value={f.value} isEs={isEs} path={f.path} action={safeLog.action} rt={rt} /></dd>
                       </div>
                     ))}
                   </dl>
+                </section>
+              ) : (
+                <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
+                  <h3 className="adt-label">
+                    <span className="adt-label-icon"><Files aria-hidden="true" /></span>
+                    {L("Campos del detalle", "Detail fields")}
+                  </h3>
+                  <p className="adt-sub">
+                    {L(
+                      "Sin campos adicionales: este registro solo conserva la acción, el actor, la IP y la fecha (arriba).",
+                      "No additional fields: this record only keeps the action, actor, IP and date (above).",
+                    )}
+                  </p>
                 </section>
               )}
 
@@ -1248,6 +1420,8 @@ export default function Audit() {
         l.actorRole,
         formatIP(l.ip, rt),
         formatDetail(l, rt).summary,
+        getAuditTarget(l, rt).name,
+        l.entityId,
         l.createdAt,
       ]
         .filter((v) => v !== undefined && v !== null && v !== "")
@@ -1456,7 +1630,6 @@ function AuditRow({ log, index, density, onOpenDetail, rt }) {
   const formatted = formatAction(log.action, rt);
   const actor = formatActor(log, rt);
   const ipLabel = formatIP(log.ip, rt);
-  const { raw } = formatDetail(log, rt);
 
   const Icon = ACTION_ICONS[formatted.icon] || ACTION_ICONS.ScrollText;
 
@@ -1494,28 +1667,29 @@ function AuditRow({ log, index, density, onOpenDetail, rt }) {
         </div>
 
         <div className="min-w-0">
-          {raw && (
-            <AudGlow>
-              <button
-                type="button"
-                onClick={() => onOpenDetail(log)}
-                aria-label={rt("auditOpenDetail")}
-                className={AUD_BTN_BASE}
-              >
-                <span className="aud-clip" aria-hidden="true">
-                  <span className="aud-sheen" />
+          {/* El botón existe en TODOS los registros: aunque `details` venga
+              vacío, el detalle siempre tiene acción, actor, IP, fecha e ID
+              que mostrar. Condicionarlo a `raw` dejaba filas sin Detalle. */}
+          <AudGlow>
+            <button
+              type="button"
+              onClick={() => onOpenDetail(log)}
+              aria-label={rt("auditOpenDetail")}
+              className={AUD_BTN_BASE}
+            >
+              <span className="aud-clip" aria-hidden="true">
+                <span className="aud-sheen" />
+              </span>
+              <span className="aud-chip">
+                <File className="aud-scale h-3 w-3 shrink-0" aria-hidden="true" />
+              </span>
+              <span className="aud-text hidden flex-col items-start leading-none sm:flex">
+                <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">
+                  {rt("auditDetail")}
                 </span>
-                <span className="aud-chip">
-                  <File className="aud-scale h-3 w-3 shrink-0" aria-hidden="true" />
-                </span>
-                <span className="aud-text hidden flex-col items-start leading-none sm:flex">
-                  <span className="aud-label whitespace-nowrap text-xs font-semibold text-ink">
-                    {rt("auditDetail")}
-                  </span>
-                </span>
-              </button>
-            </AudGlow>
-          )}
+              </span>
+            </button>
+          </AudGlow>
         </div>
       </div>
     </RowShell>

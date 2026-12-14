@@ -168,6 +168,73 @@ function truncateId(id) {
   return id.length > 8 ? id.slice(0, 8) + "…" : id;
 }
 
+const cleanText = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/**
+ * Objetivo legible del registro: a quién/qué se afectó, resuelto POR TIPO.
+ *
+ * Antes se buscaba `formTitle || entityName || userName || …` sin mirar el
+ * tipo: en un `user.create` con entidad de contexto ganaba la entidad y el
+ * usuario quedaba reducido a su UUID («(ID: 9b8a7c6d…)»). Ahora el titular
+ * depende de `entityType` (con el prefijo de la acción como respaldo) y el
+ * resto de datos útiles viaja como `secondary` para el modal:
+ *   - user:       nombre (o correo si no hay nombre) · correo · rol · entidad
+ *   - entity:     nombre · código
+ *   - form:       título · entidad
+ *   - category:   nombre visible · código
+ *   - access_url: slug · entidad · rol
+ * Devuelve { name, secondary, type } con `name: null` cuando el registro
+ * antiguo no guardó snapshot y el objeto ya no existe (el resumen cae al
+ * ID corto, pero el modal lo rotula como tal).
+ */
+export function getAuditTarget(log = {}, rt) {
+  const details = log?.details || {};
+  const action = String(log?.action || "");
+  const type = String(log?.entityType || action.split(".")[0] || "");
+  const parts = [];
+  const push = (...vals) => {
+    for (const v of vals) {
+      const t = cleanText(v);
+      if (t && !parts.includes(t)) parts.push(t);
+    }
+  };
+
+  let name = null;
+  if (type === "user") {
+    name = cleanText(details.userName) || cleanText(details.name) || cleanText(details.userEmail) || cleanText(details.email);
+    push(name === cleanText(details.userEmail) ? null : details.userEmail);
+    if (details.userRole || details.role) push(formatRole(details.userRole || details.role, rt));
+    push(details.entityName);
+  } else if (type === "entity") {
+    name = cleanText(details.entityName) || cleanText(details.name) || cleanText(details.title);
+    push(details.entityCode || details.code);
+  } else if (type === "form") {
+    name = cleanText(details.formTitle) || cleanText(details.title) || cleanText(details.name);
+    push(details.entityName);
+  } else if (type === "category") {
+    name = cleanText(details.categoryName) || cleanText(details.name_es) || cleanText(details.name) || cleanText(details.title);
+    push(details.categoryCode || details.code);
+  } else if (type === "access_url") {
+    name = cleanText(details.accessUrlSlug) || cleanText(details.slug) || cleanText(details.name) || cleanText(details.title);
+    push(details.entityName);
+    if (details.role) push(formatRole(details.role, rt));
+  } else {
+    // Tipo desconocido o sistema: orden histórico de claves canónicas.
+    name =
+      cleanText(details.formTitle) ||
+      cleanText(details.userName) ||
+      cleanText(details.entityName) ||
+      cleanText(details.categoryName) ||
+      cleanText(details.name) ||
+      cleanText(details.title) ||
+      cleanText(details.userEmail);
+    push(cleanText(details.userEmail) === name ? null : details.userEmail);
+    push(details.entityName === name ? null : details.entityName);
+  }
+
+  return { name, secondary: parts.length ? parts.join(" · ") : null, type: type || null };
+}
+
 /**
  * Transforma un log de auditoría en una oración humana para la columna Detalle.
  * Ejemplos:
@@ -184,13 +251,7 @@ export function formatDetail(log, rt) {
   const family = String(log?.entityType || action.split(".")[0] || "");
   const articleKey = ENTITY_TYPE_ARTICLES[family];
   const article = articleKey ? rt(articleKey) : formatted.article;
-  const targetName =
-    details?.formTitle ||
-    details?.entityName ||
-    details?.userName ||
-    details?.name ||
-    details?.title ||
-    null;
+  const targetName = getAuditTarget(log, rt).name;
   const shortId = truncateId(log?.entityId || "");
 
   const targetPhrase = targetName ? ` «${targetName}»` : shortId && shortId !== "—" ? ` (ID: ${shortId})` : "";

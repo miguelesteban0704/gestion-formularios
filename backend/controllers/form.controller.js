@@ -3,6 +3,7 @@ import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 import * as formService from "../services/form.service.js";
 import { auditNow } from "../middleware/rbac.js";
+import { formSnapshot } from "../utils/auditTarget.js";
 
 export const getForms = asyncHandler(async (req, res) => {
   const { search, filter, visibility, includeArchived } = req.query;
@@ -106,6 +107,7 @@ export const setFormVisibility = asyncHandler(async (req, res) => {
     await auditNow(req, "form.visibility.changed", {
       entityType: "form",
       entityId: form._id,
+      ...formSnapshot(form),
       from,
       to,
     });

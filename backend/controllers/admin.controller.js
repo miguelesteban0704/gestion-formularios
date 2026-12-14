@@ -21,6 +21,12 @@ import { isMailConfigured } from "../services/mail.service.js";
 import { resendWelcomeEmail } from "../services/welcome.service.js";
 import { sumPublicResponseCounts } from "../services/realtimeStats.js";
 import { ROLES, MANAGEABLE_ROLES, auditNow } from "../middleware/rbac.js";
+import {
+  accessUrlSnapshot,
+  categorySnapshot,
+  entitySnapshot,
+  userSnapshot,
+} from "../utils/auditTarget.js";
 
 /**
  * Panel del super_admin (+ estadísticas de entidad para entity_admin).
@@ -127,10 +133,11 @@ export const updateUser = asyncHandler(async (req, res) => {
     await auditNow(req, "session.revoked", {
       entityType: "user",
       entityId: target._id,
+      ...userSnapshot(user),
       reason: roleChanged ? "role" : entityChanged ? "entity" : deactivated ? "deactivated" : "admin",
     });
   }
-  await auditNow(req, "user.update", { entityType: "user", entityId: user._id, ...data });
+  await auditNow(req, "user.update", { entityType: "user", entityId: user._id, ...data, ...userSnapshot(user) });
   sendSuccess(res, { message: "Usuario actualizado", data: { user } });
 });
 
@@ -142,8 +149,11 @@ export const removeUser = asyncHandler(async (req, res) => {
     if (total <= 1) throw ApiError.forbidden("No puedes eliminar al único super_admin");
   }
   if (target._id === req.user._id) throw ApiError.forbidden("No puedes eliminarte a ti mismo");
+  // Snapshot ANTES de borrar: sin nombre/correo guardados, el detalle solo
+  // podría mostrar el UUID de una persona que ya no existe.
+  const snapshot = userSnapshot(target);
   await userRepo.deleteUser(target._id);
-  await auditNow(req, "user.delete", { entityType: "user", entityId: target._id });
+  await auditNow(req, "user.delete", { entityType: "user", entityId: target._id, ...snapshot });
   sendSuccess(res, { message: "Usuario eliminado" });
 });
 
@@ -166,6 +176,7 @@ export const resendWelcome = asyncHandler(async (req, res) => {
     await auditNow(req, mail.sent ? "user.welcome.resend" : "user.welcome.resend_failed", {
       entityType: "user",
       entityId: target._id,
+      ...userSnapshot(target),
       reason: mail.reason,
     });
   }
@@ -201,7 +212,7 @@ export const listEntitiesPublic = asyncHandler(async (_req, res) => {
 export const createEntity = asyncHandler(async (req, res) => {
   const data = entitySchema.parse(req.body);
   const entity = await entityRepo.createEntity(data);
-  await auditNow(req, "entity.create", { entityType: "entity", entityId: entity._id, ...data });
+  await auditNow(req, "entity.create", { entityType: "entity", entityId: entity._id, ...data, ...entitySnapshot(entity) });
   sendSuccess(res, { statusCode: 201, message: "Entidad creada", data: { entity } });
 });
 
@@ -209,13 +220,15 @@ export const updateEntity = asyncHandler(async (req, res) => {
   const data = entitySchema.partial().extend({ isActive: z.boolean().optional() }).parse(req.body);
   const entity = await entityRepo.updateEntity(req.params.id, data);
   if (!entity) throw ApiError.notFound("Entidad no encontrada");
-  await auditNow(req, "entity.update", { entityType: "entity", entityId: entity._id, ...data });
+  await auditNow(req, "entity.update", { entityType: "entity", entityId: entity._id, ...data, ...entitySnapshot(entity) });
   sendSuccess(res, { message: "Entidad actualizada", data: { entity } });
 });
 
 export const deleteEntity = asyncHandler(async (req, res) => {
+  // Nombre/código ANTES de borrar: después solo quedaría el UUID.
+  const before = await entityRepo.findEntityById(req.params.id).catch(() => null);
   await entityRepo.deleteEntity(req.params.id);
-  await auditNow(req, "entity.delete", { entityType: "entity", entityId: req.params.id });
+  await auditNow(req, "entity.delete", { entityType: "entity", entityId: req.params.id, ...entitySnapshot(before) });
   sendSuccess(res, { message: "Entidad eliminada" });
 });
 
@@ -237,7 +250,7 @@ export const createCategory = asyncHandler(async (req, res) => {
     `INSERT INTO form_categories (code, name_es, name_en) VALUES ($1, $2, $3) RETURNING *`,
     [data.code, data.name_es, data.name_en],
   );
-  await auditNow(req, "category.create", { entityType: "category", entityId: rows[0].id, ...data });
+  await auditNow(req, "category.create", { entityType: "category", entityId: rows[0].id, ...data, ...categorySnapshot(rows[0]) });
   sendSuccess(res, { statusCode: 201, message: "Categoría creada", data: { category: rows[0] } });
 });
 
@@ -251,13 +264,15 @@ export const updateCategory = asyncHandler(async (req, res) => {
   if (!sets.length) throw ApiError.badRequest("Nada que actualizar");
   const { rows } = await query(`UPDATE form_categories SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, params);
   if (!rows[0]) throw ApiError.notFound("Categoría no encontrada");
-  await auditNow(req, "category.update", { entityType: "category", entityId: rows[0].id });
+  await auditNow(req, "category.update", { entityType: "category", entityId: rows[0].id, ...categorySnapshot(rows[0]) });
   sendSuccess(res, { message: "Categoría actualizada", data: { category: rows[0] } });
 });
 
 export const deleteCategory = asyncHandler(async (req, res) => {
+  // Nombre/código ANTES de borrar: después solo quedaría el UUID.
+  const { rows: beforeRows } = await query(`SELECT * FROM form_categories WHERE id = $1`, [req.params.id]);
   await query(`DELETE FROM form_categories WHERE id = $1`, [req.params.id]);
-  await auditNow(req, "category.delete", { entityType: "category", entityId: req.params.id });
+  await auditNow(req, "category.delete", { entityType: "category", entityId: req.params.id, ...categorySnapshot(beforeRows[0]) });
   sendSuccess(res, { message: "Categoría eliminada" });
 });
 
@@ -284,7 +299,7 @@ async function buildAccessUrl({ entityId, role, createdBy }) {
 export const createAccessUrl = asyncHandler(async (req, res) => {
   const data = accessUrlSchema.parse(req.body);
   const url = await buildAccessUrl({ ...data, createdBy: req.user._id });
-  await auditNow(req, "access_url.create", { entityType: "access_url", entityId: url._id, role: data.role });
+  await auditNow(req, "access_url.create", { entityType: "access_url", entityId: url._id, ...accessUrlSnapshot(url), role: data.role });
   sendSuccess(res, { statusCode: 201, message: "URL creada", data: { url } });
 });
 
@@ -292,7 +307,7 @@ export const toggleAccessUrl = asyncHandler(async (req, res) => {
   const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
   const url = await accessUrlRepo.updateAccessUrl(req.params.id, { isActive });
   if (!url) throw ApiError.notFound("URL no encontrada");
-  await auditNow(req, "access_url.toggle", { entityType: "access_url", entityId: url._id, isActive });
+  await auditNow(req, "access_url.toggle", { entityType: "access_url", entityId: url._id, ...accessUrlSnapshot(url), isActive });
   sendSuccess(res, { message: isActive ? "URL activada" : "URL desactivada", data: { url } });
 });
 
@@ -308,13 +323,22 @@ export const regenerateAccessUrl = asyncHandler(async (req, res) => {
     slug,
   });
   const url = await accessUrlRepo.updateAccessUrl(current._id, { slug, context, isActive: true });
-  await auditNow(req, "access_url.regenerate", { entityType: "access_url", entityId: url._id });
+  // El titular es el enlace que se regeneró (el slug anterior vive en
+  // `current`); el nuevo viaja como campo propio para ver el reemplazo.
+  await auditNow(req, "access_url.regenerate", {
+    entityType: "access_url",
+    entityId: url._id,
+    ...accessUrlSnapshot(current),
+    newAccessUrlSlug: url.slug,
+  });
   sendSuccess(res, { message: "Slug regenerado", data: { url } });
 });
 
 export const deleteAccessUrl = asyncHandler(async (req, res) => {
+  // Slug/entidad/rol ANTES de borrar: después solo quedaría el UUID.
+  const before = await accessUrlRepo.findAccessUrlById(req.params.id).catch(() => null);
   await accessUrlRepo.deleteAccessUrl(req.params.id);
-  await auditNow(req, "access_url.delete", { entityType: "access_url", entityId: req.params.id });
+  await auditNow(req, "access_url.delete", { entityType: "access_url", entityId: req.params.id, ...accessUrlSnapshot(before) });
   sendSuccess(res, { message: "URL eliminada" });
 });
 

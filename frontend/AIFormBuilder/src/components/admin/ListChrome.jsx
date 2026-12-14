@@ -12,6 +12,7 @@ import { Card } from "../ui/Card.jsx";
 import { CardSurface } from "../ui/CardSurface.jsx";
 import { Dropdown, MenuItem } from "../ui/Dropdown.jsx";
 import { Tooltip } from "../ui/Tooltip.jsx";
+import { BlackTip } from "../ui/BlackTip.jsx";
 import { Pill } from "./AdminTable.jsx";
 import { EmptyState } from "./AdminKit.jsx";
 import { cn } from "@/shared/skills";
@@ -102,11 +103,10 @@ export function Segmented({ options = [], value, onChange, ariaLabel }) {
       aria-label={ariaLabel}
     >
       {options.map((opt) => (
+        <BlackTip key={opt.id || "all"} label={opt.hint}>
         <button
-          key={opt.id || "all"}
           type="button"
           aria-pressed={value === opt.id}
-          title={opt.hint}
           onClick={() => onChange(opt.id)}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
@@ -120,6 +120,7 @@ export function Segmented({ options = [], value, onChange, ariaLabel }) {
           {opt.icon ?? null}
           {opt.label}
         </button>
+        </BlackTip>
       ))}
     </div>
   );
@@ -243,30 +244,32 @@ export function ListToolbar({
         role="group"
         aria-label={densityAriaLabel}
       >
-        <button
-          type="button"
-          aria-pressed={density === "a"}
-          title={densityATitle}
-          onClick={() => onDensity("a")}
-          className={cn(
-            "grid h-8 w-8 place-items-center rounded-lg transition-colors",
-            density === "a" ? "bg-surface text-ink shadow-soft" : "text-ink-muted hover:text-ink"
-          )}
-        >
-          <Rows3 className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-pressed={density === "b"}
-          title={densityBTitle}
-          onClick={() => onDensity("b")}
-          className={cn(
-            "grid h-8 w-8 place-items-center rounded-lg transition-colors",
-            density === "b" ? "bg-surface text-ink shadow-soft" : "text-ink-muted hover:text-ink"
-          )}
-        >
-          <Rows2 className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <BlackTip label={densityATitle}>
+          <button
+            type="button"
+            aria-pressed={density === "a"}
+            onClick={() => onDensity("a")}
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded-lg transition-colors",
+              density === "a" ? "bg-surface text-ink shadow-soft" : "text-ink-muted hover:text-ink"
+            )}
+          >
+            <Rows3 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </BlackTip>
+        <BlackTip label={densityBTitle}>
+          <button
+            type="button"
+            aria-pressed={density === "b"}
+            onClick={() => onDensity("b")}
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded-lg transition-colors",
+              density === "b" ? "bg-surface text-ink shadow-soft" : "text-ink-muted hover:text-ink"
+            )}
+          >
+            <Rows2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </BlackTip>
       </div>
     </div>
   );
@@ -493,15 +496,14 @@ export const MetaDot = () => (
 
 export function IconPill({ icon: Icon, title, children }) {
   return (
-    <span
-      className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted"
-      title={title}
-    >
-      <Icon
-        aria-hidden="true"
-        className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300"
-      />
-      <span className="truncate">{children}</span>
-    </span>
+    <BlackTip label={title} className="max-w-full min-w-0">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted">
+        <Icon
+          aria-hidden="true"
+          className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300"
+        />
+        <span className="truncate">{children}</span>
+      </span>
+    </BlackTip>
   );
 }

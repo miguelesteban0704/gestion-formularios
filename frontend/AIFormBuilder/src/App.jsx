@@ -17,6 +17,7 @@ import { useAuth } from "./hooks/useAuth.js";
 import { ADMIN_PAGES, canSeeAdminPage, canSeeEntityAdminPage, canSeeStatsPage, isCreator, isEntityAdmin, isGuest } from "./lib/roles.js";
 import { applyDocumentTitle } from "./lib/pageTitle.js";
 import { PreferencesSync } from "./components/settings/PreferencesSync.jsx";
+import { BlackTipManager } from "./components/ui/BlackTipManager.jsx";
 import { LocaleSync } from "./components/LocaleSync.jsx";
 import {
   A_PANTALLA_COMPLETA,
@@ -316,6 +317,9 @@ export default function App() {
   return (
     <>
       <PreferencesSync />
+      {/* Todo `title` nativo suelto del sitio se pinta como tooltip negro
+          premium en vez del cuadro por defecto del navegador. */}
+      <BlackTipManager />
       <LocaleSync />
       <DocumentTitle />
       <Routes>

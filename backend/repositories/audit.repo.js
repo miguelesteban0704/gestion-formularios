@@ -1,9 +1,89 @@
 import { query } from "../config/db.js";
 import { buildAuditWhere } from "../utils/auditFilter.js";
 import { broadcastAudit } from "../services/realtimeStats.js";
+import { applyTargetSnapshot, snapshotFromRow } from "../utils/auditTarget.js";
+
+/**
+ * Nombre legible del objeto afectado (usuario/entidad/formulario/…) para
+ * guardarlo junto al UUID en `details`. Sin él, la Bitácora solo puede
+ * mostrar «(ID: …)» y la persona no sabe a quién se eliminó.
+ *
+ * Dos caminos, ambos best-effort (un fallo aquí jamás rompe el registro):
+ *  - Escritura (`enrichDetails`): si la fila aún existe, se rellena lo que
+ *    falta. En los DELETE el controlador ya trae el snapshot capturado antes
+ *    de borrar y `applyTargetSnapshot` nunca lo pisa.
+ *  - Listado (`enrichLogDetails`): los registros antiguos sin nombre se
+ *    resuelven contra el objeto actual en una consulta por tipo. Lo borrado
+ *    de verdad seguirá sin nombre (solo quedaba el ID), pero lo nuevo ya
+ *    viaja con snapshot desde el DELETE.
+ */
+const SNAPSHOT_QUERIES = {
+  user: `SELECT u.id, u.name, u.email, u.username, u.role,
+                e.name AS entity_name, e.code AS entity_code
+         FROM users u LEFT JOIN entities e ON e.id = u.entity_id
+         WHERE u.id = ANY($1::uuid[])`,
+  entity: `SELECT id, name, code FROM entities WHERE id = ANY($1::uuid[])`,
+  form: `SELECT f.id, f.title, e.name AS entity_name
+         FROM forms f LEFT JOIN entities e ON e.id = f.entity_id
+         WHERE f.id = ANY($1::uuid[])`,
+  category: `SELECT id, code, name_es FROM form_categories WHERE id = ANY($1::uuid[])`,
+  access_url: `SELECT u.id, u.slug, u.role, e.name AS entity_name, e.code AS entity_code
+               FROM access_urls u LEFT JOIN entities e ON e.id = u.entity_id
+               WHERE u.id = ANY($1::uuid[])`,
+};
+
+async function fetchTargetSnapshots(entityType, entityIds) {
+  const sql = SNAPSHOT_QUERIES[entityType];
+  const ids = [...new Set((entityIds || []).filter(Boolean).map(String))];
+  if (!sql || !ids.length) return new Map();
+  const { rows } = await query(sql, [ids]);
+  const byId = new Map();
+  for (const row of rows) {
+    byId.set(String(row.id), snapshotFromRow(entityType, row));
+  }
+  return byId;
+}
+
+async function enrichDetails(entityType, entityId, details) {
+  const base = details || {};
+  if (!entityType || !entityId || !SNAPSHOT_QUERIES[entityType]) return base;
+  try {
+    const byId = await fetchTargetSnapshots(entityType, [entityId]);
+    return applyTargetSnapshot(base, byId.get(String(entityId)) || null);
+  } catch {
+    return base;
+  }
+}
+
+async function enrichLogDetails(logs) {
+  const byType = new Map();
+  for (const log of logs) {
+    if (!log.entityId || !SNAPSHOT_QUERIES[log.entityType]) continue;
+    if (!byType.has(log.entityType)) byType.set(log.entityType, []);
+    byType.get(log.entityType).push(log.entityId);
+  }
+  if (!byType.size) return logs;
+  const snapshots = new Map();
+  for (const [type, ids] of byType) {
+    try {
+      const found = await fetchTargetSnapshots(type, ids);
+      for (const [id, snap] of found) snapshots.set(`${type}:${id}`, snap);
+    } catch {}
+  }
+  if (!snapshots.size) return logs;
+  return logs.map((log) => {
+    const snap = snapshots.get(`${log.entityType}:${String(log.entityId || "")}`);
+    if (!snap) return log;
+    return { ...log, details: applyTargetSnapshot(log.details || {}, snap) };
+  });
+}
 
 export async function writeAudit({ actorId, actorRole, action, entityType, entityId, ip, userAgent, details, clientTimestamp }) {
   const createdAt = clientTimestamp ? new Date(clientTimestamp) : new Date();
+  // Nombre/correo del objeto afectado junto al ID (ver cabecera del módulo):
+  // lo que falte y la fila aún exista se resuelve ahora; lo borrado ya trae
+  // su snapshot del controlador y no se toca.
+  const enrichedDetails = await enrichDetails(entityType, entityId, details);
   const { rows } = await query(
     `INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, ip, user_agent, details, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
@@ -15,7 +95,7 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
       entityId || null,
       ip || null,
       userAgent || null,
-      JSON.stringify(details || {}),
+      JSON.stringify(enrichedDetails || {}),
       createdAt,
     ],
   );
@@ -49,7 +129,7 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
     entityId,
     ip,
     userAgent,
-    details: details || {},
+    details: enrichedDetails || {},
     createdAt: createdAt.toISOString(),
   };
   try {
@@ -72,7 +152,7 @@ export async function listAuditLogs({ actorId = "", action = "", group = "", lim
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return rows.map((r) => ({
+  const logs = rows.map((r) => ({
     _id: r.id,
     actorId: r.actor_id,
     actorName: r.actor_name,
@@ -86,4 +166,8 @@ export async function listAuditLogs({ actorId = "", action = "", group = "", lim
     details: r.details || {},
     createdAt: r.created_at,
   }));
+  // Registros antiguos sin snapshot: si el objeto aún existe, se le pone el
+  // nombre al vuelo (crear/editar se corrigen solos; eliminar, ya borrado,
+  // conserva el ID hasta que los nuevos DELETE traigan el snapshot).
+  return enrichLogDetails(logs);
 }

@@ -8,6 +8,7 @@ import {
 } from "../../lib/accent.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "../../lib/utils.js";
+import { BlackTip } from "../ui/BlackTip.jsx";
 import "../ui/crystal.css";
 
 const ACCENT_PRESET_KEYS = {
@@ -85,10 +86,9 @@ export function AccentPicker({
       {/* ── Presets ── */}
       <div className="flex flex-wrap items-center gap-2.5">
         {ACCENTS.map((a) => (
+          <BlackTip key={a.value} label={t(ACCENT_PRESET_KEYS[a.name])}>
           <button
-            key={a.value}
             type="button"
-            title={t(ACCENT_PRESET_KEYS[a.name])}
             aria-label={t(ACCENT_PRESET_KEYS[a.name])}
             aria-pressed={current === a.value.toLowerCase()}
             onClick={() => onChange(a.value.toLowerCase())}
@@ -103,6 +103,7 @@ export function AccentPicker({
               <Check className="h-4 w-4 drop-shadow" strokeWidth={3} style={{ color: checkOnAccent(a.value) }} />
             )}
           </button>
+          </BlackTip>
         ))}
       </div>
 

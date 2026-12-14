@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { Plus } from "lucide-react";
 import { cn } from "@/shared/skills";
+import { BlackTip } from "./BlackTip.jsx";
 
 /* ═══════════════════════════════════════════════════════════════════════
    FabSpeedDial: botón de acción flotante con menú de acciones (speed
@@ -152,12 +153,12 @@ export function FabSpeedDial({
   // especular fuerte, filo de luz neutro y barrido al hover. Sin halo
   // exterior de color: las sombras son neutras.
   const trigger = (
+    <BlackTip label={label} disabled={open}>
     <span className="relative inline-grid place-items-center">
       <motion.button
         ref={triggerRef}
         type="button"
         onClick={toggle}
-        title={label}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -194,6 +195,7 @@ export function FabSpeedDial({
         </motion.span>
       </motion.button>
     </span>
+    </BlackTip>
   );
 
   const overlay = createPortal(

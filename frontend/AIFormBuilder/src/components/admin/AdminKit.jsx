@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { CardSurface } from "../ui/CardSurface.jsx";
+import { BlackTip } from "../ui/BlackTip.jsx";
 import "./admin.css";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -301,20 +302,21 @@ export function RowAction({ icon: Icon, label, onClick, danger, disabled, tone }
     ? { color: `color-mix(in srgb, ${tone} 76%, var(--fg))` }
     : undefined;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={label}
-      aria-label={label}
-      style={color}
-      className={cn(
-        "adm-icon-btn adm-icon-btn-hover adm-icon-btn-off",
-        danger && "adm-icon-btn-danger"
-      )}
-    >
-      <Icon className="h-4 w-4" strokeWidth={1.7} />
-    </button>
+    <BlackTip label={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        style={color}
+        className={cn(
+          "adm-icon-btn adm-icon-btn-hover adm-icon-btn-off",
+          danger && "adm-icon-btn-danger"
+        )}
+      >
+        <Icon className="h-4 w-4" strokeWidth={1.7} />
+      </button>
+    </BlackTip>
   );
 }
 

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { insightsApi } from "../services/index.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
+import { BlackTip } from "../components/ui/BlackTip.jsx";
 import { useDebounce } from "../hooks/useDebounce.js";
 import { RespondentCard } from "../components/responses/RespondentCard.jsx";
 import { cn, formatDate, formatDuration, initials } from "../lib/utils.js";
@@ -227,9 +228,11 @@ export default function Inbox() {
                         <div className="flex items-center gap-2">
                           <p className="min-w-0 flex-1 truncate font-semibold tracking-[-0.01em] text-fg" title={name}>{name}</p>
                           {!r.isAnonymous && r.respondentSub && (
-                            <span role="img" aria-label={t("idpVerified")} title={t("idpVerified")} className="ix-verified">
-                              <ShieldCheck className="h-3 w-3" strokeWidth={2.2} />
-                            </span>
+                            <BlackTip label={t("idpVerified")}>
+                              <span role="img" aria-label={t("idpVerified")} className="ix-verified">
+                                <ShieldCheck className="h-3 w-3" strokeWidth={2.2} />
+                              </span>
+                            </BlackTip>
                           )}
                         </div>
                         <p className="ix-line">

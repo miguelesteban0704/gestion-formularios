@@ -36,6 +36,7 @@ import { cn } from "../lib/utils.js";
 import { useAutoGrow } from "../lib/useAutoGrow.js";
 import { Logo } from "../components/Logo.jsx";
 import { Button } from "../components/ui/Button.jsx";
+import { BlackTip } from "../components/ui/BlackTip.jsx";
 import { PageLoader, EmptyState } from "../components/ui/Feedback.jsx";
 import { ConfirmModal, Modal } from "../components/ui/Modal.tsx";
 import { FieldPalette } from "../components/builder/FieldPalette.jsx";
@@ -442,24 +443,32 @@ export default function Builder() {
 
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto scrollbar-thin sm:gap-3">
           <LanguageSwitcher className="mr-1 hidden sm:flex" />
-          <Button variant="ghost" size="icon" onClick={() => { undo(); markDirty(); }} aria-label={t("undo")} title={`${t("undo")} (Ctrl+Z)`}>
-            <Undo2 className="h-4.5 w-4.5" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => { redo(); markDirty(); }} aria-label={t("redo")} title={`${t("redo")} (Ctrl+Shift+Z)`}>
-            <Redo2 className="h-4.5 w-4.5" />
-          </Button>
+          <BlackTip label={`${t("undo")} (Ctrl+Z)`}>
+            <Button variant="ghost" size="icon" onClick={() => { undo(); markDirty(); }} aria-label={t("undo")}>
+              <Undo2 className="h-4.5 w-4.5" />
+            </Button>
+          </BlackTip>
+          <BlackTip label={`${t("redo")} (Ctrl+Shift+Z)`}>
+            <Button variant="ghost" size="icon" onClick={() => { redo(); markDirty(); }} aria-label={t("redo")}>
+              <Redo2 className="h-4.5 w-4.5" />
+            </Button>
+          </BlackTip>
           <div className="mx-1 hidden h-6 w-px bg-[var(--border)] sm:block" />
           {/* Respuestas y analíticas son páginas del PANEL: para el invitado
               no hay botón que apunte a `/panel-gestion`; el creador tampoco
               las ve (stats vetadas por rol). */}
           {puedeStats && (
             <>
-              <Button variant="ghost" size="icon" onClick={() => navigate(responsesPath(language, form._id, entityCode))} aria-label={t("responses")} title={t("responses")}>
-                <ClipboardCheck className="h-4.5 w-4.5" />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={() => navigate(analyticsPath(language, form._id, entityCode))} aria-label={t("insights")} title={t("insights")}>
-                <BarChart3 className="h-4.5 w-4.5" />
-              </Button>
+              <BlackTip label={t("responses")}>
+                <Button variant="ghost" size="icon" onClick={() => navigate(responsesPath(language, form._id, entityCode))} aria-label={t("responses")}>
+                  <ClipboardCheck className="h-4.5 w-4.5" />
+                </Button>
+              </BlackTip>
+              <BlackTip label={t("insights")}>
+                <Button variant="ghost" size="icon" onClick={() => navigate(analyticsPath(language, form._id, entityCode))} aria-label={t("insights")}>
+                  <BarChart3 className="h-4.5 w-4.5" />
+                </Button>
+              </BlackTip>
             </>
           )}
           <div className="flex shrink-0 items-center gap-2">

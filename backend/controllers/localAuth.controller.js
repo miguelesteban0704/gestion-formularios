@@ -18,6 +18,7 @@ import { sendWelcomeForNewUser, tempPasswordExpiry, isCredentialVariant } from "
 import { resolveActiveAccessUrl, registerUse, assertAccessUrlFor } from "../services/accessUrl.service.js";
 import { ROLES, MANAGEABLE_ROLES } from "../middleware/rbac.js";
 import { auditNow } from "../middleware/rbac.js";
+import { userSnapshot } from "../utils/auditTarget.js";
 
 /**
  * Autenticación local paralela (email/usuario + contraseña, bcrypt).
@@ -138,8 +139,12 @@ export const localRegister = asyncHandler(async (req, res) => {
   await auditNow(req, "user.create", {
     entityType: "user",
     entityId: user._id,
+    ...userSnapshot(user),
+    entityName: entity?.name,
+    entityCode: entity?.code,
     role: data.role,
     accessUrlId: accessUrl._id,
+    accessUrlSlug: accessUrl.slug,
   });
   // Correo de bienvenida: variante A (enlace de activación) o B (credenciales
   // temporales), según MAIL_SEND_CREDENTIALS. Best-effort: nunca aborta el alta;
@@ -158,11 +163,20 @@ export const localRegister = asyncHandler(async (req, res) => {
       console.log(`[local-auth] correo de bienvenida enviado · preview: ${mail.preview}`);
     }
     if (mail.sent) {
-      await auditNow(req, "user.create.email_sent", { entityType: "user", entityId: user._id });
+      await auditNow(req, "user.create.email_sent", {
+        entityType: "user",
+        entityId: user._id,
+        ...userSnapshot(user),
+        entityName: entity?.name,
+        entityCode: entity?.code,
+      });
     } else {
       await auditNow(req, "user.create.email_failed", {
         entityType: "user",
         entityId: user._id,
+        ...userSnapshot(user),
+        entityName: entity?.name,
+        entityCode: entity?.code,
         reason: mail.reason,
       });
     }
@@ -207,8 +221,12 @@ export const localRegisterByAccess = asyncHandler(async (req, res) => {
   await auditNow(req, "user.create", {
     entityType: "user",
     entityId: user._id,
+    ...userSnapshot(user),
+    entityName: entity?.name,
+    entityCode: entity?.code,
     role: ROLES.ENTITY,
     accessUrlId: accessUrl._id,
+    accessUrlSlug: accessUrl.slug,
   });
   // Marca la URL como usada (contador + última vez)
   await registerUse(accessUrl._id);

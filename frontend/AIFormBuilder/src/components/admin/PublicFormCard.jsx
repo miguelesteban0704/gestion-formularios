@@ -3,6 +3,7 @@ import { BarChart3, Building2, ClipboardCheck, Eye, UserRound } from "lucide-rea
 import { Card } from "../ui/Card.jsx";
 import { Button } from "../ui/Button.jsx";
 import { CategoryBadge } from "../ui/CategoryBadge.jsx";
+import { BlackTip } from "../ui/BlackTip.jsx";
 import { cn } from "@/shared/skills";
 import { TimeAgo } from "../ui/TimeAgo.jsx";
 import { accents } from "@/shared/styles/tokens";
@@ -42,9 +43,9 @@ const STRIP = [
 
 export function MetricTile({ icon: Icon, label, value, tint }) {
   return (
+    <BlackTip label={label}>
     <span
       className="inline-flex shrink-0 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-surface-2/70 px-2.5 py-1.5 transition-colors duration-200 group-hover/card:bg-surface"
-      title={label}
     >
       <span
         aria-hidden="true"
@@ -63,6 +64,7 @@ export function MetricTile({ icon: Icon, label, value, tint }) {
         </span>
       </span>
     </span>
+    </BlackTip>
   );
 }
 
@@ -70,13 +72,12 @@ const DOT = <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg
 
 function OwnerPill({ name, label }) {
   return (
-    <span
-      className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted"
-      title={label}
-    >
-      <UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
-      <span className="truncate">{name}</span>
-    </span>
+    <BlackTip label={label} className="max-w-full min-w-0">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted">
+        <UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
+        <span className="truncate">{name}</span>
+      </span>
+    </BlackTip>
   );
 }
 
@@ -93,15 +94,18 @@ function initialsOf(name) {
 }
 
 /* Autor de un evento (creado/modificado) con su avatar de iniciales. El
-   nombre se trunca en la columna estrecha; el título completo va en `title`. */
+   nombre se trunca en la columna estrecha; el nombre completo va en el
+   tooltip negro premium. */
 function AuthorCredit({ name }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={name}>
-      <span aria-hidden="true" className="adm-avatar">
-        {initialsOf(name)}
+    <BlackTip label={name} className="max-w-full min-w-0">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span aria-hidden="true" className="adm-avatar">
+          {initialsOf(name)}
+        </span>
+        <span className="truncate font-medium text-ink-muted">{name}</span>
       </span>
-      <span className="truncate font-medium text-ink-muted">{name}</span>
-    </span>
+    </BlackTip>
   );
 }
 
@@ -238,13 +242,12 @@ export function PublicFormCard({
 
       {/* Columna 3: entidad relacionada */}
       <div className="min-w-0">
-        <span
-          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted"
-          title={rt("entity")}
-        >
-          <Building2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
-          <span className="truncate">{entityName}</span>
-        </span>
+        <BlackTip label={rt("entity")} className="max-w-full min-w-0">
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted">
+            <Building2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
+            <span className="truncate">{entityName}</span>
+          </span>
+        </BlackTip>
       </div>
 
       {/* Columna 4: visibilidad (público / enlace / requiere autenticación) */}

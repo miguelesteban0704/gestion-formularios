@@ -14,6 +14,7 @@ import { assertAccessUrlFor } from "../services/accessUrl.service.js";
 import { getFormAnalytics } from "../services/analytics.service.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
 import { ROLES, auditNow } from "../middleware/rbac.js";
+import { accessUrlSnapshot, userSnapshot } from "../utils/auditTarget.js";
 
 /**
  * Panel del `entity_admin` (Gestión de Entidad).
@@ -91,9 +92,11 @@ export const createUser = asyncHandler(async (req, res) => {
   await auditNow(req, "user.create", {
     entityType: "user",
     entityId: user._id,
+    ...userSnapshot(user),
     scopeEntityId: entityId,
     role,
     accessUrlId: data.accessUrlId,
+    accessUrlSlug: accessUrl.slug,
   });
   // Correo de bienvenida (variante A: enlace de activación; B: credenciales
   // temporales). Best-effort: un fallo de correo no aborta el alta, pero el
@@ -116,12 +119,14 @@ export const createUser = asyncHandler(async (req, res) => {
       await auditNow(req, "user.create.email_sent", {
         entityType: "user",
         entityId: user._id,
+        ...userSnapshot(user),
         scopeEntityId: entityId,
       });
     } else {
       await auditNow(req, "user.create.email_failed", {
         entityType: "user",
         entityId: user._id,
+        ...userSnapshot(user),
         scopeEntityId: entityId,
         reason: mail.reason,
       });
@@ -175,6 +180,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     await auditNow(req, "session.revoked", {
       entityType: "user",
       entityId: target._id,
+      ...userSnapshot(target),
       reason: deactivated ? "entity_admin" : "credentials",
     });
   }
@@ -185,6 +191,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     entityId: user._id,
     scopeEntityId: entityId,
     ...auditData,
+    ...userSnapshot(user),
   });
   sendSuccess(res, { message: "Usuario actualizado", data: { user } });
 });
@@ -193,8 +200,16 @@ export const removeUser = asyncHandler(async (req, res) => {
   const entityId = requireEntity(req);
   const target = await findEntityUser(req, req.params.id);
   if (target._id === req.user._id) throw ApiError.forbidden("No puedes eliminarte a ti mismo");
+  // Snapshot ANTES de borrar: después del DELETE ya no hay fila que resolver
+  // y el registro solo podría mostrar el UUID del usuario eliminado.
+  const snapshot = userSnapshot(target);
   await userRepo.deleteUser(target._id);
-  await auditNow(req, "user.delete", { entityType: "user", entityId: target._id, scopeEntityId: entityId });
+  await auditNow(req, "user.delete", {
+    entityType: "user",
+    entityId: target._id,
+    ...snapshot,
+    scopeEntityId: entityId,
+  });
   sendSuccess(res, { message: "Usuario eliminado" });
 });
 
@@ -213,6 +228,7 @@ export const resendWelcome = asyncHandler(async (req, res) => {
     await auditNow(req, mail.sent ? "user.welcome.resend" : "user.welcome.resend_failed", {
       entityType: "user",
       entityId: target._id,
+      ...userSnapshot(target),
       scopeEntityId: entityId,
       reason: mail.reason,
     });
@@ -284,6 +300,7 @@ export const createAccessUrl = asyncHandler(async (req, res) => {
   await auditNow(req, "access_url.create", {
     entityType: "access_url",
     entityId: url._id,
+    ...accessUrlSnapshot(url, { entityName: entity.name, entityCode: entity.code }),
     scopeEntityId: entityId,
     role,
   });
