@@ -6801,3 +6801,389 @@ a.button:not([class*="scale"]):focus-visible {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Valoración numérica «píldora de cristal» (ScoreRating, prefijo `rs-`)
+   Pegar en src/index.css junto al bloque `rt-*` de StarRating.
+   Solo tokens (`--color-*`, `--color-line`, `--ease-ui`): cero hex de marca.
+   Los colores de rango son los semánticos (danger/warning/success), que no
+   siguen al acento. Sin selectores `.dark`: las superficies salen de tokens
+   que ya cambian con el tema y los brillos usan blanco/negro translúcidos.
+   ========================================================================== */
+
+/* Registrada para que el color del orbe (y de todo lo que lo usa) transicione
+   suave al pasar de un rango a otro; sin esto el cambio rojo→ámbar→verde
+   saltaría de golpe porque los gradientes no se interpolan. */
+@property --rs-c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.rs {
+  --rs-gap: var(--rating-gap, 0.375rem);
+  --rs-pad: 0.3125rem;
+  /* El tamaño se encoge en pantallas estrechas para que escalas largas no
+     desborden: el orbe se coloca por cálculo, así que no puede haber wrap. */
+  --rs-s: min(var(--rating-size, 2.75rem),
+      calc((100vw - 5.5rem - (var(--rs-n, 5) - 1) * var(--rs-gap)) / var(--rs-n, 5)));
+  --rs-c: var(--color-ink-muted);
+  transition: --rs-c 0.45s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.rs[data-tone="danger"] {
+  --rs-c: var(--color-danger);
+}
+
+.rs[data-tone="warning"] {
+  --rs-c: var(--color-warning);
+}
+
+.rs[data-tone="success"] {
+  --rs-c: var(--color-success);
+}
+
+.rs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+}
+
+/* --- Pista: vidrio hundido ------------------------------------------------ */
+.rs-track {
+  --rs-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 55%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, black 6%, transparent),
+    inset 0 2px 8px -2px color-mix(in oklab, black 14%, transparent),
+    0 14px 30px -18px color-mix(in oklab, black 45%, transparent);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-gap);
+  max-width: 100%;
+  padding: var(--rs-pad);
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--color-line) 75%, transparent);
+  background: linear-gradient(180deg,
+      color-mix(in oklab, var(--color-surface-2) 82%, transparent),
+      color-mix(in oklab, var(--color-surface) 55%, transparent));
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: var(--rs-shadow), var(--rs-ring, 0 0 0 0 transparent);
+  transition: border-color 0.4s var(--ease-ui, ease), box-shadow 0.4s var(--ease-ui, ease);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .rs-track {
+    background: var(--color-surface-2);
+  }
+}
+
+.rs:not(.rs--disabled) .rs-track:hover {
+  border-color: color-mix(in oklab, var(--rs-c) 38%, var(--color-line));
+}
+
+.rs[data-error] .rs-track {
+  --rs-ring: 0 0 0 3px color-mix(in oklab, var(--color-danger) 20%, transparent);
+  border-color: color-mix(in oklab, var(--color-danger) 60%, transparent);
+}
+
+/* --- Orbe luminoso -------------------------------------------------------- */
+.rs-thumb {
+  position: absolute;
+  z-index: 0;
+  top: var(--rs-pad);
+  left: var(--rs-pad);
+  width: var(--rs-s);
+  height: var(--rs-s);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(120% 120% at 30% 16%,
+      color-mix(in oklab, var(--rs-c) 55%, white) 0%,
+      var(--rs-c) 52%,
+      color-mix(in oklab, var(--rs-c) 78%, black) 100%);
+  box-shadow:
+    inset 0 1px 1px color-mix(in oklab, white 70%, transparent),
+    inset 0 -3px 6px color-mix(in oklab, black 18%, transparent),
+    0 10px 24px -6px color-mix(in oklab, var(--rs-c) 70%, transparent),
+    0 2px 6px color-mix(in oklab, var(--rs-c) 35%, transparent);
+  /* Posición por `translate` (propiedad individual): composición pura y sin
+     pelearse con el `scale` de la aparición/pulsación. */
+  translate: calc(var(--rs-i, 0) * (var(--rs-s) + var(--rs-gap))) 0;
+  scale: 0.4;
+  opacity: 0;
+  transition:
+    translate 0.6s cubic-bezier(0.34, 1.45, 0.64, 1),
+    scale 0.45s cubic-bezier(0.34, 1.45, 0.64, 1),
+    opacity 0.25s var(--ease-ui, ease);
+}
+
+/* Brillo especular superior */
+.rs-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 7% 16% 54%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in oklab, white 60%, transparent), transparent);
+}
+
+.rs[data-active] .rs-thumb {
+  scale: 1;
+  opacity: 1;
+}
+
+.rs[data-preview] .rs-thumb {
+  opacity: 0.84;
+}
+
+/* Primera aparición: salta a su casilla en vez de cruzar la pista */
+.rs[data-jump] .rs-thumb {
+  transition:
+    scale 0.45s cubic-bezier(0.34, 1.45, 0.64, 1),
+    opacity 0.25s var(--ease-ui, ease);
+}
+
+/* Pulsación: el orbe se hunde al instante y rebota al soltar */
+.rs-track:has(.rs-cell:active:not(:disabled)) .rs-thumb {
+  scale: 0.9;
+  transition:
+    translate 0.6s cubic-bezier(0.34, 1.45, 0.64, 1),
+    scale 0.08s linear,
+    opacity 0.25s var(--ease-ui, ease);
+}
+
+.rs--disabled .rs-thumb {
+  filter: saturate(0.45);
+}
+
+/* --- Casillas ------------------------------------------------------------- */
+.rs-cell {
+  --rs-cc: var(--color-ink-muted);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--rs-s);
+  height: var(--rs-s);
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Cada número anticipa el color de su rango sin competir con el orbe */
+  color: color-mix(in oklab, var(--rs-cc) 62%, var(--color-ink-muted));
+  transition: color 0.3s var(--ease-ui, ease);
+}
+
+.rs-cell[data-range="danger"] {
+  --rs-cc: var(--color-danger);
+}
+
+.rs-cell[data-range="warning"] {
+  --rs-cc: var(--color-warning);
+}
+
+.rs-cell[data-range="success"] {
+  --rs-cc: var(--color-success);
+}
+
+.rs-cell:hover:not(:disabled) {
+  color: var(--rs-cc);
+}
+
+.rs-cell[data-on],
+.rs-cell[data-on]:hover:not(:disabled) {
+  color: white;
+  text-shadow: 0 1px 1px color-mix(in oklab, black 28%, transparent);
+}
+
+.rs-num {
+  display: block;
+  transition: scale 0.35s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.rs-cell[data-on] .rs-num {
+  scale: 1.14;
+}
+
+.rs-cell:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--rs-c) 75%, transparent);
+  outline-offset: 3px;
+}
+
+.rs-cell:disabled {
+  cursor: not-allowed;
+}
+
+.rs--disabled .rs-track {
+  opacity: 0.55;
+}
+
+/* --- Onda y chispas al elegir (viven dentro del orbe) --------------------- */
+.rs-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rs-shock {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in oklab, var(--rs-c) 70%, white);
+  animation: rs-shock 0.65s var(--ease-ui, ease-out) both;
+}
+
+.rs-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--rs-c) 70%, white);
+  animation: rs-spark 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes rs-shock {
+  from {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes rs-spark {
+  from {
+    transform: rotate(var(--a)) translateY(0) scale(1);
+    opacity: 1;
+  }
+
+  to {
+    transform: rotate(var(--a)) translateY(calc(var(--rs-s) * -0.85)) scale(0);
+    opacity: 0;
+  }
+}
+
+/* --- Lectura en vivo ------------------------------------------------------ */
+.rs-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Reserva el ancho del descriptor más largo: la fila no baila al cambiar */
+  min-width: 8rem;
+}
+
+.rs-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.125rem;
+}
+
+.rs-score b {
+  display: inline-block;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--rs-c);
+  animation: rs-pop 0.38s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+.rs-score i {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--color-ink-muted);
+}
+
+.rs-word {
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--rs-c) 78%, var(--color-ink));
+  background: color-mix(in oklab, var(--rs-c) 12%, transparent);
+  border: 1px solid color-mix(in oklab, var(--rs-c) 28%, transparent);
+  animation: rs-word-in 0.35s var(--ease-ui, ease-out) both;
+}
+
+@keyframes rs-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rs-word-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* --- Accesibilidad -------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+
+  .rs,
+  .rs-track,
+  .rs-thumb,
+  .rs-cell,
+  .rs-num {
+    transition-duration: 0.01ms !important;
+  }
+
+  .rs-shock,
+  .rs-burst i,
+  .rs-score b,
+  .rs-word {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .rs-thumb {
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .rs-cell[data-on] {
+    color: HighlightText;
+    text-shadow: none;
+  }
+
+  .rs-track {
+    border-color: CanvasText;
+  }
+}
