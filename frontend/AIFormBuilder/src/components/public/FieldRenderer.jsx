@@ -108,6 +108,10 @@ function resolveScaleLabels(field, formI18n, language) {
     ...scale,
     minLabel: pickI18n(qI18n?.scale?.minLabel, lng, pickI18n(field.scale_i18n?.minLabel, lng, scale.minLabel || "")),
     maxLabel: pickI18n(qI18n?.scale?.maxLabel, lng, pickI18n(field.scale_i18n?.maxLabel, lng, scale.maxLabel || "")),
+    /* Rótulos por valor traducibles como los anclas: una lista por idioma en
+       `scale_i18n.labels` (o en el i18n del formulario) manda sobre la lista
+       guardada en la propia escala. */
+    labels: pickI18n(qI18n?.scale?.labels, lng, pickI18n(field.scale_i18n?.labels, lng, scale.labels || [])),
   };
 }
 
@@ -848,7 +852,11 @@ export function FieldRenderer({
             disabled={isDisabled}
             error={!!error}
             required={field.required}
-            scale={fieldScale}
+            min={fieldScale.min}
+            max={fieldScale.max}
+            labels={fieldScale.labels}
+            minLabel={fieldScale.minLabel}
+            maxLabel={fieldScale.maxLabel}
           />
         ) : (
           <ScoreRating
@@ -858,7 +866,11 @@ export function FieldRenderer({
             disabled={isDisabled}
             error={!!error}
             required={field.required}
-            scale={fieldScale}
+            min={fieldScale.min}
+            max={fieldScale.max}
+            labels={fieldScale.labels}
+            minLabel={fieldScale.minLabel}
+            maxLabel={fieldScale.maxLabel}
           />
         )}
         {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}

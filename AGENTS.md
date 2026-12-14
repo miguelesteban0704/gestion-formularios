@@ -4,6 +4,34 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-14
 
+### Auditoría: Reconectar recarga la Bitácora completa (y el SSE ya trae el Actor)
+
+**Reporte:** «cuando gestiono algún elemento la tabla se actualiza pero en Actor sale "Usuario no identificado / Sistema" y solo se arregla recargando; Reconectar no cambia nada. Quiero que Reconectar cargue solo la tabla, como una recarga de página».
+
+**Causas raíz (dos):** (1) el evento SSE (`writeAudit`) llevaba `actorId`/`actorRole` pero no `actorName`/`actorEmail` —esos solo venían en el listado REST, del JOIN a `users`—, así que la fila en vivo caía al fallback de `formatActor`; (2) el botón Reconectar solo llamaba a `reconnect()` del hook, que reabre el `EventSource` sin pedir datos (y sin cerrar la conexión anterior: duplicaba fuentes), con un «ocupado» fingido por temporizador fijo de 1600 ms.
+
+**Cambio (frontend + backend):**
+- `Audit.jsx` — nuevo `handleReconnect`: `reconnect()` + `await load()` (la misma carga inicial: listado filtrado por grupo + global para las tarjetas, con el `loading` y la secuencia anti-carreras existentes). Solo se recargan los datos de la Bitácora; la página no se recarga ni se tocan retención/buscador/filtros. `ReconnectButton` espera esa promesa: su estado «ocupado» dura lo que dura la recarga real.
+- `useRealtimeAudit.js` — `connect()` cierra primero la conexión anterior y limpia el temporizador de reconexión pendiente.
+- `backend/repositories/audit.repo.js` — `writeAudit` resuelve `actorName`/`actorEmail` (`SELECT name, email FROM users WHERE id = $1`, best-effort) y los incluye en el payload SSE, igual que el listado; de paso, `broadcastAudit(log)` ya no encadena `.catch` sobre una función síncrona. Con esto la fila en vivo muestra el actor correcto al instante, sin esperar al botón.
+- `backend/qa/audit-filter.test.js` (+3) — el payload SSE lleva el actor resuelto, Reconectar recarga con `load()` sin recargar la página, y el hook cierra antes de abrir.
+
+**Verificación:** backend focalizado 13/13 · frontend `audit-format-i18n` 4/4 · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend** para cargar el enriquecimiento del SSE.
+
+### Valoraciones: el texto de cada estrella/número es editable en el builder
+
+**Reporte:** «quiero que el texto que determina la valoracion de cada estrella o numero sea editable en el canvas o en la configuracion del campo en el builder».
+
+**Diagnóstico:** el descriptor de cada valor salía solo del diccionario (`ratingRange*`: Pésimo…Excelente) y `FieldRenderer` pasaba `scale={fieldScale}` a unos componentes que reciben `min`/`max` sueltos: la escala configurada ni siquiera llegaba al pintado.
+
+**Cambio (frontend + backend aditivo):**
+- `frontend/AIFormBuilder/src/lib/fieldTypes.js` — `scale.labels[]` (un texto por valor, alineado por posición; `""` = palabra por defecto), `scaleStepLabel()` con prioridad rótulo propio → anclas `minLabel`/`maxLabel` → defecto, y `RATING_RANGE_LABEL_KEYS` compartido.
+- `src/components/builder/FieldSettings.jsx` — la configuración de la escala gana una entrada por estrella/número (solo en `RATING_TYPES`), con la palabra por defecto como placeholder; al cambiar min/max la lista se re-dimensiona conservando lo escrito.
+- `src/components/ui/Rating.jsx` — `ScoreRating`/`StarRating` aceptan `labels`/`minLabel`/`maxLabel` y el descriptor (letra pequeña junto a la nota, lectura en vivo y `aria-label`) usa el texto propio; sin él, comportamiento anterior. `FieldRenderer.jsx` pasa la escala resuelta (con `scale_i18n.labels` si existe) como props. Claves `scaleStepLabels`/`scaleStepLabelsHint` es/en en `LanguageContext.jsx`.
+- `backend/utils/formNormalize.js` + `services/ai.service.js` — `normalizeScale` conserva `labels` (array o el objeto por valor de la IA) y solo emite la clave si algún valor trae texto: sin rótulos, la escala guardada conserva exactamente su forma anterior.
+
+**Verificación:** frontend focalizado 4/4 (`qa/rating-step-labels.test.js`) · backend 8/8 (`qa/rating-scale-labels.test.js` + `classification-scale`) · `node --check` 0 en backend tocados · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). La prueba vieja `qa/rating-theme.test.js` sigue con 1 fallo preexistente de las clases del rediseño en oscuro (2/3 ya fallaba antes de este cambio). **Hay que reiniciar el backend** para cargar la parte de normalización.
+
 ### Builder: el campo de hora ya no se ofrece en el lienzo
 
 **Reporte:** «necesito que elimines el campo de hora en el lienzo del builder».

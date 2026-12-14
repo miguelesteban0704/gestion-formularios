@@ -114,7 +114,7 @@ function resolveType(rawType, label = "") {
  * ("1 = Muy en desacuerdo") solo tenian sitio en el texto libre de la
  * descripcion, donde nada los lee.
  */
-export const DEFAULT_SCALE = Object.freeze({ min: 1, max: 5, minLabel: "", maxLabel: "" });
+export const DEFAULT_SCALE = Object.freeze({ min: 1, max: 5, minLabel: "", maxLabel: "", labels: Object.freeze([]) });
 
 /** Tope de pasos: por encima de esto ya no es una escala, es una lista. */
 const MAX_SCALE_STEPS = 10;
@@ -183,11 +183,43 @@ export function normalizeScale(raw, description = "") {
   const lo = clampStep(min, DEFAULT_SCALE.min);
   const hi = clampStep(max, DEFAULT_SCALE.max);
 
+  /* Rótulos por valor (`labels`): un texto por paso, alineado por posición
+     (índice `valor - lo`); `""` conserva la palabra por defecto al pintar.
+     Se acepta también el objeto por valor que a veces devuelve el modelo
+     (`{ "1": "Pésimo" }`). Sin `labels` la escala sale con la lista vacía:
+     el dato es aditivo y los formularios viejos no cambian. */
+  const labelsOf = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) => {
+      const raw = Array.isArray(src.labels)
+        ? src.labels[i]
+        : src.labels && typeof src.labels === "object"
+          ? (src.labels[from + i] ?? src.labels[i])
+          : "";
+      return asText(raw);
+    });
+
+  /* La clave `labels` solo viaja si algún valor trae texto propio: sin él la
+     escala conserva exactamente su forma anterior y nada de lo ya guardado
+     cambia de aspecto. */
+  const conLabels = (labels) => (labels.some(Boolean) ? { labels } : {});
+
   /* Una escala de un solo paso, o invertida, no es una escala. */
   if (hi - lo + 1 < MIN_SCALE_STEPS) {
-    return { min: DEFAULT_SCALE.min, max: DEFAULT_SCALE.max, minLabel: asText(minLabel), maxLabel: asText(maxLabel) };
+    return {
+      min: DEFAULT_SCALE.min,
+      max: DEFAULT_SCALE.max,
+      minLabel: asText(minLabel),
+      maxLabel: asText(maxLabel),
+      ...conLabels(labelsOf(DEFAULT_SCALE.min, DEFAULT_SCALE.max)),
+    };
   }
-  return { min: lo, max: hi, minLabel: asText(minLabel), maxLabel: asText(maxLabel) };
+  return {
+    min: lo,
+    max: hi,
+    minLabel: asText(minLabel),
+    maxLabel: asText(maxLabel),
+    ...conLabels(labelsOf(lo, hi)),
+  };
 }
 
 /**

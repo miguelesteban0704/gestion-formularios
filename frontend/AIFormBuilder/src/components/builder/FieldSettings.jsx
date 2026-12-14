@@ -9,7 +9,7 @@ import { Switch } from "../ui/Switch.jsx";
 import { Button } from "../ui/Button.jsx";
 import { ImageUpload } from "./ImageUpload.jsx";
 import { BuilderSelect } from "./BuilderSelect.jsx";
-import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCALE, MIN_SCALE_STEPS, MAX_SCALE_STEPS, isStatic, optionAnswerValue } from "../../lib/fieldTypes.js";
+import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCALE, MIN_SCALE_STEPS, MAX_SCALE_STEPS, isStatic, optionAnswerValue, RATING_TYPES, RATING_RANGE_LABEL_KEYS } from "../../lib/fieldTypes.js";
 import { specialOptionsFor } from "../../lib/specialOptions.js";
 import { aiApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -529,6 +529,13 @@ function ScaleEditor({ field, set, activeLang, setActiveLang }) {
       siguiente.min + MIN_SCALE_STEPS - 1,
       Math.min(siguiente.min + MAX_SCALE_STEPS - 1, Number(siguiente.max) || DEFAULT_SCALE.max),
     );
+    /* Los rótulos por valor se re-dimensionan con la escala (se conserva lo
+       ya escrito por posición y el resto nace vacío = palabra por defecto),
+       para que `labels` mida siempre tantos textos como valores haya. */
+    siguiente.labels = Array.from(
+      { length: siguiente.max - siguiente.min + 1 },
+      (_, i) => siguiente.labels?.[i] ?? "",
+    );
     const conditionalOption = field.conditionalOption;
     const conditionalDefault = Number(conditionalOption?.defaultValue);
     set({
@@ -578,6 +585,39 @@ function ScaleEditor({ field, set, activeLang, setActiveLang }) {
           />
         </div>
       </div>
+      {/* Texto propio de cada estrella o número: solo en las valoraciones, que
+          son las que lo pintan junto a la nota. Vacío = palabra por defecto
+          del idioma, que se muestra como placeholder para que se vea cuál es. */}
+      {RATING_TYPES.includes(field.type) && (
+        <div className="space-y-2">
+          <Label className="text-xs">{t("scaleStepLabels")}</Label>
+          <p className="text-xs text-muted">{t("scaleStepLabelsHint")}</p>
+          <div className="space-y-1.5">
+            {Array.from({ length: pasos }, (_, i) => {
+              const n = escala.min + i;
+              const defKey = RATING_RANGE_LABEL_KEYS[n];
+              return (
+                <div key={n} className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs font-semibold text-fg dark:bg-slate-800 dark:text-slate-100">
+                    {n}
+                  </span>
+                  <Input
+                    className="h-9 flex-1"
+                    value={escala.labels?.[i] || ""}
+                    placeholder={defKey ? t(defKey) : String(n)}
+                    aria-label={`${t("scaleStepLabels")} ${n}`}
+                    onChange={(e) => {
+                      const labels = [...(escala.labels || [])];
+                      labels[i] = e.target.value;
+                      cambiar({ labels });
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <p className="text-xs text-muted">{t("scaleNeedsAnchors")}</p>
     </div>
   );

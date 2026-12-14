@@ -212,11 +212,35 @@ export const MIN_CHOICE_OPTIONS = 2;
  * Los anclajes de los extremos van aquí porque son el motivo de tener escala:
  * sin ellos, un 1 y un 5 no significan nada para quien responde.
  */
-export const DEFAULT_SCALE = Object.freeze({ min: 1, max: 5, minLabel: "", maxLabel: "" });
+export const DEFAULT_SCALE = Object.freeze({ min: 1, max: 5, minLabel: "", maxLabel: "", labels: Object.freeze([]) });
 
 /** Tope de pasos: por encima de esto ya no es una escala, es una lista. */
 export const MAX_SCALE_STEPS = 10;
 export const MIN_SCALE_STEPS = 2;
+
+/* Palabra por defecto de cada valor de una escala de rating (1 a 5), la que se
+   muestra junto a la nota cuando el autor no ha escrito un texto propio para
+   ese valor. Vive aquí para que el renderer (`Rating.jsx`) y el editor de la
+   escala (`FieldSettings`) compartan una sola fuente. */
+export const RATING_RANGE_LABEL_KEYS = {
+  1: "ratingRangeTerrible",
+  2: "ratingRangeBad",
+  3: "ratingRangeAcceptable",
+  4: "ratingRangeGood",
+  5: "ratingRangeExcellent",
+};
+
+/** Rótulos por valor normalizados a la escala: un texto por paso (índice
+    `valor - min`), `""` cuando ese valor conserva su palabra por defecto.
+    Acepta el array canónico y, tolerante con la IA, un objeto por valor
+    (`{ "1": "Pésimo", "5": "Excelente" }`). */
+function scaleLabelsOf(s, min, steps) {
+  const src = s?.labels;
+  return Array.from({ length: steps }, (_, i) => {
+    const raw = Array.isArray(src) ? src[i] : src && typeof src === "object" ? (src[min + i] ?? src[i]) : "";
+    return raw === undefined || raw === null ? "" : String(raw);
+  });
+}
 
 /** Escala que se va a pintar, tolerando campos viejos sin `scale` o con basura. */
 export function scaleOf(field) {
@@ -226,7 +250,27 @@ export function scaleOf(field) {
   const max = Number(s.max);
   if (!Number.isFinite(min) || !Number.isFinite(max)) return DEFAULT_SCALE;
   if (max - min + 1 < MIN_SCALE_STEPS) return DEFAULT_SCALE;
-  return { min, max, minLabel: String(s.minLabel ?? ""), maxLabel: String(s.maxLabel ?? "") };
+  return {
+    min,
+    max,
+    minLabel: String(s.minLabel ?? ""),
+    maxLabel: String(s.maxLabel ?? ""),
+    labels: scaleLabelsOf(s, min, max - min + 1),
+  };
+}
+
+/** Texto propio de un valor de la escala, o `""` si manda el por defecto.
+    Manda el rótulo escrito para ese valor (`scale.labels`); en los extremos
+    vale también el ancla (`minLabel`/`maxLabel`) ya existente. */
+export function scaleStepLabel(scale, value) {
+  const sc = scaleOf({ scale });
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < sc.min || n > sc.max) return "";
+  const propio = String(sc.labels[n - sc.min] ?? "").trim();
+  if (propio) return propio;
+  if (n === sc.min) return String(sc.minLabel ?? "").trim();
+  if (n === sc.max) return String(sc.maxLabel ?? "").trim();
+  return "";
 }
 
 export function choiceFieldsNeedingOptions(questions = []) {

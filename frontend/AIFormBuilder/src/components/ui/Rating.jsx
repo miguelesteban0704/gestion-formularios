@@ -1,15 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Star } from "lucide-react";
 import { cn } from "../../lib/utils.js";
+import { RATING_RANGE_LABEL_KEYS, scaleStepLabel } from "../../lib/fieldTypes.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
-
-const RANGE_TRANSLATION_KEYS = {
-  1: "ratingRangeTerrible",
-  2: "ratingRangeBad",
-  3: "ratingRangeAcceptable",
-  4: "ratingRangeGood",
-  5: "ratingRangeExcellent",
-};
 
 /* Color dinámico por rango: 1-2 peligro, 3 aviso, 4-5 éxito. */
 const rangeFor = (n) => {
@@ -18,8 +11,12 @@ const rangeFor = (n) => {
   return { color: "success" };
 };
 
-const rangeLabel = (n, t) =>
-  RANGE_TRANSLATION_KEYS[n] ? t(RANGE_TRANSLATION_KEYS[n]) : String(n);
+/* Descriptor de un valor: manda el texto que el autor escribió para ese
+   valor en la configuración del campo (`scale.labels`, con los anclas de los
+   extremos como respaldo); si no hay ninguno, la palabra por defecto del
+   idioma activo (1–5) y, fuera de ese rango, el propio número. */
+const rangeLabel = (n, t, scaleCtx) =>
+  scaleStepLabel(scaleCtx, n) || (RATING_RANGE_LABEL_KEYS[n] ? t(RATING_RANGE_LABEL_KEYS[n]) : String(n));
 
 /* Número normalizado de la escala, o null si no hay valor válido. */
 const scaleValue = (value, min, max) => {
@@ -92,7 +89,11 @@ export function ScoreRating({
   error,
   min = 1,
   max = 5,
+  labels = [],
+  minLabel = "",
+  maxLabel = "",
 }) {
+  const scaleCtx = { min, max, labels, minLabel, maxLabel };
   const { t } = useLanguage();
   const [hovered, setHovered] = useState(null);
   const [keyboard, setKeyboard] = useState(false);
@@ -184,7 +185,7 @@ export function ScoreRating({
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
-                aria-label={`${n} ${t("ratingScaleOf")} ${max}: ${rangeLabel(n, t)}`}
+                aria-label={`${n} ${t("ratingScaleOf")} ${max}: ${rangeLabel(n, t, scaleCtx)}`}
                 tabIndex={focused === n ? 0 : -1}
                 disabled={disabled}
                 className="rs-cell"
@@ -217,7 +218,7 @@ export function ScoreRating({
           </span>
           {shown != null && (
             <span className="rs-word" key={`w${shown}`}>
-              {rangeLabel(shown, t)}
+              {rangeLabel(shown, t, scaleCtx)}
             </span>
           )}
         </div>
@@ -225,7 +226,7 @@ export function ScoreRating({
 
       {/* Anuncio para lectores de pantalla: solo cuando se elige un valor */}
       <span className="sr-only" aria-live="polite">
-        {selected != null ? `${selected} ${t("ratingScaleOf")} ${max}: ${rangeLabel(selected, t)}` : ""}
+        {selected != null ? `${selected} ${t("ratingScaleOf")} ${max}: ${rangeLabel(selected, t, scaleCtx)}` : ""}
       </span>
     </div>
   );
@@ -249,7 +250,11 @@ export function StarRating({
   error,
   min = 1,
   max = 5,
+  labels = [],
+  minLabel = "",
+  maxLabel = "",
 }) {
+  const scaleCtx = { min, max, labels, minLabel, maxLabel };
   const { t } = useLanguage();
   const gradId = `rt-grad-${useId().replace(/:/g, "")}`;
   const [hovered, setHovered] = useState(null);
@@ -328,7 +333,7 @@ export function StarRating({
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
-                aria-label={`${n} ${t("ratingScaleOf")} ${max}: ${rangeLabel(n, t)}`}
+                aria-label={`${n} ${t("ratingScaleOf")} ${max}: ${rangeLabel(n, t, scaleCtx)}`}
                 tabIndex={focused === n ? 0 : -1}
                 disabled={disabled}
                 className="rt-star"
@@ -373,14 +378,14 @@ export function StarRating({
             <i>/{max}</i>
           </span>
           <span className="rt-word" key={`w${shown ?? "none"}`}>
-            {shown != null ? rangeLabel(shown, t) : "\u00a0"}
+            {shown != null ? rangeLabel(shown, t, scaleCtx) : "\u00a0"}
           </span>
         </div>
       </div>
 
       {/* Anuncio para lectores de pantalla: solo cuando se elige un valor */}
       <span className="sr-only" aria-live="polite">
-        {selected != null ? `${selected} ${t("ratingScaleOf")} ${max}: ${rangeLabel(selected, t)}` : ""}
+        {selected != null ? `${selected} ${t("ratingScaleOf")} ${max}: ${rangeLabel(selected, t, scaleCtx)}` : ""}
       </span>
     </div>
   );

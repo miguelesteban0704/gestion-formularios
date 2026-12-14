@@ -425,6 +425,7 @@ export function parsearFormularioPegado(prompt, language = "en") {
             max: s.max ?? q.max,
             minLabel: s.minLabel ?? q.minLabel ?? "",
             maxLabel: s.maxLabel ?? q.maxLabel ?? "",
+            labels: s.labels ?? q.labels,
           },
           q.label,
         );

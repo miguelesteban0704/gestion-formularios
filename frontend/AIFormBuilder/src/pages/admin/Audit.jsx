@@ -964,17 +964,19 @@ const AUD_BTN_BASE =
 
 function ReconnectButton({ onReconnect, rt }) {
   const [busy, setBusy] = useState(false);
-  const timer = useRef(null);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const handleClick = () => {
+  // El botón no es un gesto visual: espera la resincronización completa que
+  // hace el padre (reabrir el SSE Y recargar la tabla desde el servidor).
+  // El estado «ocupado» dura lo que dure esa recarga, sin temporizador fijo.
+  const handleClick = async () => {
     if (busy) return;
     toast.info(rt("auditReconnectToast"));
-    onReconnect();
-    // reconnect() no devuelve promesa: el estado «conectando» es solo feedback visual.
     setBusy(true);
-    timer.current = setTimeout(() => setBusy(false), 1600);
+    try {
+      await onReconnect?.();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -1183,6 +1185,19 @@ export default function Audit() {
     onAuditCreated: handleAuditCreated,
   });
 
+  // Reconectar = resincronizar SOLO la Bitácora, como una carga de página:
+  // se reabre la suscripción SSE y se vuelve a pedir el listado completo
+  // (filtrado por grupo + global para las tarjetas) reemplazando las filas
+  // por las del servidor —con el Actor ya resuelto por el JOIN—. Antes el
+  // botón solo reabría el SSE (sin recargar datos), así que las filas en
+  // vivo seguían mostrando «Usuario no identificado / Sistema» hasta
+  // recargar la página. El resto de la página (retención, buscador,
+  // filtros) no se toca.
+  const handleReconnect = useCallback(async () => {
+    reconnect();
+    await load();
+  }, [reconnect, load]);
+
   useSpotlightHotkey(spotlightOpen, setSpotlightOpen);
 
   const stats = useMemo(() => {
@@ -1339,7 +1354,7 @@ export default function Audit() {
           onDensity={setDensity}
           actions={[
             <style key="audit-btn-css">{AUDIT_BTN_CSS}</style>,
-            <ReconnectButton key="audit-reconnect" onReconnect={reconnect} rt={rt} />,
+            <ReconnectButton key="audit-reconnect" onReconnect={handleReconnect} rt={rt} />,
             <PurgeButton
               key="audit-purge"
               purging={purging}

@@ -21,6 +21,18 @@ export function useRealtimeAudit({ onAuditCreated, enabled = true, filterSystemA
       return;
     }
 
+    // Reconectar de verdad: cerrar la conexión anterior antes de abrir la
+    // nueva (antes se abrían fuentes duplicadas sin cerrar la previa, y el
+    // botón parecía no hacer nada porque ninguna recargaba los datos).
+    if (esRef.current) {
+      esRef.current.close();
+      esRef.current = null;
+    }
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+
     const url = `/api/events/audit?token=${encodeURIComponent(token)}`;
     console.log("[Audit SSE] Connecting to:", url);
     const es = new EventSource(url);

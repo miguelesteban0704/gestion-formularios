@@ -9,6 +9,10 @@ const auditPage = readFileSync(
   new URL("../../frontend/AIFormBuilder/src/pages/admin/Audit.jsx", import.meta.url),
   "utf8",
 );
+const auditHook = readFileSync(
+  new URL("../../frontend/AIFormBuilder/src/hooks/useRealtimeAudit.js", import.meta.url),
+  "utf8",
+);
 
 test("group filtra por prefijo de acción con starts_with (no igualdad exacta)", () => {
   assert.deepEqual(buildAuditWhere({ group: "user" }), {
@@ -86,4 +90,27 @@ test("la página pide por group (no por action con punto) en carga y tras la pur
 test("el evento SSE lleva el _id creado para deduplicar y anclar la fila", () => {
   assert.match(repo, /RETURNING id/);
   assert.match(repo, /_id: rows\[0\]\?\.id/);
+});
+
+test("el evento SSE lleva el actor resuelto (nombre y correo) como el listado", () => {
+  // Sin este enriquecimiento, la fila que entra en vivo se pinta «Usuario no
+  // identificado / Sistema» hasta la próxima carga (el listado sí trae
+  // actor_name/actor_email del JOIN a users).
+  assert.match(repo, /SELECT name, email FROM users WHERE id = \$1/);
+  assert.match(repo, /actorName,\s+actorEmail,/);
+  assert.match(repo, /u\.name AS actor_name, u\.email AS actor_email/);
+});
+
+test("Reconectar reabre el SSE y recarga la tabla completa (load), no solo la conexión", () => {
+  assert.match(auditPage, /const handleReconnect = useCallback\(async \(\) => \{\s*reconnect\(\);\s*await load\(\);/);
+  assert.match(auditPage, /onReconnect=\{handleReconnect\}/);
+  assert.ok(!/onReconnect=\{reconnect\}/.test(auditPage), "el botón ya no se limita a reabrir el SSE");
+  // Y la página entera no se recarga: la resincronización es solo de datos.
+  assert.ok(!/window\.location\.reload|location\.reload\(\)/.test(auditPage));
+});
+
+test("reconectar el hook cierra la conexión anterior antes de abrir la nueva", () => {
+  const cierre = auditHook.indexOf("esRef.current.close()");
+  const apertura = auditHook.indexOf("new EventSource(url)");
+  assert.ok(cierre > -1 && apertura > -1 && cierre < apertura, "primero se cierra, luego se abre");
 });
