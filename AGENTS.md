@@ -2,6 +2,16 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-14
+
+### Builder: el campo de hora ya no se ofrece en el lienzo
+
+**Reporte:** «necesito que elimines el campo de hora en el lienzo del builder».
+
+**Cambio (solo frontend):** `time` pasa a `hidden: true` en `fieldTypes.js` (el mismo mecanismo con el que se retiró `rating`): la paleta del builder filtra los tipos ocultos, así que el «Selector de hora» ya no aparece en Avanzados ni se puede añadir al lienzo. Se retiran sus etiquetas del diccionario de `FieldPalette.jsx` y se añade `qa/time-field-retired.test.js` (3/3) como regresión. La definición se conserva oculta: los formularios que ya tienen un campo de hora lo siguen pintando y guardando igual; el formulario público y el backend no cambian.
+
+**Verificación:** focalizado 3/3 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio de backend.
+
 ## Registro de cambios — 2026-12-11
 
 ### Formularios: filtrar, ahora calmado (fundidos largos y curva suave)

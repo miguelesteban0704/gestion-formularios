@@ -55,7 +55,11 @@ export const FIELD_DEFS = {
   checkbox: { label: "Checkboxes", icon: CheckSquare, group: "choice", hasOptions: true },
   yes_no: { label: "Yes / No", icon: ToggleLeft, group: "choice", hasOptions: false },
   date: { label: "Date Picker", icon: Calendar, group: "advanced", hasOptions: false },
-  time: { label: "Time Picker", icon: Clock, group: "advanced", hasOptions: false },
+  /* `time` se retira del lienzo del builder: oculto en la paleta, no se ofrece
+     para campos nuevos. La definición se conserva para que los formularios
+     que ya tienen un campo de hora lo sigan pintando y guardando igual,
+     como ocurre con `rating` (abajo). */
+  time: { label: "Time Picker", icon: Clock, group: "advanced", hasOptions: false, hidden: true },
   /* `rating` es legado: los formularios que ya lo usan lo siguen pintando igual
      (Likert neutra con el acento de marca), pero en la paleta no se ofrece para
      no duplicar las estrellas. Lo nuevo es `quality_rating` (calidad) y

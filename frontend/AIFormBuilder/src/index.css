@@ -6468,3 +6468,336 @@ a.button:not([class*="scale"]):focus-visible {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   StarRating · cápsula de cristal con «líquido» de color (clases rt-*)
+   PEGAR al final de src/index.css.
+   Usa --color-danger / --color-warning / --color-success de tu tema y
+   currentColor para los neutros, así funciona igual en claro y oscuro.
+   ========================================================================== */
+
+/* Registrada para que el color cambie con una transición suave entre tonos. */
+@property --rt-c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #94a3b8;
+}
+
+.rt {
+  --rt-star: 2.5rem;
+  --rt-gap: var(--rating-gap, 0.25rem);
+  --rt-pad: 0.4rem;
+  --rt-c: #94a3b8;
+  /* sin valor */
+  --rt-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --rt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  transition: --rt-c 0.45s ease;
+}
+
+.rt[data-tone="danger"] {
+  --rt-c: var(--color-danger, #ef4444);
+}
+
+.rt[data-tone="warning"] {
+  --rt-c: var(--color-warning, #f59e0b);
+}
+
+.rt[data-tone="success"] {
+  --rt-c: var(--color-success, #10b981);
+}
+
+@media (pointer: coarse) {
+  .rt {
+    --rt-star: 2.75rem;
+  }
+}
+
+.rt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.15rem;
+}
+
+/* ---------- Cápsula de cristal ---------- */
+.rt-track {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rt-gap);
+  padding: var(--rt-pad);
+  border-radius: 999px;
+  background: linear-gradient(180deg,
+      color-mix(in oklab, currentColor 7%, transparent),
+      color-mix(in oklab, currentColor 3%, transparent));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, currentColor 11%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 30px -20px color-mix(in oklab, currentColor 45%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  transition: box-shadow 0.3s ease;
+}
+
+.rt-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---------- «Líquido» que se desliza hasta la estrella activa ---------- */
+.rt-fill {
+  position: absolute;
+  z-index: 0;
+  left: 3px;
+  top: 3px;
+  bottom: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  width: calc(var(--rt-pad) + var(--rt-n, 0) * var(--rt-star) + max(var(--rt-n, 0) - 1, 0) * var(--rt-gap));
+  opacity: min(var(--rt-n, 0), 1);
+  background: linear-gradient(100deg,
+      color-mix(in oklab, var(--rt-c) 10%, transparent),
+      color-mix(in oklab, var(--rt-c) 32%, transparent));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--rt-c) 40%, transparent),
+    0 0 34px -8px color-mix(in oklab, var(--rt-c) 70%, transparent);
+  transition: width 0.6s var(--rt-ease), opacity 0.3s ease;
+}
+
+.rt[data-preview] .rt-fill {
+  opacity: calc(min(var(--rt-n, 0), 1) * 0.7);
+}
+
+/* Destello que cruza el líquido al elegir un valor */
+.rt-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: rt-sheen 0.9s 0.1s var(--rt-ease) both;
+}
+
+/* ---------- Estrella ---------- */
+.rt-star {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--rt-star);
+  height: var(--rt-star);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.35s var(--rt-spring);
+}
+
+.rt-star:hover {
+  transform: translateY(-3px) scale(1.12);
+}
+
+.rt-star:active {
+  transform: scale(0.92);
+}
+
+.rt-star:focus-visible {
+  outline: 2px solid var(--rt-c);
+  outline-offset: 1px;
+}
+
+.rt-glyph {
+  grid-area: 1 / 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: transform 0.45s var(--rt-spring), opacity 0.25s ease, stroke 0.25s ease;
+}
+
+.rt-glyph--idle {
+  fill: color-mix(in oklab, currentColor 5%, transparent);
+  stroke: color-mix(in oklab, currentColor 36%, transparent);
+  stroke-width: 1.6;
+}
+
+.rt-star:hover .rt-glyph--idle {
+  stroke: color-mix(in oklab, var(--rt-c) 70%, currentColor);
+}
+
+.rt-star[data-on] .rt-glyph--idle {
+  opacity: 0;
+}
+
+/* Estrella encendida: gradiente + brillo; las estrellas entran en ola. */
+.rt-glyph--lit {
+  stroke: var(--rt-c);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform: scale(0.3) rotate(-35deg);
+  filter: drop-shadow(0 3px 7px color-mix(in oklab, var(--rt-c) 55%, transparent));
+}
+
+.rt-star[data-on] .rt-glyph--lit {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 32ms);
+}
+
+.rt-star[data-selected] .rt-glyph--lit {
+  transform: scale(1.1);
+}
+
+.rt[data-preview] .rt-star[data-on] .rt-glyph--lit {
+  opacity: 0.78;
+  transform: none;
+}
+
+/* ---------- Chispas al elegir ---------- */
+.rt-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rt-shock {
+  position: absolute;
+  inset: 0.35rem;
+  border-radius: 50%;
+  border: 2px solid var(--rt-c);
+  opacity: 0;
+  animation: rt-shock 0.65s var(--rt-ease) both;
+}
+
+.rt-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.3rem;
+  height: 0.3rem;
+  margin: -0.15rem;
+  border-radius: 50%;
+  background: var(--rt-c);
+  opacity: 0;
+  animation: rt-spark 0.65s var(--rt-ease) both;
+}
+
+/* ---------- Lectura en vivo ---------- */
+.rt-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 6.5rem;
+}
+
+.rt-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-score b {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, var(--rt-c) 72%, currentColor);
+  animation: rt-roll 0.35s var(--rt-ease) both;
+}
+
+.rt-score i {
+  font-size: 0.85rem;
+  font-style: normal;
+  font-weight: 600;
+  opacity: 0.5;
+}
+
+.rt-word {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: color-mix(in oklab, var(--rt-c) 72%, currentColor);
+  animation: rt-roll 0.35s var(--rt-ease) both;
+}
+
+/* ---------- Estados ---------- */
+.rt[data-error] .rt-track {
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-danger, #ef4444),
+    0 0 0 4px color-mix(in oklab, var(--color-danger, #ef4444) 16%, transparent);
+}
+
+.rt--disabled {
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+
+.rt--disabled .rt-star {
+  cursor: not-allowed;
+}
+
+.rt--disabled .rt-star:hover {
+  transform: none;
+}
+
+/* ---------- Animaciones ---------- */
+@keyframes rt-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes rt-roll {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rt-shock {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes rt-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-0.55rem) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-1.65rem) scale(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .rt,
+  .rt * {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+  }
+}

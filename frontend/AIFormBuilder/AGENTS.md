@@ -1,5 +1,18 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-14 — Builder: el campo de hora ya no se ofrece en el lienzo
+
+**Reporte del usuario:** «necesito que elimines el campo de hora en el lienzo del builder».
+
+**Cambio (solo frontend, 2 archivos + prueba):**
+- `src/lib/fieldTypes.js` — `time` pasa a `hidden: true`, el mismo mecanismo con el que se retiró `rating` de la paleta: `FieldPalette` filtra los tipos ocultos, así que el «Selector de hora» desaparece del grupo Avanzados y no se puede arrastrar ni añadir al lienzo. La definición se conserva (oculta) a propósito.
+- `src/components/builder/FieldPalette.jsx` — fuera las etiquetas es/en de `time` del diccionario de la paleta (ya nunca se pintan).
+- `qa/time-field-retired.test.js` (nuevo) — fija que `time` está oculto, que su definición sigue existiendo para los formularios viejos y que `date` permanece visible.
+
+**Alcance:** solo el builder. El formulario público y el backend no se tocan: un formulario que ya tenga un campo de hora lo sigue pintando (`FieldRenderer` conserva su caso `time`), guardando y recibiendo respuestas igual que antes. Sin cambios de backend: no requiere reinicio.
+
+**Verificación:** focalizado 3/3 (`qa/time-field-retired.test.js`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 (avisos preexistentes de `@utility`/chunks) · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline).
+
 ### 2026-12-11 — Formularios: filtrar calmado (curva suave simétrica y fundidos largos)
 
 **Reporte del usuario:** «mejoro bastante pero quiero que la transición de salida y entrada sea mas suave que no se tan brusca y rapida, por favor implementa una animacion de entrada y salida mucho mas suave y fluida, algo calmado».

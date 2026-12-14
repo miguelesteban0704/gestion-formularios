@@ -58,7 +58,6 @@ const FIELD_LABELS_DICTIONARY = {
     importancia: "Clasificación por Escala",
 
     date: "Selector de fecha",
-    time: "Selector de hora",
     rating: "Valoración",
     quality_rating: "Valoración Calidad",
     score_rating: "Valoración Número",
@@ -101,7 +100,6 @@ const FIELD_LABELS_DICTIONARY = {
 
     // Advanced
     date: "Date picker",
-    time: "Time picker",
     rating: "Rating",
     quality_rating: "Quality rating",
     score_rating: "Number rating",
