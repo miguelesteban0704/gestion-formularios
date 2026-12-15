@@ -85,10 +85,11 @@
     radial-gradient(48% 52% at 30% 40%, var(--pg-caustic-a), transparent 68%),
     radial-gradient(44% 48% at 68% 55%, var(--pg-caustic-b), transparent 68%),
     radial-gradient(38% 40% at 50% 50%, var(--pg-caustic-c), transparent 72%);
-  filter: blur(16px);
+  /* Sin `filter: blur()` ni shimmer perpetuo: los degradados ya se funden
+     a transparente; el filtro + la escala animada re-rasterizaban la
+     mancha en cada frame. Queda en su escala de reposo (1 1). */
   transform: translateX(-50%) translate(calc(var(--pg-mx) * -10px), calc(var(--pg-my) * -5px));
   transition: transform 0.25s ease-out, opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-  animation: pg-caustic-shimmer 7s ease-in-out infinite;
 }
 
 .pg-caustic--reactive {
@@ -100,18 +101,12 @@
   background:
     radial-gradient(50% 50% at 40% 40%, var(--pg-caustic-a), transparent 62%),
     radial-gradient(45% 45% at 62% 52%, var(--pg-caustic-b), transparent 62%);
-  filter: blur(20px);
   transform: translateX(-50%) translate(calc(var(--pg-mx) * 22px), calc(var(--pg-my) * 9px));
   animation: none;
 }
 
 .pg-root[data-hover="true"] .pg-caustic--reactive {
   opacity: calc(var(--pg-pct) * 0.85);
-}
-
-@keyframes pg-caustic-shimmer {
-  0%, 100% { scale: 1 1; }
-  50% { scale: 1.08 0.92; }
 }
 
 /* ── Escena 3D: inclinación según el cursor ── */
@@ -121,8 +116,9 @@
   width: 100%;
   transform: perspective(800px) rotateX(calc(var(--pg-my) * -7deg)) rotateY(calc(var(--pg-mx) * 8deg));
   transition: transform 0.2s ease-out;
-  will-change: transform;
+  /* Sin `will-change` permanente: la capa 3D solo se pide en hover. */
 }
+.pg-root[data-hover="true"] .pg-stage { will-change: transform; }
 
 .pg-svg {
   display: block;
@@ -164,14 +160,8 @@
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pg-bubble-rise 4s ease-in infinite;
-}
-
-@keyframes pg-bubble-rise {
-  0%   { transform: translate(0, 4px) scale(0.6); opacity: 0; }
-  20%  { opacity: 0.75; }
-  60%  { transform: translate(1.2px, -4px) scale(1); opacity: 0.5; }
-  100% { transform: translate(-0.8px, -10px) scale(0.4); opacity: 0; }
+  /* Sin ascenso perpetuo: burbujas invisibles en reposo (eran 6 SVG
+     animando transform sin parar sobre el chart ya pintado). */
 }
 
 /* ── Brillo especular del vidrio: sigue al cursor ── */
@@ -193,12 +183,8 @@
   align-items: center;
   gap: 2px;
   pointer-events: none;
-  animation: pg-breathe 3.6s ease-in-out infinite;
-}
-
-@keyframes pg-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.82; }
+  /* Sin respiracion perpetua de opacidad: el valor se lee estable al 100 %,
+     que era su punto de reposo en cada ciclo. */
 }
 
 .pg-val {

@@ -185,18 +185,10 @@ export default function PrismGauge({ value = 0, suffix = "%", label }) {
               </feMerge>
             </filter>
 
-            {/* Turbulencia viva del agua (corrientes internas) */}
+            {/* Turbulencia del agua (corrientes internas), ESTÁTICA: animarla
+                por SMIL re-rasterizaba el filtro del semicírculo cada frame. */}
             <filter id={id("water")} {...FILTER_AREA} colorInterpolationFilters="sRGB">
-              <feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="7" result="n">
-                {!reduce && (
-                  <animate
-                    attributeName="baseFrequency"
-                    dur="14s"
-                    repeatCount="indefinite"
-                    values="0.02 0.05;0.034 0.072;0.022 0.046;0.02 0.05"
-                  />
-                )}
-              </feTurbulence>
+              <feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="7" result="n" />
               <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
             </filter>
 
@@ -316,19 +308,9 @@ export default function PrismGauge({ value = 0, suffix = "%", label }) {
             {/* ───── 3. MENISCO + BURBUJAS ───── */}
             <g ref={capRef} className="pg-cap" opacity="0">
               <g ref={rotRef}>
-                <path className="pg-meniscus" d="M -3 -7.5 Q 6 -4 3 0 T -3 7.5 Z">
-                  {!reduce && (
-                    <animate
-                      attributeName="d"
-                      dur="3.6s"
-                      repeatCount="indefinite"
-                      calcMode="spline"
-                      keyTimes="0;0.33;0.66;1"
-                      keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1"
-                      values="M -3 -7.5 Q 6 -4 3 0 T -3 7.5 Z;M -3 -7.5 Q 4 -5 4.6 0 T -3 7.5 Z;M -3 -7.5 Q 7 -3 2.4 0 T -3 7.5 Z;M -3 -7.5 Q 6 -4 3 0 T -3 7.5 Z"
-                    />
-                  )}
-                </path>
+                {/* Menisco estático: su oleaje por SMIL (atributo `d`) repintaba
+                    el trazado cada frame; el domo se pinta igual, sin fluir. */}
+                <path className="pg-meniscus" d="M -3 -7.5 Q 6 -4 3 0 T -3 7.5 Z" />
                 <path className="pg-meniscus-sheen" fill={ref("dome")} d="M -3 -7.5 Q 6 -4 3 0 T -3 7.5 Z" />
                 <ellipse className="pg-meniscus-spec" cx="1" cy="-3.6" rx="2.6" ry="0.9" />
                 <g aria-hidden="true">

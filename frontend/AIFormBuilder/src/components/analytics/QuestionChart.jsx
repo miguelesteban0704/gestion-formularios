@@ -1,26 +1,36 @@
 import { Star, MessageSquareText, Quote } from "lucide-react";
 import { ChartCard } from "./ChartCard.jsx";
-import PrismDonut from "./PrismDonut.jsx";
 import { PrismBars } from "./PrismBars.jsx";
+import { FluidTube } from "./FluidTube.jsx";
+import { cursorPointerProps } from "./cursorVars.js";
 import { PRISM_PALS } from "./PrismPalette.js";
 import { Tooltip } from "../ui/Tooltip.jsx";
-import { FIELD_DEFS, RATING_TYPES } from "../../lib/fieldTypes.js";
+import { FIELD_DEFS } from "../../lib/fieldTypes.js";
 import { localizedStoredLabel } from "../../lib/i18n.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { useTheme } from "../../hooks/useTheme.js";
+
+/* Paleta de «Sin responder» en el diseño del embudo: la pizarra de
+   PRISM_PALS, igual que las vistas del embudo y que PrismBars. */
+const MUTED_PAL = PRISM_PALS[PRISM_PALS.length - 1];
 
 /**
  * Renders the right visualization for one question's analytics.
- * Mismo lenguaje Prism que el resto de /analytics:
- *  · donut → PrismDonut (aro biselado + leyenda glass)
- *  · barras → PrismBars (filas glass con barra degradada)
- *  · texto libre → tarjetas de vidrio con comilla
+ * Mismo diseño que el chart de conversión/finalización (Funnel) en todo el
+ * desglose numérico:
+ *  · opciones/escalas → PrismBars (cápsulas de cristal con tubo de fluido)
+ *  · Clasificación por escala → FluidTube con la media normalizada
+ *  · Matriz Likert → FluidTube con el reparto apilado por columna
+ *  · texto libre → tarjetas de vidrio con comilla (sin dato que medir)
+ * Ya no hay donut en el desglose: era el único chart de la página con otro
+ * diseño, y dos opciones se leen igual o mejor como dos tubos.
  *
  * El total que encabeza cada tarjeta es el de respuestas reales de esa pregunta
  * (`total`: cuántas la contestaron), no el total de la encuesta (`responses`),
  * de modo que el subtítulo refleje cuántas personas respondieron realmente y
  * excluya a las que la dejaron en blanco (`skipped`).
  */
-export function QuestionChart({ question }) {
+export function QuestionChart({ question, className }) {
   const { t } = useLanguage();
   const def = FIELD_DEFS[question.type];
   const Icon = def?.icon || MessageSquareText;
@@ -39,6 +49,7 @@ export function QuestionChart({ question }) {
 
   return (
     <ChartCard
+      className={className}
       icon={Icon}
       title={title}
       subtitle={`${surveyTotal} ${(surveyTotal === 1 ? t("response") : t("responses")).toLowerCase()} · ${typeLabel}`}
@@ -69,7 +80,7 @@ function QuestionBody({ question }) {
         {question.samples.map((s, i) => (
           <div
             key={i}
-            className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm text-slate-700 shadow-sm backdrop-blur-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-slate-700"
+            className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm text-slate-700 shadow-sm transition-[border-color,box-shadow,color] hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-slate-700"
           >
             <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-400/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 dark:via-white/25" />
             <Quote className="absolute right-3 top-2 h-5 w-5 rotate-180 text-slate-300/70 transition-colors group-hover:text-amber-300/70 dark:text-slate-700" />
@@ -81,7 +92,7 @@ function QuestionBody({ question }) {
         {skipped > 0 && (
           <div
             key="__skipped__"
-            className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-800/40"
+            className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-800/40"
           >
             <div className="flex items-center gap-2.5">
               <span
@@ -113,7 +124,7 @@ function QuestionBody({ question }) {
   /* Se añade «Sin responder» al desglose siempre que haya saltado contestado,
      de modo que aparezca como una más en el chart y no como texto aparte. */
   if (skipped > 0) {
-    data.push({ label: t("notAnswered"), count: skipped });
+    data.push({ label: t("notAnswered"), count: skipped, isSkipped: true });
   }
 
   if (!data.length) return <Empty />;
@@ -130,7 +141,7 @@ function QuestionBody({ question }) {
     return <LikertBreakdown question={question} skipped={skipped} />;
   }
 
-  /* ── Donut Prism para yes_no y conjuntos pequeños (≤ 4 opciones) ── */
+  /* ── Todo el desglose numérico, con el diseño del embudo de conversión ── */
   const localizeBreakdownLabel = (d) => {
     // El backend emite «Yes»/«No» canónicos; en pantalla se localiza igual que
     // en el documento exportado (`t("yes")` / `t("no")`).
@@ -140,17 +151,15 @@ function QuestionBody({ question }) {
     }
     return d.label;
   };
-  if (
-    question.type === "yes_no" ||
-    (!RATING_TYPES.includes(question.type) && question.type !== "number" && data.length <= 4)
-  ) {
-    return <PrismDonut data={data.map((d) => ({ label: localizeBreakdownLabel(d), value: d.count }))} palette={PRISM_PALS} idBase={`q-${question.id}`} />;
-  }
-
-  /* ── Barras horizontales Prism para conjuntos grandes / escalas / número ── */
   return (
     <div>
-      <PrismBars data={data.map((d) => ({ label: localizeBreakdownLabel(d), value: d.count }))} />
+      <PrismBars
+        data={data.map((d) => ({
+          label: localizeBreakdownLabel(d),
+          value: d.count,
+          muted: d.isSkipped === true,
+        }))}
+      />
     </div>
   );
 }
@@ -158,18 +167,20 @@ function QuestionBody({ question }) {
 /* ── Clasificación por escala ──────────────────────────────────────────────
    Cada opción es una fila de vidrio con: el nombre de la opción, el número
    medio de la escala que le asignaron las personas (p. ej. «2.8 / 8») y
-   cuántas la puntuaron. La barra crece con el promedio sobre el recorrido de
-   la escala (mín→máx), de modo que "más alto" = prioridad media mayor.
+   cuántas la puntuaron. El tubo crece con el promedio sobre el máximo de
+   la escala (score/max, la misma fracción de la píldora), de modo que
+   "más alto" = prioridad media mayor y una puntuación mínima se pinta
+   (1/8 no es una fila vacía: hubo respuesta).
    El número y el conteo llevan un Tooltip moderno que explica qué significa
    cada cifra (promedio, máximo de la escala, personas que puntuaron) y el
    rango total de la escala. */
 function ImportanciaBreakdown({ question, skipped = 0 }) {
   const { t } = useLanguage();
+  const { isDark } = useTheme();
   const rows = (question.breakdown || []).filter((d) => Number(d.count) > 0);
   const scale = question.scale || null;
   const min = Number(scale?.min) || 1;
   const max = Number(scale?.max) || 5;
-  const span = Math.max(1, max - min);
 
   /* «Sin responder» entra como una fila más del desglose (personas que no
      puntuaron ninguna opción), sin puntuación media ni barra de progreso,
@@ -182,39 +193,43 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
   if (!items.length) return <Empty />;
 
   return (
-    <div>
-      <div className="space-y-1.5">
+    <div className={`pb-list fn-list qb-list ${isDark ? "pb-dark fn-dark" : "pb-light fn-light"}`}>
         {items.map((d, i) => {
           const isSkipped = d.isSkipped;
-          const pal = PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
+          const pal = isSkipped ? MUTED_PAL : PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
           const score = isSkipped
             ? null
             : d.averageScore != null
             ? Number(d.averageScore)
             : null;
+          /* El tubo mide score/max —la misma fracción que enseña la píldora
+             «6.4 / 8»—, NO (score−min)/(max−min): con la resta de recorrido,
+             una puntuación mínima (1/8, la respuesta única típica) medía
+             0 % y la fila se veía vacía pese a estar contestada. Mínimo
+             visible del 4 % para cualquier media > 0, como el mínimo
+             visual del embudo: la píldora lleva el número exacto. */
           const pct =
-            score != null ? Math.max(0, Math.min(100, ((score - min) / span) * 100)) : 0;
+            score != null
+              ? Math.min(100, Math.max(((score / max) * 100) || 0, score > 0 ? 4 : 0))
+              : 0;
           return (
             <div
               key={isSkipped ? "__skipped__" : d.label}
-              className="relative overflow-hidden border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-800/40 rounded-xl"
+              className="fn-row qb-row2"
+              style={{ "--fl": pal.light, "--fb": pal.base, "--fd": pal.deep }}
+              {...cursorPointerProps}
             >
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{
-                    background: isSkipped
-                      ? "linear-gradient(135deg, #cbd5e1, #94a3b8)"
-                      : `linear-gradient(135deg, ${pal.light}, ${pal.base})`,
-                    boxShadow: isSkipped ? "0 0 10px #94a3b866" : `0 0 10px ${pal.base}66`,
-                  }}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span
-                      className={isSkipped ? "truncate text-sm font-medium text-slate-500 dark:text-slate-400" : "truncate text-sm font-medium text-slate-700 dark:text-slate-200"}
-                      title={d.label}
-                    >
+              <div className="qb-top">
+                <span className="fn-icon qb-chip" aria-hidden="true">
+                  <span
+                    className="qb-chip-dot"
+                    style={{
+                      background: `linear-gradient(135deg, ${pal.light}, ${pal.base})`,
+                      boxShadow: `0 0 10px ${pal.base}99`,
+                    }}
+                  />
+                </span>
+                    <span className="pb-name qb-top-name" title={d.label}>
                       {d.label}
                     </span>
                     {!isSkipped && score != null && (
@@ -254,31 +269,11 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
                           </div>
                         }
                       >
-                        <span
-                          className="cursor-help text-sm font-bold tabular-nums"
-                          style={{ color: pal.base, textShadow: `0 0 8px ${pal.base}55` }}
-                        >
-                          {score}
-                          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                            {" "}
-                            / {max}
-                          </span>
+                        <span className="pb-pill fn-pill cursor-help">
+                          {score} / {max}
                         </span>
                       </Tooltip>
                     )}
-                  </div>
-                  {!isSkipped && (
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/60">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${pct}%`,
-                          background: `linear-gradient(90deg, ${pal.deep}, ${pal.base} 55%, ${pal.light})`,
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
                 <Tooltip
                   side="top"
                   align="end"
@@ -291,16 +286,14 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
                     </div>
                   }
                 >
-                  <span className="cursor-help rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700/50 dark:text-slate-300">
-                    {d.count}
-                  </span>
+                  <span className="pb-count cursor-help">{d.count}</span>
                 </Tooltip>
               </div>
+              <FluidTube pct={pct} index={i} />
             </div>
           );
         })}
-      </div>
-      </div>
+    </div>
   );
 }
 
@@ -310,6 +303,7 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
    por columna (mismo color por columna en todas las filas y en la leyenda). */
 function LikertBreakdown({ question, skipped = 0 }) {
   const { t } = useLanguage();
+  const { isDark } = useTheme();
   const rows = (question.breakdown || []).filter((d) => Number(d.count) > 0);
   const columns = question.columns || [];
   const maxValue = columns.length ? Number(columns[columns.length - 1].value) || 5 : 5;
@@ -322,65 +316,44 @@ function LikertBreakdown({ question, skipped = 0 }) {
 
   return (
     <div>
-      <div className="space-y-1.5">
+      <div className={`pb-list fn-list qb-list ${isDark ? "pb-dark fn-dark" : "pb-light fn-light"}`}>
         {items.map((d, i) => {
           const isSkipped = d.isSkipped;
-          const pal = PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
+          const pal = isSkipped ? MUTED_PAL : PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
           const score = !isSkipped && d.averageScore != null ? Number(d.averageScore) : null;
           const distribution = Array.isArray(d.distribution) ? d.distribution : [];
+          const segments = distribution.map((seg) => ({
+            pct: d.count > 0 ? (Number(seg.count) / d.count) * 100 : 0,
+            pal: PRISM_PALS[(Number(seg.value) - 1 + PRISM_PALS.length * 10) % PRISM_PALS.length] || PRISM_PALS[0],
+          }));
           return (
             <div
               key={isSkipped ? "__skipped__" : d.label}
-              className="relative overflow-hidden border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-800/40 rounded-xl"
+              className="fn-row qb-row2"
+              style={{ "--fl": pal.light, "--fb": pal.base, "--fd": pal.deep }}
+              {...cursorPointerProps}
             >
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{
-                    background: isSkipped
-                      ? "linear-gradient(135deg, #cbd5e1, #94a3b8)"
-                      : `linear-gradient(135deg, ${pal.light}, ${pal.base})`,
-                    boxShadow: isSkipped ? "0 0 10px #94a3b866" : `0 0 10px ${pal.base}66`,
-                  }}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span
-                      className={isSkipped ? "truncate text-sm font-medium text-slate-500 dark:text-slate-400" : "truncate text-sm font-medium text-slate-700 dark:text-slate-200"}
-                      title={d.label}
-                    >
-                      {d.label}
-                    </span>
-                    {!isSkipped && score != null && (
-                      <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: pal.base }}>
-                        {score}
-                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500"> / {maxValue}</span>
-                      </span>
-                    )}
-                  </div>
-                  {!isSkipped && distribution.length > 0 && (
-                    <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/60">
-                      {distribution.map((seg) => {
-                        const segPal = PRISM_PALS[(Number(seg.value) - 1 + PRISM_PALS.length * 10) % PRISM_PALS.length] || PRISM_PALS[0];
-                        const pct = d.count > 0 ? (Number(seg.count) / d.count) * 100 : 0;
-                        return pct > 0 ? (
-                          <div
-                            key={seg.value}
-                            title={`${seg.label}: ${seg.count}`}
-                            style={{
-                              width: `${pct}%`,
-                              background: `linear-gradient(90deg, ${segPal.deep}, ${segPal.base})`,
-                            }}
-                          />
-                        ) : null;
-                      })}
-                    </div>
-                  )}
-                </div>
-                <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700/50 dark:text-slate-300">
-                  {d.count}
+              <div className="qb-top">
+                <span className="fn-icon qb-chip" aria-hidden="true">
+                  <span
+                    className="qb-chip-dot"
+                    style={{
+                      background: `linear-gradient(135deg, ${pal.light}, ${pal.base})`,
+                      boxShadow: `0 0 10px ${pal.base}99`,
+                    }}
+                  />
                 </span>
+                <span className="pb-name qb-top-name" title={d.label}>
+                  {d.label}
+                </span>
+                {!isSkipped && score != null && (
+                  <span className="pb-pill fn-pill">
+                    {score} / {maxValue}
+                  </span>
+                )}
+                <span className="pb-count">{d.count}</span>
               </div>
+              <FluidTube segments={segments} index={i} />
             </div>
           );
         })}

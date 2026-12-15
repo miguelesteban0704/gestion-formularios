@@ -1,8 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   PrismTopForms — "Formularios destacados" premium glassmorphism.
-   Clases `.pt-`. Sin mix-blend-mode ni backdrop-filter anidados (seguro
-   sobre ChartCard). Animaciones solo de entrada (barras) y transiciones
-   de hover — cero animaciones continuas por elemento.
+   PrismTopForms — "Formularios destacados" con el diseño del embudo de
+   conversión (Funnel) y del desglose de preguntas. Clases `.pt-` solo
+   para lo propio de esta lista (ranking y tooltip); la cápsula, el tubo
+   y la píldora son las reglas `.fn-*`/.pb-*` de PrismBars.css, con los
+   tokens --fl/--fb/--fd que cada fila fija desde su paleta.
+   Sin mix-blend-mode ni backdrop-filter anidados (seguro sobre
+   ChartCard). El llenado del tubo es la animación CSS de entrada de
+   FluidTube; barrido y burbujas solo al hover de su fila.
    ═══════════════════════════════════════════════════════════════════════ */
 .pt-root {
   position: relative;
@@ -13,127 +17,48 @@
   padding: 2px 0;
 }
 
-/* ── Fila glass numerada ─────────────────────────────────────────────── */
+/* ── Fila: rejilla propia sobre la cápsula del embudo (.pb-row.fn-row) ──
+   Chip de ranking | nombre | tubo | conteo | píldora. El fondo, el
+   borde, la sombra y la transición los aporta `.fn-list .fn-row`. */
 .pt-row {
   appearance: none;
-  display: grid;
-  grid-template-columns: 1.75rem minmax(0, auto) minmax(0, 1.1fr) minmax(0, 1.15fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
+  grid-template-columns: 2.25rem minmax(0, 1.1fr) minmax(0, 1.15fr) auto auto;
   padding: 8px 12px;
   border-radius: 20px;
-  border: 1px solid rgba(148, 179, 214, 0.14);
-  background: rgba(15, 23, 42, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, background 0.18s ease;
+  font: inherit;
 }
-.pt-row:hover,
+/* El estado «encendida» (hover/foco de teclado, vía React) espeja el
+   hover del embudo: mismo borde, mismo resplandor teñido del color de
+   la fila y misma inclinación 3D que sigue al cursor. */
 .pt-row--on {
-  transform: translateX(2px);
+  transform: perspective(720px) translateZ(0) rotateX(calc(var(--fn-my, 0) * -3deg)) rotateY(calc(var(--fn-mx, 0) * 4deg)) translateY(-1px);
+  border-color: color-mix(in srgb, var(--fb) 42%, transparent);
+  box-shadow:
+    var(--fn-row-shadow),
+    0 0 0 1px color-mix(in srgb, var(--fb) 25%, transparent),
+    0 0 28px -8px color-mix(in srgb, var(--fb) 60%, transparent);
 }
 .pt-row:focus-visible {
   outline: 2px solid rgba(103, 232, 249, 0.55);
   outline-offset: 2px;
 }
 
+/* Número de ranking dentro del chip `.fn-icon` del embudo. En claro va
+   en la tinta fuerte de la fila (legible sobre fondo casi blanco); en
+   oscuro, en el tono claro con el resplandor del chip. */
 .pt-rank {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 179, 214, 0.2);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)),
-    rgba(9, 15, 27, 0.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   font-family: "Space Grotesk", ui-monospace, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #b9c8dc;
+  letter-spacing: 0.02em;
 }
-.pt-row--on .pt-rank {
-  color: #ffffff;
-  text-shadow: 0 0 8px rgba(103, 232, 249, 0.6);
+.pt-light .pt-rank {
+  color: color-mix(in srgb, var(--fd) 72%, black);
 }
-
-.pt-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.pt-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: #e8f1fb;
-  text-shadow: 0 0 12px rgba(160, 205, 255, 0.25);
-}
-
-/* ── Barra de vidrio degradada ───────────────────────────────────────── */
-.pt-track {
-  position: relative;
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(9, 15, 27, 0.55);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(148, 179, 214, 0.08);
-  overflow: hidden;
-}
-.pt-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
-  transition: box-shadow 0.18s ease;
-}
-/* Brillo glossy sobre el relleno (sigue al ancho animado automáticamente) */
-.pt-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.08) 42%, transparent 68%),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.14), transparent 30%);
-  pointer-events: none;
-}
-
-.pt-count {
-  font-family: "Space Grotesk", ui-monospace, Menlo, Consolas, monospace;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  text-shadow: 0 0 14px rgba(160, 205, 255, 0.35);
-  text-align: right;
-  min-width: 2ch;
-}
-
-.pt-pill {
-  min-width: 46px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  border: 1px solid;
-  font-family: "Space Grotesk", ui-monospace, Menlo, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 800;
-  text-align: center;
-  background: rgba(9, 15, 27, 0.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+.pt-dark .pt-rank {
+  color: var(--fl);
 }
 
 .pt-empty {
@@ -277,43 +202,14 @@
   color: #c3d2e6;
 }
 
-/* ── Variante clara ──────────────────────────────────────────────────── */
-.pt-light .pt-row {
-  border-color: rgba(100, 116, 139, 0.16);
-  background: rgba(248, 250, 252, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-.pt-light .pt-name {
-  color: #1e293b;
-  text-shadow: 0 0 10px rgba(148, 179, 214, 0.25);
-}
-.pt-light .pt-count {
-  color: #0f172a;
-  text-shadow: 0 0 10px rgba(8, 145, 178, 0.25);
-}
-.pt-light .pt-rank {
-  border-color: rgba(100, 116, 139, 0.18);
-  background: rgba(241, 245, 249, 0.9);
-  color: #526077;
-}
-.pt-light .pt-track {
-  background: rgba(226, 232, 240, 0.8);
-  box-shadow:
-    inset 0 1px 2px rgba(100, 116, 139, 0.25),
-    inset 0 0 0 1px rgba(100, 116, 139, 0.1);
-}
-.pt-light .pt-pill {
-  background: rgba(255, 255, 255, 0.8);
-}
-
 /* ── Responsive ──────────────────────────────────────────────────────── */
 @media (max-width: 639px) {
   .pt-row {
-    /* En móvil se oculta la barra para que el nombre respire, pero la
+    /* En móvil se oculta el tubo para que el nombre respire, pero la
        píldora de % (derecha) se conserva: número y barra siguen la regla. */
-    grid-template-columns: 1.75rem auto minmax(0, 1fr) auto auto;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto auto;
   }
-  .pt-track {
+  .pt-row .fn-tube {
     display: none;
   }
 }

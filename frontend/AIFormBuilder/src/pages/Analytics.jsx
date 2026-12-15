@@ -265,8 +265,11 @@ export default function Analytics() {
               </ChartCard>
             </div>
 
-            {/* Bento row 2: funnel + device + weekday */}
-            <div className="mt-5 grid gap-5 lg:grid-cols-3">
+            {/* Bento row 2: funnel + device + weekday. Bajo el pliegue:
+                `content-visibility:auto` salta su layout/pintura hasta que
+                entra en pantalla (con reserva de alto), en vez de pintar
+                los tres charts —con sus animaciones vivas— al cargar. */}
+            <div className="mt-5 grid gap-5 lg:grid-cols-3 [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
               <Suspense fallback={<Skeleton className="h-[280px] w-full rounded-[22px]" />}>
                 <Funnel views={stats.views} responses={stats.totalResponses} completionRate={stats.completionRate} />
               </Suspense>
@@ -290,7 +293,7 @@ export default function Analytics() {
 
             {/* Encuestados verificados por el IDP (solo formularios privados) */}
             {idpRespondents.length > 0 && (
-              <section className="mt-9">
+              <section className="mt-9 [content-visibility:auto] [contain-intrinsic-size:auto_320px]">
                 <div className="mb-4 flex flex-wrap items-center gap-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300">
                     <ShieldCheck className="h-4 w-4" strokeWidth={2} />
@@ -313,7 +316,7 @@ export default function Analytics() {
             <div className="mb-3 mt-9 flex items-center gap-3">
               <h2 className="text-lg font-semibold text-fg">{t("questionBreakdown")}</h2>
               <div className="relative flex items-center gap-2">
-                <span className="relative flex items-center justify-center min-w-[2.5rem] h-7 rounded-xl border border-brand-500/20 bg-gradient-to-br from-brand-500/10 to-brand-500/5 px-3 text-sm font-bold tabular-nums text-brand-600 dark:text-brand-400 shadow-[0_0_12px_rgba(6,182,212,0.15)] backdrop-blur-sm transition-all duration-300 hover:border-brand-500/40 hover:shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:bg-gradient-to-br from-brand-500/15 to-brand-500/10">
+                <span className="relative flex items-center justify-center min-w-[2.5rem] h-7 rounded-xl border border-brand-500/20 bg-gradient-to-br from-brand-500/10 to-brand-500/5 px-3 text-sm font-bold tabular-nums text-brand-600 dark:text-brand-400 shadow-[0_0_12px_rgba(6,182,212,0.15)] transition-[border-color,box-shadow] duration-300 hover:border-brand-500/40 hover:shadow-[0_0_20px_rgba(6,182,212,0.25)]">
                   {questions.length}
                 </span>
                 <span className="hidden sm:block text-[10px] font-semibold uppercase tracking-widest text-muted">{t("questions")}</span>
@@ -324,9 +327,7 @@ export default function Analytics() {
             ) : (
               <div className="grid gap-5 lg:grid-cols-2">
                 {questions.map((q) => (
-                  <Suspense key={q.id} fallback={<Skeleton className="h-[260px] w-full rounded-[22px]" />}>
-                    <QuestionChart question={q} />
-                  </Suspense>
+                  <DeferredQuestion key={q.id} question={q} />
                 ))}
               </div>
             )}
@@ -337,9 +338,55 @@ export default function Analytics() {
   );
 }
 
+/* Una tarjeta del desglose NO se monta hasta que su hueco se acerca a la
+   pantalla (margen de 900px): con una docena de preguntas × ~6 filas de
+   tubo, montarlas todas al cargar era buena parte del tiempo hasta el
+   primer pintado útil y del jank al empezar a bajar. Mientras tanto
+   ocupa su esqueleto (el mismo del Suspense) y, una vez montada, el
+   contenedor sigue con `content-visibility:auto` para que lo ya
+   montado fuera de pantalla no se repinte en cada frame de scroll.
+   Sin IntersectionObserver (navegador viejo / SSR), se monta al instante. */
+function DeferredQuestion({ question }) {
+  const ref = useRef(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (show) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShow(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShow(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "900px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [show]);
+  return (
+    <div
+      ref={ref}
+      className="h-full [content-visibility:auto] [contain-intrinsic-size:auto_340px]"
+    >
+      {show ? (
+        <Suspense fallback={<Skeleton className="h-[260px] w-full rounded-[22px]" />}>
+          <QuestionChart question={question} className="h-full" />
+        </Suspense>
+      ) : (
+        <Skeleton className="h-[260px] w-full rounded-[22px]" />
+      )}
+    </div>
+  );
+}
+
 function Legend({ color, label }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/90 px-3 py-1 text-[11px] font-bold tracking-wide text-slate-600 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300">
+    <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/90 px-3 py-1 text-[11px] font-bold tracking-wide text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300">
       <span className="h-2 w-2 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
       {label}
     </span>
@@ -348,7 +395,7 @@ function Legend({ color, label }) {
 
 function MiniStat({ label, value }) {
   return (
-    <div className="rounded-xl border border-default bg-surface-2/60 px-3 py-2.5 backdrop-blur-sm">
+    <div className="rounded-xl border border-default bg-surface-2/60 px-3 py-2.5">
       <p className="text-base font-bold tabular-nums text-fg [font-family:'Space_Grotesk',ui-monospace,monospace] dark:[text-shadow:0_0_16px_rgba(103,232,249,0.3)]">
         {value}
       </p>

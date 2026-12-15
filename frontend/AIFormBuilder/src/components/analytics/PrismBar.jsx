@@ -208,20 +208,13 @@ export default function PrismBar({ value = 0, accent = "brand", height = DEFAULT
         </div>
       </div>
 
-      {/* Turbulencia para las ondas internas. Con reduced-motion queda estática. */}
+      {/* Turbulencia ESTÁTICA para las ondas internas: animarla por SMIL
+          re-rasterizaba el filtro cada frame mientras la página intentaba
+          hacer scroll. El desplazamiento se pinta igual; deja de fluir. */}
       <svg className="pb-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
           <filter id={filterId} x="-5%" y="-40%" width="110%" height="180%" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7" result="noise">
-              {!reduce && (
-                <animate
-                  attributeName="baseFrequency"
-                  dur="16s"
-                  repeatCount="indefinite"
-                  values="0.012 0.09;0.02 0.11;0.014 0.085;0.012 0.09"
-                />
-              )}
-            </feTurbulence>
+            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7" result="noise" />
             <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G" />
           </filter>
         </defs>

@@ -263,8 +263,9 @@
     linear-gradient(10deg, transparent 0, transparent 34%, var(--pcb-wave-c) 50%, transparent 66%, transparent 100%);
   background-size: 100% var(--pcb-tile);
   background-repeat: repeat-y;
-  animation: pcb-flow 7s linear infinite;
-  will-change: transform;
+  /* Estatico a proposito (como la turbulencia): el ascenso continuo del
+     patron repintaba las 7 columnas en cada frame. El patron se pinta
+     igual en su posicion de reposo. */
 }
 
 /* Subsurface scattering: luz que atraviesa el fluido por el eje central. */
@@ -321,7 +322,9 @@
     color-mix(in srgb, var(--pcb-tip-hot) 85%, transparent) 0%,
     color-mix(in srgb, var(--pcb-gold) var(--pcb-glow), transparent) 44%,
     transparent 100%);
-  animation: pcb-glow 2.8s ease-in-out infinite;
+  /* Sin pulso perpetuo: el resplandor queda en un punto medio de su
+     respiracion (0.65–1), igual de luminoso en pantalla. */
+  opacity: 0.82;
 }
 
 /* Superficie del fluido: banda de luz plana en la punta (el rectángulo no
@@ -337,7 +340,7 @@
     rgba(255, 255, 255, 0.95) 0%,
     color-mix(in srgb, var(--pcb-tip-hot) 78%, transparent) 38%,
     transparent 100%);
-  animation: pcb-bead 3.2s ease-in-out infinite;
+  /* Sin oleaje perpetuo: la banda de luz queda en su forma de reposo. */
 }
 
 /* Destello en cruz que parpadea en la punta. */
@@ -349,7 +352,7 @@
   transform: translate(-50%, -50%);
   background: linear-gradient(90deg, transparent, white, transparent);
   opacity: 0;
-  animation: pcb-twinkle 3.6s ease-in-out infinite;
+  /* Sin parpadeo perpetuo: el destello vive solo en su instante. */
 }
 .pcb-flare::after {
   content: "";
@@ -367,7 +370,8 @@
   background: white;
   box-shadow: 0 0 3px 0.5px var(--pcb-tip-hi);
   opacity: 0;
-  animation: pcb-spark 4.2s ease-in infinite;
+  /* Sin particulas perpetuas (5 por columna, 35 en el chart): invisibles
+     en reposo, y eran 35 re-rasterizaciones por segundo continuas. */
 }
 .pcb-spark--1 { right: 18%; top: 4px;  animation-delay: 0s; }
 .pcb-spark--2 { right: 30%; top: 9px;  animation-delay: 0.9s; width: 1.5px; height: 1.5px; }
@@ -425,7 +429,8 @@
   z-index: -1;
   pointer-events: none;
   border-radius: 50%;
-  filter: blur(9px);
+  /* Sin `filter: blur()`: los degradados ya se funden a transparente;
+     el filtro obligaba a re-rasterizar la mancha en cada scroll. */
 }
 /* Base: charco de luz junto al tramo lleno; respira despacio. Cian + ámbar. */
 .pcb-caustic--base {
@@ -436,7 +441,8 @@
   background:
     radial-gradient(ellipse 100% 60% at 0% 50%, color-mix(in srgb, var(--pcb-cyan) var(--pcb-caustic), transparent), transparent 74%),
     radial-gradient(ellipse 80% 26% at 8% 22%, color-mix(in srgb, var(--pcb-tip-hot) 50%, transparent), transparent 72%);
-  animation: pcb-caustic 7s ease-in-out infinite;
+  /* Sin respiracion perpetua: la mancha queda en su escala de reposo. */
+  opacity: 0.95;
 }
 /* Reactiva: mancha cálida que se desliza bajo el cursor, limitada al fluido. */
 .pcb-caustic--reactive {
@@ -446,7 +452,6 @@
   height: calc(var(--pcb-u) * 4.5);
   transform: translateY(50%);
   background: radial-gradient(ellipse 100% 50% at 0% 50%, color-mix(in srgb, var(--pcb-tip-hot) 70%, transparent), color-mix(in srgb, var(--pcb-cyan) var(--pcb-caustic), transparent) 45%, transparent 74%);
-  filter: blur(11px);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -522,33 +527,10 @@
   color: #8fa3bd;
 }
 
-/* ── Animaciones ───────────────────────────────────────────────────── */
-@keyframes pcb-flow {
-  to { transform: translate3d(0, calc(var(--pcb-tile) * -1), 0); }
-}
-@keyframes pcb-glow {
-  0%, 100% { opacity: 0.65; transform: translate(-50%, -36%) scale(1); }
-  50%      { opacity: 1;    transform: translate(-50%, -36%) scale(1.1); }
-}
-@keyframes pcb-bead {
-  0%, 100% { border-radius: 2px; transform: translateY(-10%) scaleY(1); opacity: 1; }
-  50%      { border-radius: 3px 2px 3px 2px; transform: translateY(-16%) scaleY(0.9); opacity: 0.85; }
-}
-@keyframes pcb-twinkle {
-  0%, 62%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
-  74%           { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
-  88%           { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-}
-@keyframes pcb-spark {
-  0%   { opacity: 0;    transform: translate(0, 3px) scale(0.6); }
-  18%  { opacity: 0.9; }
-  60%  { opacity: 0.55; transform: translate(1.5px, -5px) scale(1); }
-  100% { opacity: 0;    transform: translate(-1px, -11px) scale(0.4); }
-}
-@keyframes pcb-caustic {
-  0%, 100% { transform: scale(1, 1); opacity: 0.9; }
-  50%      { transform: scale(0.92, 1.05); opacity: 1; }
-}
+/* Sin @keyframes perpetuos: el flujo, el oleaje, el parpadeo, las
+   particulas y la respiracion de la caustica se pintan en reposo (ver
+   `.pcb-flow`, `.pcb-meniscus-bead`…). Eran ~10 animaciones infinitas
+   por columna —70 en este chart—, repintando sin parar durante el scroll. */
 
 /* ── Accesibilidad ─────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

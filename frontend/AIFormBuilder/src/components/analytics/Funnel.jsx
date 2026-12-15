@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId } from "react";
 import { Eye, MousePointerClick, CheckCircle2, Filter, TrendingDown, TrendingUp } from "lucide-react";
 import { motion, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { ChartCard } from "./ChartCard.jsx";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useTheme } from "../../hooks/useTheme.js";
+import { cursorPointerProps } from "./cursorVars.js";
 import "./PrismBars.css";
 
 /* Las paletas por etapa (pizarra / ámbar / cian) viven como tokens CSS en
@@ -26,7 +27,6 @@ const BUBBLES = [
  */
 function StageRow({ stage, pct, index, reduce }) {
   const uid = useId().replace(/:/g, "");
-  const rowRef = useRef(null);
   const target = Math.max(pct, 3);
 
   // Llenado en cascada con física de resorte
@@ -41,25 +41,9 @@ function StageRow({ stage, pct, index, reduce }) {
   }, [target, index, reduce, spring]);
   const width = useTransform(spring, (v) => `${clamp(v, 0, 100)}%`);
 
-  // Reactividad al cursor: variables CSS, sin re-render
-  const onMove = (e) => {
-    if (reduce) return;
-    const el = rowRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    const x = clamp((e.clientX - r.left) / r.width, 0, 1);
-    const y = clamp((e.clientY - r.top) / r.height, 0, 1);
-    el.style.setProperty("--fn-mx", (x * 2 - 1).toFixed(3));
-    el.style.setProperty("--fn-my", (y * 2 - 1).toFixed(3));
-    el.style.setProperty("--fn-px", `${(x * 100).toFixed(1)}%`);
-    el.style.setProperty("--fn-py", `${(y * 100).toFixed(1)}%`);
-  };
-  const onLeave = () => {
-    const el = rowRef.current;
-    if (!el) return;
-    ["--fn-mx", "--fn-my", "--fn-px", "--fn-py"].forEach((k) => el.style.removeProperty(k));
-  };
+  // Reactividad al cursor: variables CSS sin re-render, compartida con el
+  // desglose de preguntas (`cursorVars.js`). Con movimiento reducido no se
+  // escribe ninguna variable: la fila se queda quieta.
 
   return (
     <motion.div
@@ -68,10 +52,8 @@ function StageRow({ stage, pct, index, reduce }) {
       transition={{ delay: index * 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
       <div
-        ref={rowRef}
         className={cn("pb-row fn-row", `fn-s-${stage.key}`)}
-        onPointerMove={onMove}
-        onPointerLeave={onLeave}
+        {...(reduce ? {} : cursorPointerProps)}
       >
         <span className="fn-icon">
           <stage.icon className="h-4 w-4" strokeWidth={1.9} />
@@ -91,17 +73,13 @@ function StageRow({ stage, pct, index, reduce }) {
                     <stop offset="0.5" stopColor="currentColor" stopOpacity="0.55" />
                     <stop offset="1" stopColor="currentColor" stopOpacity="0" />
                   </linearGradient>
+                  {/* Turbulencia ESTÁTICA: animar `baseFrequency` por SMIL
+                      re-rasterizaba este filtro cada frame sin parar (el
+                      chart está sobre el pliegue y compite con el scroll).
+                      Las ondas se ven igual en cualquier instante; solo
+                      deja de fluir el ruido. */}
                   <filter id={`${uid}-tb`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed={3 + index} result="n">
-                      {!reduce && (
-                        <animate
-                          attributeName="baseFrequency"
-                          dur={`${10 + index * 2}s`}
-                          repeatCount="indefinite"
-                          values="0.012 0.09;0.022 0.13;0.014 0.08;0.012 0.09"
-                        />
-                      )}
-                    </feTurbulence>
+                    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed={3 + index} result="n" />
                     <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" />
                   </filter>
                 </defs>
@@ -169,7 +147,7 @@ export function Funnel({ views = 0, responses = 0, completionRate = 0 }) {
                   <div aria-hidden="true" className={cn("fn-link", `fn-from-${prev.key}`, `fn-to-${s.key}`)} />
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold tracking-wide shadow-sm backdrop-blur-sm",
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold tracking-wide shadow-sm",
                       isGood
                         ? "border-emerald-200/70 bg-emerald-50/90 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:shadow-[0_0_14px_rgba(16,185,129,0.18)]"
                         : "border-red-200/70 bg-red-50/90 text-red-600 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-400 dark:shadow-[0_0_14px_rgba(239,68,68,0.18)]",

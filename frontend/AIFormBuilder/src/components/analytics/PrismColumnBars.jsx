@@ -283,22 +283,13 @@ export default function PrismColumnBars({ data = [], dataKey = "count", xKey = "
         ))}
       </div>
 
-      {/* Turbulencia para las ondas internas. Con reduced-motion queda estática.
-          Frecuencias de PrismBar giradas 90°: lento a lo largo del tubo (y),
-          fino a lo ancho (x). */}
+      {/* Turbulencia ESTÁTICA para las ondas internas (animarla por SMIL
+          re-rasterizaba el filtro cada frame). Frecuencias de PrismBar
+          giradas 90°: lento a lo largo del tubo (y), fino a lo ancho (x). */}
       <svg className="pcb-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
           <filter id={filterId} x="-40%" y="-5%" width="180%" height="110%" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.045 0.012" numOctaves="2" seed="7" result="noise">
-              {!reduce && (
-                <animate
-                  attributeName="baseFrequency"
-                  dur="16s"
-                  repeatCount="indefinite"
-                  values="0.045 0.012;0.055 0.02;0.043 0.014;0.045 0.012"
-                />
-              )}
-            </feTurbulence>
+            <feTurbulence type="fractalNoise" baseFrequency="0.045 0.012" numOctaves="2" seed="7" result="noise" />
             <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G" />
           </filter>
         </defs>

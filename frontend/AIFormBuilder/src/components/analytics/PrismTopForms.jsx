@@ -1,19 +1,30 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { cn, parseDateOnly } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useTheme } from "../../hooks/useTheme.js";
 import { analyticsPath } from "../../lib/routes.js";
 import { hLabel } from "./PrismHeatmap.jsx";
+import { FluidTube } from "./FluidTube.jsx";
+import { cursorPointerProps } from "./cursorVars.js";
 import "./PrismTopForms.css";
 
 /* ────────────────────────────────────────────────────────────────────────
-   PrismTopForms — "Formularios destacados" premium glassmorphism.
-   Filas numeradas de vidrio con barras de progreso degradadas (glossy),
-   halo neón por fila al hover y tooltip de vidrio con mini-histograma
-   REAL por formulario de sus últimos días CON respuestas (día de la
-   semana, fecha con día y mes y hora pico). Datos: [{ id, title,
-   responses, views, conversion, history:[{date,count,peakHour}] }].
+   PrismTopForms — "Formularios destacados" con EL MISMO diseño que el
+   chart de conversión/finalización (Funnel) y que el desglose de
+   preguntas: cápsula de cristal `.fn-row`, tubo de doble pared con
+   fluido vivo (FluidTube) y píldora del % legible en claro y oscuro
+   (`.fn-list.pb-light/.pb-dark .fn-pill` de PrismBars.css). La fila
+   fija --fl/--fb/--fd desde su paleta por formulario.
+   · La barra mide EXACTAMENTE el % mostrado (conversión); si supera
+     100%, el tubo lo recorta a su ancho y la píldora enseña el % real.
+   · El chip de la izquierda lleva el número de ranking (donde el
+     desglose lleva el punto de color de la opción).
+   · Tooltip de vidrio con mini-histograma REAL por formulario de sus
+     últimos días CON respuestas (día de la semana, fecha con día y
+     mes y hora pico) — sin cambios.
+   Datos: [{ id, title, responses, views, conversion,
+   history:[{date,count,peakHour}] }].
    ──────────────────────────────────────────────────────────────────────── */
 
 /* Paleta de referencia por nombre conocido (magenta→rosa, púrpura→índigo,
@@ -80,6 +91,8 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
   const rootRef = useRef(null);
   const tipRef = useRef(null);
   const coordsRef = useRef({ x: 0, y: 0 });
+  const hoverRef = useRef(null);
+  const tipFrameRef = useRef(0);
 
   const rows = useMemo(() => {
     const tot = Number(total) || 0;
@@ -140,19 +153,48 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
     }
   }, []);
 
-  const handleMove = useCallback(
-    (e, i) => {
-      coordsRef.current = { x: e.clientX, y: e.clientY };
-      setHover((h) => (h === i ? h : i));
-      positionTip(e.clientX, e.clientY);
+  /* El tooltip se reposiciona como mucho una vez por frame: `positionTip`
+     lee rects del DOM y llamarlo en cada `mousemove` forzaba layout a cada
+     evento durante el barrido del ratón sobre las filas. */
+  const schedulePosition = useCallback(
+    (x, y) => {
+      coordsRef.current = { x, y };
+      if (tipFrameRef.current) return;
+      tipFrameRef.current = window.requestAnimationFrame(() => {
+        tipFrameRef.current = 0;
+        positionTip(coordsRef.current.x, coordsRef.current.y);
+      });
     },
     [positionTip],
   );
 
+  const handleMove = useCallback(
+    (e, i) => {
+      setHover((h) => (h === i ? h : i));
+      schedulePosition(e.clientX, e.clientY);
+    },
+    [schedulePosition],
+  );
+
   const hide = useCallback(() => {
     setHover(null);
+    if (tipFrameRef.current) {
+      window.cancelAnimationFrame(tipFrameRef.current);
+      tipFrameRef.current = 0;
+    }
     if (tipRef.current) tipRef.current.style.opacity = "0";
   }, []);
+
+  useEffect(() => {
+    hoverRef.current = hover;
+  }, [hover]);
+
+  useEffect(
+    () => () => {
+      if (tipFrameRef.current) window.cancelAnimationFrame(tipFrameRef.current);
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     const tip = tipRef.current;
@@ -161,16 +203,18 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
     if (hover != null) positionTip(coordsRef.current.x, coordsRef.current.y);
   }, [hover, positionTip, rows]);
 
-  /* Re-posiciona si el panel cambia de tamaño */
+  /* Re-posiciona si el panel cambia de tamaño. Se suscribe una sola vez
+     (lee el hover desde el ref): antes dependía de `hover` y recreaba el
+     ResizeObserver en cada entrada/salida de fila. */
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (hover != null) positionTip(coordsRef.current.x, coordsRef.current.y);
+      if (hoverRef.current != null) positionTip(coordsRef.current.x, coordsRef.current.y);
     });
     ro.observe(root);
     return () => ro.disconnect();
-  }, [hover, positionTip]);
+  }, [positionTip]);
 
   const active = hover != null ? rows[hover] : null;
   const activeHasHist = !!active && active.hist.length > 0;
@@ -192,7 +236,11 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
   return (
     <div
       ref={rootRef}
-      className={cn("pt-root", isDark ? "pt-dark" : "pt-light", className)}
+      className={cn(
+        "pt-root fn-list qb-list",
+        isDark ? "pt-dark pb-dark fn-dark" : "pt-light pb-light fn-light",
+        className,
+      )}
       onMouseLeave={hide}
     >
       {rows.length === 0 && (
@@ -202,22 +250,18 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
       {rows.map((f, i) => {
         const on = hover === i;
         /* La barra mide EXACTAMENTE el % mostrado a la derecha (conversión):
-           línea y número concuerdan. Si la conversión real > 100%, el track
-           (overflow:hidden) la recorta a su ancho máximo — la píldora sigue
-           mostrando el % real. */
+           línea y número concuerdan. Si la conversión real > 100%, el tubo
+           (FluidTube) lo recorta a su ancho máximo — la píldora sigue
+           mostrando el % real. El halo de la fila al hover lo pinta el CSS
+           del embudo desde --fb (sin estilos inline por fila). */
         const barPct = Math.max(0, Number(f.conversion) || 0);
-        const rowStyle = on
-          ? {
-              borderColor: `${f.pal.base}66`,
-              boxShadow: `0 0 0 1px ${f.pal.base}40, 0 0 28px -8px ${f.pal.base}99`,
-            }
-          : undefined;
         return (
           <button
             key={f.id}
             type="button"
-            className={cn("pt-row", on && "pt-row--on")}
-            style={rowStyle}
+            className={cn("pb-row fn-row pt-row", on && "pt-row--on")}
+            style={{ "--fl": f.pal.light, "--fb": f.pal.base, "--fd": f.pal.deep }}
+            {...cursorPointerProps}
             aria-label={`${i + 1} — ${f.title}, ${f.responses} ${t("responses").toLowerCase()}, ${f.conversion}% ${t("conversion").toLowerCase()}`}
             onMouseEnter={(e) => handleMove(e, i)}
             onMouseMove={(e) => handleMove(e, i)}
@@ -242,38 +286,15 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
               navigate(analyticsPath(language, String(f.id)));
             }}
           >
-            <span className="pt-rank">{i + 1}</span>
-            <span
-              className="pt-dot"
-              style={{
-                background: `linear-gradient(135deg, ${f.pal.light}, ${f.pal.base})`,
-                boxShadow: `0 0 10px ${f.pal.base}${on ? "cc" : "66"}`,
-              }}
-            />
-            <span className="pt-name" title={f.title}>
+            <span className="fn-icon pt-rank" aria-hidden="true">
+              {i + 1}
+            </span>
+            <span className="pb-name" title={f.title}>
               {f.title}
             </span>
-            <span className="pt-track" aria-hidden="true">
-              <span
-                className="pt-fill"
-                style={{
-                  width: `${barPct}%`,
-                  background: `linear-gradient(90deg, ${f.pal.deep}, ${f.pal.base} 55%, ${f.pal.light})`,
-                  boxShadow: on ? `0 0 14px ${f.pal.base}99` : `0 0 8px ${f.pal.base}55`,
-                }}
-              />
-            </span>
-            <span className="pt-count">{Number(f.responses).toLocaleString()}</span>
-            <span
-              className="pt-pill"
-              style={{
-                borderColor: `${f.pal.base}55`,
-                color: f.pal.light,
-                textShadow: `0 0 8px ${f.pal.base}88`,
-              }}
-            >
-              {f.conversion}%
-            </span>
+            <FluidTube pct={barPct} index={i} />
+            <span className="pb-count">{Number(f.responses).toLocaleString()}</span>
+            <span className="pb-pill fn-pill">{f.conversion}%</span>
           </button>
         );
       })}

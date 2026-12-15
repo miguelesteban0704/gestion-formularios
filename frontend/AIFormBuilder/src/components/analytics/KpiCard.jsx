@@ -57,7 +57,10 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
       // recortaría. El recorte de las capas decorativas al radio de la tarjeta lo
       // hace la capa `absolute inset-0` de abajo, que está justo para eso.
       className={cn(
-        "group relative overflow-visible rounded-[22px] border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_18px_42px_-20px_rgba(16,24,40,0.14)] backdrop-blur-xl transition-all duration-300",
+        // Fondo opaco en ambos temas: el `backdrop-blur-xl` de antes no
+        // difuminaba nada visible y repintaba la tarjeta en cada frame de
+        // scroll (ver ChartCard). Transición solo de lo que anima el hover.
+        "group relative overflow-visible rounded-[22px] border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_18px_42px_-20px_rgba(16,24,40,0.14)] transition-[transform,box-shadow,border-color] duration-300",
         "hover:-translate-y-0.5 hover:shadow-[0_8px_28px_-14px_rgba(16,24,40,0.16),0_22px_48px_-20px_rgba(16,24,40,0.16)] hover:border-slate-200",
         "dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_16px_48px_rgba(0,0,0,0.45),0_4px_16px_rgba(0,0,0,0.35)] dark:hover:border-slate-700 dark:hover:shadow-[0_20px_56px_rgba(0,0,0,0.55)]"
       )}
@@ -67,7 +70,7 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-900/[0.06] to-transparent dark:via-white/[0.07]" />
         <div className="absolute inset-0 rounded-[22px] ring-1 ring-black/[0.02] dark:ring-white/[0.06]" />
         <div className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white to-transparent opacity-60 dark:from-white/[0.04] dark:opacity-100" />
-        <div className="absolute -right-14 -bottom-14 h-32 w-32 rounded-full blur-2xl opacity-[0.06] transition-opacity group-hover:opacity-[0.10] dark:opacity-[0.16] dark:group-hover:opacity-[0.24]" style={{ background: a.orb }} />
+        <div className="absolute -right-14 -bottom-14 h-32 w-32 rounded-full opacity-[0.16] transition-opacity group-hover:opacity-[0.28] dark:opacity-[0.32] dark:group-hover:opacity-[0.5]" style={{ background: `radial-gradient(closest-side, ${a.orb}, transparent)` }} />
       </div>
 
       <div className="relative z-10 flex items-start justify-between gap-3">
@@ -120,7 +123,7 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
           {sub && <p className="mt-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{sub}</p>}
         </div>
         {Icon && (
-          <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm backdrop-blur-sm transition-transform duration-300 group-hover:scale-105", a.chip)}>
+          <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm transition-transform duration-300 group-hover:scale-105", a.chip)}>
             <Icon className="h-5 w-5" strokeWidth={1.9} />
           </div>
         )}

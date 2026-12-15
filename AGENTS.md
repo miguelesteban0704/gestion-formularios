@@ -4,6 +4,30 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### Desglose de preguntas con el diseño del embudo; una sola respuesta en Clasificación por escala ya se pinta y la píldora del % se lee
+
+**Reporte:** (1) aplicar al desglose de preguntas, correctamente, el mismo diseño del chart «Tasa de conversión de respuestas y finalización»; (2) en el campo Clasificación por escala, las opciones con 1 respuesta aparecían vacías en el chart; (3) el número con el porcentaje del extremo derecho de cada respuesta casi no se veía por su color brillante —manteniendo el color, rediseñar cómo se visualiza para que el número se lea claramente—.
+
+**Causa raíz de (2), confirmada con sonda real contra BD:** el tubo medía `(score−min)/(max−min)`; una opción con una única respuesta puntuada en el mínimo (p. ej. `averageScore = 1` sobre escala 1–8: «qqqww», «QQQQQ») medía `(1−1)/7 = 0 %` y se veía vacía pese a estar contestada. De (3): la píldora pintaba el número en `--fl`, el tono claro de la paleta (`#67e8f9`, `#ffd687`…), sobre fondo casi blanco en tema claro.
+
+**Cambio (solo frontend):**
+- Todo el desglose numérico con el diseño del embudo: nuevo `FluidTube.jsx` (tubo de cristal `.fn-*` compartido, modo simple y modo `segments` para la Matriz Likert) y `cursorVars.js` (reactividad al cursor por variables CSS, sin estado por fila); `PrismBars.jsx` reescrito como cápsulas del embudo y `QuestionChart.jsx` sin donut (también `yes_no` y conjuntos ≤4). Adaptación a escala: llenado CSS de entrada único (sin Framer ni SVG por fila) y barrido/burbujas solo al hover; el fluido mide el % EXACTO mostrado, sin mínimo visual. «Sin responder» es la fila pizarra (`muted`) en todos los tipos. `Funnel.jsx` comparte `cursorVars.js` sin cambiar su comportamiento.
+- **Clasificación por escala:** el tubo mide `score/max` —la misma fracción que enseña la píldora «6.4 / 8»— con mínimo visible del 4 % para media > 0: 1/8 pinta el 12,5 % y ya no se ve vacío. Las tooltips de puntuación/conteo se conservan.
+- **Píldora legible:** en `.fn-list` (desglose y embudo) el color manda en fondo/borde y el número va en tinta fuerte de la misma familia: en claro, `--fd` oscurecido 72 % con negro sobre fondo teñido de `--fb` y sin resplandor; en oscuro, `--fl` sobre fondo teñido con resplandor contenido.
+- Regresión en `qa/question-breakdown-funnel-design.test.js` (6, con SSR real de `FluidTube`: 12,5 %/0 %/100 % y segmentos) y actualización de `qa/stats-performance.test.js` (el ancho exacto vive ahora en `FluidTube`).
+
+**Verificación:** focalizado 9/9 (nueva + `stats-performance`) y 33/33 vecinas (`classification-scale` + `likert-matrix`), secuencial · sonda real de solo lectura contra BD (opciones de 1 respuesta con `averageScore` 1/4/5/7: con la fórmula vieja las de 1 medían 0 %) · arnés temporal en Chrome headless claro/oscuro (retirado): tubos y píldoras del desglose y del embudo legibles, «1 / 8» con su segmento pintado · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend ni de exportaciones (pantalla únicamente; sin reinicio, basta recargar el frontend).
+
+### Estadísticas de un formulario: «Other» de «Distribución por navegador» sale del LanguageContext («Otro»)
+
+**Reporte:** en la página de estadísticas de un formulario, la sección «Distribución por navegador» seguía mostrando el texto «Other», que debe estar integrado al LanguageContext.
+
+**Causa raíz:** la clave `browserOther` («Otro»/«Other») ya existía y la usaban las estadísticas generales, las de entidad y la exportación —cada una con su copia del mismo mapa—, pero `Analytics.jsx` (la página del formulario) no traducía nada: pasaba las etiquetas crudas del backend (`analytics.devices`) al donut. Esa copia por sitio era justo como se había quedado fuera una pantalla.
+
+**Cambio (solo frontend):** el mapa de navegadores vive ahora en un único helper compartido en `lib/statsWindow.js` (`browserDisplayLabel`/`translateDevices`, pantalla ↔ documento) y lo consumen las cuatro superficies: `Analytics` (la del reporte), `Insights`, `EntityStats` y `exportService.js` —fuera las tres copias inline/locales—. El backend sigue emitiendo las etiquetas canónicas en inglés desde el user-agent; la localización es del frontend, como en el resto de pantallas. Regresión en `qa/browser-distribution-labels.test.js` (5): «Other»→«Otro»/«Other», resto de navegadores por su clave `browser*`, desconocidos intactos, Analytics traduce antes del donut y nadie conserva una copia del mapa.
+
+**Verificación:** rojo antes · focalizado 5/5 nueva + 9/9 `stats-realtime-parity` · `node --check` 0 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend). El código quedó commiteado en el curso del trabajo (`c692693`); este registro y la entrada gemela en `frontend/AIFormBuilder/AGENTS.md` quedan por commitear.
+
 ### Exportaciones Word/PDF: el título ya no queda huérfano en la hoja anterior a su contenido
 
 **Reporte:** al exportar, en Word y en PDF algunas hojas terminaban con el título de una estadística/chart y su contenido (chart o tabla) salía en la hoja siguiente; el título debe coincidir en la misma hoja con su contenido. Además, en «Formularios destacados» un nombre largo de formulario salía cortado con «…»: debe pintarse completo en 2 líneas, centrado horizontalmente con el chart de barras y todo perfectamente alineado.

@@ -221,11 +221,14 @@
   background: var(--fn-row-bg);
   border-color: var(--fn-row-border);
   box-shadow: var(--fn-row-shadow);
-  transform-style: preserve-3d;
-  will-change: transform;
+  /* Sin `will-change` ni `preserve-3d` permanentes: el desglose monta
+     decenas de filas y cada una retenía su capa 3D siempre (memoria y
+     re-raster al hacer scroll). La capa solo se pide en hover, que es
+     cuando la inclinación se anima de verdad. */
   transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease-out;
 }
 .fn-list .fn-row:hover {
+  will-change: transform;
   transform: perspective(720px) translateZ(0) rotateX(calc(var(--fn-my, 0) * -3deg)) rotateY(calc(var(--fn-mx, 0) * 4deg)) translateY(-1px);
   border-color: color-mix(in srgb, var(--fb) 42%, transparent);
   box-shadow:
@@ -318,9 +321,12 @@
   margin-top: 3px;
   border-radius: 999px;
   pointer-events: none;
-  background: linear-gradient(90deg, var(--fd), var(--fb), var(--fl));
+  /* Sin `filter: blur(8px)` por tubo (80 en la pagina): el fundido lo
+     pintan el degradado con extremos transparentes y la mascara vertical. */
+  background: linear-gradient(90deg, transparent, var(--fd) 12%, var(--fb) 55%, var(--fl) 88%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, black 35%, black 65%, transparent);
+  mask-image: linear-gradient(180deg, transparent, black 35%, black 65%, transparent);
   opacity: 0.32;
-  filter: blur(8px);
   transform: translateX(calc(var(--fn-mx, 0) * -8px));
   transition: transform 0.25s ease-out, opacity 0.25s ease;
 }
@@ -360,8 +366,9 @@
   top: 30%;
   height: 40%;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.25);
-  filter: blur(2px);
+  /* Sin `filter: blur(2px)` por tubo: el nucleo es un degradado vertical
+     que se funde solo, con el mismo aspecto suave. */
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.25), transparent);
 }
 .fn-spec {
   position: absolute;
@@ -449,7 +456,7 @@
   width: 32px;
   transform: translateX(-50%) skewX(-20deg);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
-  filter: blur(1px);
+  /* Sin `filter: blur(1px)` por tubo: el degradado ya muere a transparente. */
   opacity: 0.4;
   transition: left 0.25s ease-out, opacity 0.3s ease;
 }
@@ -532,4 +539,145 @@
 
 @media (prefers-contrast: high) {
   .fn-caustic, .fn-glint { display: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Desglose de preguntas con el diseño del embudo — prefijo `.qb-`.
+   Reutiliza TODAS las reglas `.fn-*` de arriba (cápsula, tubo, fluido,
+   vidrio frontal) con los tokens --fl/--fb/--fd que cada fila fija desde
+   PrismPalette. Solo costes de escala: llenado CSS de entrada (nada de
+   JS por fila) y barrido/burbujas únicamente al hover de su fila.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Chip de la opción: la pastilla .fn-icon del embudo con el punto de la
+   opción dentro (cada opción no tiene icono propio; su color es el dato). */
+.qb-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Llenado de entrada en cascada suave (tope de retardo en el style). Solo
+   el ancho: el resto de capas del fluido (spec, core, menisco) ya vienen
+   pintadas por las reglas .fn-*. El destino es --qb-w, el mismo % que el
+   ancho en línea: si llegan datos nuevos por SSE, el fluido ya está en
+   su sitio (la animación no se repite) y el `both` no pelea con el dato. */
+.qb-fluid {
+  animation: qb-fill 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes qb-fill {
+  from { width: 0; }
+  to { width: var(--qb-w, 100%); }
+}
+
+/* En el desglose los acentos en movimiento corren solo al hover de la fila:
+   con un centenar de tubos en la página, barrerlos todos siempre costaría
+   scroll. El fluido quieto conserva brillo, núcleo, profundidad y menisco. */
+.qb-list .fn-sweep {
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.qb-list .fn-row:hover .fn-sweep,
+.qb-list .fn-row:focus-within .fn-sweep {
+  animation: fn-sweep 2.2s ease-in-out infinite;
+  opacity: 1;
+}
+.qb-list .fn-bubble { display: none; }
+.qb-list .fn-row:hover .fn-bubble { display: block; }
+
+/* El menisco también queda quieto en el desglose (y en «Formularios
+   destacados», que comparte `.qb-list`): su oleaje y su destello eran
+   DOS animaciones infinitas por fila —con ~75 tubos en la página, más
+   de 140 re-rasterizaciones por segundo continuas aunque nadie mirara
+   esas filas—. El domo y el punto de luz se pintan igual, estáticos;
+   el barrido y las burbujas siguen apareciendo al hover, como arriba.
+   El embudo (3 filas) conserva su menisco vivo. */
+.qb-list .fn-meniscus,
+.qb-list .fn-meniscus::after {
+  animation: none;
+}
+
+/* Reparto apilado (Matriz Likert) dentro del canal: misma cáscara de
+   cristal, segmentos por columna con su propio degradado. */
+.qb-segments {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.qb-seg {
+  height: 100%;
+  flex-shrink: 0;
+  transition: filter 0.2s ease;
+}
+.qb-row:hover .qb-seg { filter: brightness(1.12); }
+
+/* Fila de dos líneas (Clasificación por escala / Matriz Likert): la misma
+   cápsula .fn-row, pero el nombre ocupa todo el ancho y el tubo va debajo
+   a todo ancho — la afirmación/opción larga no se trunca a una columna. */
+.qb-row2 {
+  padding: 10px 12px;
+}
+.qb-row2 .qb-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.qb-row2 .qb-top-name { flex: 1; }
+.qb-row2 .qb-tube {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+}
+.qb-row2 .qb-tube + .qb-tube { margin-top: 0; }
+
+/* Píldora del dato (% o puntuación «score / max») legible sin perder el
+   color de la fila. Antes el número se pintaba en --fl (el tono claro de
+   la paleta: #67e8f9, #ffd687…) sobre fondo casi blanco, y en tema claro
+   casi no se veía. Ahora el color manda en el fondo/borde/marca y el
+   número va en la tinta fuerte de ese mismo color: en claro, el deep
+   oscurecido (misma familia, valor legible); en oscuro, el light con
+   resplandor sobre fondo teñido. Aplica a toda lista `.fn-list` en tema
+   claro/oscuro (desglose y embudo comparten la píldora y el defecto). */
+.qb-list .fn-pill {
+  font-size: 12px;
+  min-width: 54px;
+  padding: 4px 10px;
+}
+.fn-list.pb-light .fn-pill {
+  color: color-mix(in srgb, var(--fd) 72%, black);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fb) 24%, rgba(255, 255, 255, 1)),
+    color-mix(in srgb, var(--fb) 12%, rgba(255, 255, 255, 1))
+  );
+  border-color: color-mix(in srgb, var(--fb) 55%, transparent);
+  text-shadow: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 0 10px color-mix(in srgb, var(--fb) 28%, transparent);
+}
+.fn-list.pb-dark .fn-pill {
+  color: var(--fl);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fb) 36%, transparent),
+    color-mix(in srgb, var(--fd) 32%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--fb) 70%, transparent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--fl) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 12px color-mix(in srgb, var(--fb) 35%, transparent);
+}
+
+/* En móvil el tubo de una línea se oculta (queda nombre, conteo y píldora,
+   como en el embudo) pero el de la fila de dos líneas NO: es todo el ancho
+   de la tarjeta y ahí viven la puntuación media y el reparto por columna. */
+@media (max-width: 479px) {
+  .qb-row2 .qb-tube { display: block; }
 }

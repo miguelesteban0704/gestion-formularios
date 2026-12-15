@@ -9,6 +9,7 @@ const entityStats = read("src/pages/entity-admin/EntityStats.jsx");
 const analyticsPage = read("src/pages/Analytics.jsx");
 const questionChart = read("src/components/analytics/QuestionChart.jsx");
 const prismBars = read("src/components/analytics/PrismBars.jsx");
+const fluidTube = read("src/components/analytics/FluidTube.jsx");
 const prismTopForms = read("src/components/analytics/PrismTopForms.jsx");
 
 test("statsPagesDeferHeavyChartsAndSkipStaggeredEntrances", () => {
@@ -37,6 +38,11 @@ test("questionBreakdownRowsRenderWithoutPerRowDelays", () => {
     assert.doesNotMatch(source, /initial=\{\{ opacity: 0/);
     assert.doesNotMatch(source, /delay: .*i \*/);
   }
-  assert.match(prismBars, /width: `\$\{pct\}%`/);
+  // El ancho exacto ahora lo pinta FluidTube (compartido con el embudo):
+  // PrismBars le pasa el % y FluidTube lo escribe sin mínimo visual.
+  assert.match(prismBars, /<FluidTube pct=\{pct\}/);
+  assert.match(fluidTube, /width: `\$\{total\}%`/);
+  assert.doesNotMatch(fluidTube, /from "framer-motion"/);
+  assert.doesNotMatch(fluidTube, /Math\.max\(pct, 3\)/);
   assert.match(prismTopForms, /width: `\$\{barPct\}%`/);
 });
