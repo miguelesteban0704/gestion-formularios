@@ -110,6 +110,115 @@ function AuthorCredit({ name }) {
 }
 
 /**
+ * Columna Título compartida por las dos tablas de formularios del panel de
+ * gestión: la de «Formularios publicados» del super_admin (aquí mismo) y la
+ * de formularios de la entidad del gestor de entidad (`EntityForms`), que la
+ * importa igual que ya importa `MetricTile`. Vive una sola vez para que el
+ * diseño no se copie ni se desincronice entre ambas.
+ *
+ * Muestra el título, el ID corto en una píldora del acento de la tarjeta
+ * (`card-pill`) y las fechas como una línea de tiempo creado→modificado:
+ * hilo vertical del acento, punto sólido en el origen y hueco en la última
+ * edición, etiqueta alineada, fecha en fuerte y autor con avatar de
+ * iniciales. `slug` es opcional: solo lo pasa la tabla de la entidad, que
+ * enseñaba el slug junto al ID; sin él la celda es exactamente la de
+ * publicados.
+ */
+export function FormTitleCell({ form, slug }) {
+  const { language } = useLanguage();
+  const rt = useRoleT();
+  const isSpanish = language === "es";
+
+  const shortId = `#${String(form._id || "").slice(0, 6).toUpperCase()}`;
+  const createdDate = (() => {
+    const raw = form.createdAt;
+    if (!raw) return "—";
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return "—";
+    return new Intl.DateTimeFormat(isSpanish ? "es" : "en", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
+      .format(d)
+      .replace(/\./g, "");
+  })();
+
+  return (
+    <div className="min-w-0 basis-full lg:basis-auto">
+      <h3 className="truncate text-[16px] font-semibold tracking-[-0.012em] text-ink" title={form.title}>
+        {form.title}
+      </h3>
+      <div className="mt-2 flex min-w-0 items-center gap-2">
+        <span className="card-pill adm-mono tracking-[0.06em]" aria-hidden="true">
+          {shortId}
+        </span>
+        {slug && (
+          <span className="adm-mono min-w-0 truncate text-ink-muted" title={slug}>
+            {slug}
+          </span>
+        )}
+      </div>
+      <div className="relative mt-2.5 space-y-1.5">
+        <span
+          aria-hidden="true"
+          className="absolute bottom-[7px] left-[3px] top-[7px] w-px"
+          style={{
+            backgroundImage:
+              "linear-gradient(180deg, color-mix(in srgb, var(--card-accent) 65%, transparent), color-mix(in srgb, var(--card-accent) 22%, transparent))",
+          }}
+        />
+        <div className="relative flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="card-accent-fill mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full"
+            style={{
+              boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
+            }}
+          />
+          <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
+            <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
+              {rt("created")}
+            </span>
+            <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{createdDate}</span>
+            {form.ownerName && (
+              <>
+                {DOT}
+                <AuthorCredit name={form.ownerName} />
+              </>
+            )}
+          </p>
+        </div>
+        <div className="relative flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-surface"
+            style={{
+              border: "1.5px solid var(--card-accent)",
+              boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
+            }}
+          />
+          <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
+            <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
+              {rt("updated")}
+            </span>
+            <span className="whitespace-nowrap font-semibold text-ink">
+              <TimeAgo date={form.updatedAt} />
+            </span>
+            {form.updatedByName && (
+              <>
+                {DOT}
+                <AuthorCredit name={form.updatedByName} />
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Tarjeta de estadística de un formulario público del panel del super_admin
  * (solo lectura y solo datos): no hay descargar, copiar enlace, responder,
  * editar ni abrir el formulario. Solo las cifras, quién lo publicó y —en lo
@@ -134,28 +243,12 @@ export function PublicFormCard({
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const navigate = useNavigate();
-  const isSpanish = language === "es";
   /* Misma regla que en `FormCard` (`formCardAccent`): borrador → teal del
      `NavCard` «Borradores»; publicado desde plantilla → dorado del `NavCard`
      «Plantillas»; publicado desde cero → azul del `NavCard` «Publicados». Hoy
      el listado de estadísticas solo recibe publicados, pero la regla queda en
      el componente por si la lista cambia algún día. */
   const accent = formCardAccent(form, STRIP[index % STRIP.length].color);
-
-  const shortId = `#${String(form._id || "").slice(0, 6).toUpperCase()}`;
-  const createdDate = (() => {
-    const raw = form.createdAt;
-    if (!raw) return "—";
-    const d = new Date(raw);
-    if (Number.isNaN(d.getTime())) return "—";
-    return new Intl.DateTimeFormat(isSpanish ? "es" : "en", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-      .format(d)
-      .replace(/\./g, "");
-  })();
 
   const ownerName = form.ownerName || "-";
   const entityName = form.entityName || "-";
@@ -164,76 +257,8 @@ export function PublicFormCard({
 
   const inner = (
     <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", PUBLISHED_COLS)}>
-      {/* Columna 1: título y su ficha de identidad. El ID va en una píldora
-          del acento de la tarjeta (`card-pill`) y las fechas forman una
-          línea de tiempo creado→modificado: hilo vertical del acento, punto
-          sólido en el origen y hueco en la última edición, etiqueta alineada,
-          fecha en fuerte y autor con avatar de iniciales. Antes eran dos
-          líneas sueltas separadas por puntos donde había que adivinar qué
-          alejandro era de cada fecha. */}
-      <div className="min-w-0 basis-full lg:basis-auto">
-        <h3 className="truncate text-[16px] font-semibold tracking-[-0.012em] text-ink" title={form.title}>
-          {form.title}
-        </h3>
-        <span className="card-pill adm-mono mt-2 tracking-[0.06em]" aria-hidden="true">
-          {shortId}
-        </span>
-        <div className="relative mt-2.5 space-y-1.5">
-          <span
-            aria-hidden="true"
-            className="absolute bottom-[7px] left-[3px] top-[7px] w-px"
-            style={{
-              backgroundImage:
-                "linear-gradient(180deg, color-mix(in srgb, var(--card-accent) 65%, transparent), color-mix(in srgb, var(--card-accent) 22%, transparent))",
-            }}
-          />
-          <div className="relative flex items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="card-accent-fill mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full"
-              style={{
-                boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
-              }}
-            />
-            <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
-              <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
-                {rt("created")}
-              </span>
-              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{createdDate}</span>
-              {form.ownerName && (
-                <>
-                  {DOT}
-                  <AuthorCredit name={form.ownerName} />
-                </>
-              )}
-            </p>
-          </div>
-          <div className="relative flex items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-surface"
-              style={{
-                border: "1.5px solid var(--card-accent)",
-                boxShadow: "0 0 0 3px color-mix(in srgb, var(--card-accent) 16%, transparent)",
-              }}
-            />
-            <p className="flex min-w-0 items-center gap-x-2 text-xs leading-tight">
-              <span className="w-[4.75rem] shrink-0 text-[10px] font-bold uppercase tracking-[0.09em] text-ink-muted">
-                {rt("updated")}
-              </span>
-              <span className="whitespace-nowrap font-semibold text-ink">
-                <TimeAgo date={form.updatedAt} />
-              </span>
-              {form.updatedByName && (
-                <>
-                  {DOT}
-                  <AuthorCredit name={form.updatedByName} />
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* Columna 1: título y su ficha de identidad (celda compartida con la tabla de la entidad). */}
+      <FormTitleCell form={form} />
 
       {/* Columna 2: usuario que publicó */}
       <div className="min-w-0">

@@ -25,7 +25,7 @@ import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { analyticsPath, publicFormPath } from "../../lib/routes.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { CategoryBadge, DoorOpenIcon, VisibilityIcon } from "../../components/ui/CategoryBadge.jsx";
-import { MetricTile } from "../../components/admin/PublicFormCard.jsx";
+import { MetricTile, FormTitleCell } from "../../components/admin/PublicFormCard.jsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { cn } from "../../lib/utils.js";
@@ -41,9 +41,6 @@ import {
   applySpotlightQuery,
   IconPill,
   ListSection,
-  MetaDot,
-  MetaLine,
-  RowHeading,
   RowShell,
   Segmented,
   SpotlightTrigger,
@@ -52,7 +49,6 @@ import {
 } from "../../components/admin/ListChrome.jsx";
 import { formatNumber } from "@/shared/skills";
 import { formCardAccent } from "../../lib/formCardAccent.js";
-import { TimeBadge } from "../../components/ui/TimeBadge.jsx";
 import { countFormVisibility } from "../../lib/formVisibilityCounts.js";
 
 /**
@@ -315,20 +311,6 @@ function statusTone(status) {
 }
 
 function EntityFormRow({ form, index, density, router, entitySlug, language, rt, onOpen, onAnswer }) {
-  const shortId = `#${String(form._id || "").slice(0, 6).toUpperCase()}`;
-  const createdDate = (() => {
-    if (!form.createdAt) return "—";
-    const d = new Date(form.createdAt);
-    if (Number.isNaN(d.getTime())) return "—";
-    return new Intl.DateTimeFormat(language === "es" ? "es" : "en", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-      .format(d)
-      .replace(/\./g, "");
-  })();
-
   return (
     /* El color de la fila lo decide `formCardAccent` por estado y origen:
        borrador → teal del `NavCard` «Borradores»; publicado desde plantilla →
@@ -342,40 +324,12 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
       accent={formCardAccent(form)}
     >
       <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", ENTITY_FORMS_COLS)}>
-        <div className="min-w-0 basis-full lg:basis-auto">
-          <RowHeading>{form.title || "-"}</RowHeading>
-          <MetaLine>
-            <span className="adm-mono" aria-hidden="true">{shortId}</span>
-            {form.slug && (
-              <>
-                <MetaDot />
-                <span className="adm-mono">{form.slug}</span>
-              </>
-            )}
-          </MetaLine>
-          <MetaLine>
-            <span>
-              {language === "es" ? "Creado" : "Created"} {createdDate}
-            </span>
-            {form.ownerName && (
-              <>
-                <MetaDot />
-                <span className="truncate" title={form.ownerName}>{form.ownerName}</span>
-              </>
-            )}
-          </MetaLine>
-          <MetaLine>
-            <span>
-              {language === "es" ? "Modificado" : "Updated"} <TimeBadge date={form.updatedAt} />
-            </span>
-            {form.updatedByName && (
-              <>
-                <MetaDot />
-                <span className="truncate" title={form.updatedByName}>{form.updatedByName}</span>
-              </>
-            )}
-          </MetaLine>
-        </div>
+        {/* Columna Título: la misma celda de «Formularios publicados» del
+            super_admin (píldora del ID + línea de tiempo creado→modificado
+            con avatar de iniciales), compartida como `FormTitleCell`. Solo
+            aquí se pasa el slug, que la tabla de la entidad sí enseñaba
+            junto al ID y se conserva al lado de la píldora. */}
+        <FormTitleCell form={form} slug={form.slug} />
 
         <div className="min-w-0">
           <IconPill icon={ClipboardList} title={rt("roleCreator")}>{form.ownerName || "-"}</IconPill>
