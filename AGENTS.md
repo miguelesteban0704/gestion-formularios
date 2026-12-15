@@ -4,6 +4,19 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### La columna Título de la tabla de la entidad usa el diseño de «Formularios publicados»
+
+**Reporte:** aplicar a la tabla de formularios de la entidad (dashboard del gestor de entidad) el diseño bonito de la columna Título de la tabla «Formularios publicados» del super_admin. En pantalla salió transitoriamente `shortId is not defined` al extraer la celda.
+
+**Causa raíz:** la celda Título de `PublicFormCard` (título, píldora `card-pill` del ID corto y línea de tiempo creado→modificado con avatar de iniciales) vivía solo ahí; la de `EntityForms` era otra con líneas sueltas (`MetaLine` + `TimeBadge` sólido). El error fue del paso intermedio de la extracción (definiciones retiradas antes de sustituir el JSX), no del estado final.
+
+**Cambio (solo frontend):**
+- `PublicFormCard.jsx` — la celda Título se extrae tal cual a `FormTitleCell` exportado en el mismo archivo (única definición; `PublicStats` la monta sin `slug`, con el mismo aspecto de siempre). El slug opcional solo lo pasa la entidad, junto a la píldora.
+- `EntityForms.jsx` — `EntityFormRow` monta `<FormTitleCell form={form} slug={form.slug} />`; fuera `RowHeading`/`MetaLine`/`MetaDot`/`TimeBadge` locales y las etiquetas «Creado/Modificado» a mano (ahora `rt("created"/"updated")` es/en de la celda compartida). El resto de columnas intacto.
+- Regresión `qa/entity-forms-title-cell.test.js` (6): una sola definición, ambas tablas montan la misma celda, la entidad conserva el slug y SSR real de la celda y de `PublicFormCard` completa (título + píldora, sin `ReferenceError`).
+
+**Verificación:** focalizado 32/32 (`entity-forms-title-cell` + `public-stats-visibility-header` + `form-card-colors` + `form-card-title-hover` + `form-visibility-dashboard` + `stats-realtime-parity`), secuencial · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (recargar el frontend; si el navegador conserva el módulo del HMR intermedio, recarga dura con Ctrl+F5).
+
 ### Desglose de preguntas: radio de cápsula, tooltips en la Matriz y estrella en todas las tarjetas
 
 **Reporte:** tres no conformidades en el desglose de preguntas de las estadísticas de un formulario: (1) las filas de la Matriz de opciones se veían rectangulares en hover; (2) faltaban en la Matriz los tooltips modernos que Clasificación por escala ya tenía sobre sus datos; (3) la estrella con número del encabezado no llevaba tooltip y solo aparecía en algunas preguntas.

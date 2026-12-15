@@ -38,6 +38,7 @@ import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { PasswordToggle } from "../../components/ui/PasswordToggle.jsx";
 import { cn } from "../../lib/utils.js";
+import { BlackTip } from "../../components/ui/BlackTip.jsx";
 import {
   AdminHeader,
   AdminPanel,
@@ -56,8 +57,6 @@ import {
   applySpotlightQuery,
   IconPill,
   ListSection,
-  MetaDot,
-  MetaLine,
   RowHeading,
   RowShell,
   Segmented,
@@ -94,8 +93,14 @@ const schema = z.object({
 // Igual que en el resto del panel: una sola constante compartida por la
 // cabecera y las filas, y la última columna en `fr` (nunca `auto`) para que
 // cabecera y filas no desalineen sus tracks.
+// Reparto y aire: Rol y URL ensanchadas (la etiqueta «Gestor de formularios»
+// y la ruta `/a/<slug>` ya no se pegan a la columna vecina) a cambio de
+// Nombre y Correo, que conservan el protagonismo; el total sigue siendo
+// 5.4fr. La separación entre columnas sube a `lg:gap-x-8` dentro de la misma
+// constante: como la cabecera de `ListSection` consume este `colsClass`, el
+// aire extra aplica a cabecera y filas por igual y la alineación no se rompe.
 const ENTITY_USERS_COLS =
-  "lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,0.95fr)_minmax(0,0.6fr)_minmax(0,0.55fr)]";
+  "lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,0.55fr)] lg:gap-x-8";
 
 const TRIGGER_ID = "adm-entity-users-spotlight-trigger";
 
@@ -614,14 +619,20 @@ function EntityUserRow({ user, index, density, onEdit, onDelete, onToggleActive,
   const { t } = useLanguage();
   const shortId = `#${String(user._id || "").slice(0, 6).toUpperCase()}`;
   const active = user.isActive !== false;
+  const roleLabel = ROLE_I18N_KEY[user.role] ? t(ROLE_I18N_KEY[user.role]) : (ROLE_LABEL[user.role] || "-");
 
   return (
     <RowShell id={`eusr-${user._id || index}`} index={index} density={density}>
-      <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", ENTITY_USERS_COLS)}>
+      <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-4", ENTITY_USERS_COLS)}>
+        {/* Nombre: avatar y nombre en la primera línea; el ID corto en su
+            píldora del acento y el @usuario en una segunda línea propia,
+            con aire (`mt-2.5`) en vez de la línea pegada anterior. Sin
+            usuario ya no se repite el correo (para eso está su columna):
+            sale el rótulo «Sin usuario» del diccionario. */}
         <div className="min-w-0 basis-full lg:basis-auto">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold"
               style={{
                 backgroundColor: user.avatarColor ? `${user.avatarColor}22` : "var(--surface-2)",
                 color: user.avatarColor || "var(--fg-muted)",
@@ -633,25 +644,52 @@ function EntityUserRow({ user, index, density, onEdit, onDelete, onToggleActive,
             </span>
             <RowHeading>{user.name || "-"}</RowHeading>
           </div>
-          <MetaLine>
-            <span className="adm-mono" aria-hidden="true">{shortId}</span>
-            <MetaDot />
-            <span>{user.username ? `@${user.username}` : user.email || "-"}</span>
-          </MetaLine>
+          <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <span className="card-pill adm-mono tracking-[0.06em]" aria-hidden="true">
+              {shortId}
+            </span>
+            {user.username ? (
+              <span className="adm-mono min-w-0 truncate text-ink-muted" title={`@${user.username}`}>
+                @{user.username}
+              </span>
+            ) : (
+              <span className="text-xs text-ink-muted">{rt("noUsername")}</span>
+            )}
+          </div>
         </div>
 
+        {/* Correo: chip estructurado con su icono (la misma pieza que tiñe
+            el Autor en la tabla de formularios de la entidad); el correo
+            completo va en el tooltip negro cuando se trunca. */}
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">{user.email || "-"}</p>
+          {user.email ? (
+            <IconPill icon={Mail} title={user.email}>{user.email}</IconPill>
+          ) : (
+            <span className="text-sm text-ink-muted">-</span>
+          )}
         </div>
 
+        {/* Rol: la píldora no desborda su columna: el texto trunca dentro y
+            el completo queda en el tooltip. */}
         <div className="min-w-0">
-          <Pill tone="brand" dot>{ROLE_I18N_KEY[user.role] ? t(ROLE_I18N_KEY[user.role]) : (ROLE_LABEL[user.role] || "-")}</Pill>
+          <Pill tone="brand" dot className="max-w-full" title={roleLabel}>
+            <span className="min-w-0 truncate">{roleLabel}</span>
+          </Pill>
         </div>
 
+        {/* URL de acceso: chip mono con su icono de enlace, igual receta
+            que la píldora de entidad en los publicados; completo en tooltip. */}
         <div className="min-w-0">
-          <span className="adm-mono text-xs text-ink-muted">
-            {user.accessUrlSlug ? `/a/${user.accessUrlSlug}` : "-"}
-          </span>
+          {user.accessUrlSlug ? (
+            <BlackTip label={`/a/${user.accessUrlSlug}`} className="max-w-full min-w-0">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--border)] bg-surface-2 px-2 py-[3px] text-xs font-semibold text-ink-muted">
+                <Link2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
+                <span className="adm-mono min-w-0 truncate">/a/{user.accessUrlSlug}</span>
+              </span>
+            </BlackTip>
+          ) : (
+            <span className="text-sm text-ink-muted">-</span>
+          )}
         </div>
 
         <div className="min-w-0">

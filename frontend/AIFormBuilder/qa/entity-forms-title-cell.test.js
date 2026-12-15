@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
+import { MemoryRouter } from "react-router-dom";
 
 /*
  * Contrato: la columna Título de la tabla de formularios de la entidad
@@ -75,15 +76,20 @@ test("theSlugStaysBesideThePillOnlyWhenPassed", () => {
   );
 });
 
-function renderCell(LanguageProvider, FormTitleCell, props) {
+function renderCell(LanguageProvider, Component, props, { router = false } = {}) {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: { getItem: (key) => (key === "formly_language" ? "es" : null) },
   });
   try {
+    const inner = React.createElement(Component, props);
     return renderToStaticMarkup(
-      React.createElement(LanguageProvider, null, React.createElement(FormTitleCell, props)),
+      React.createElement(
+        LanguageProvider,
+        null,
+        router ? React.createElement(MemoryRouter, null, inner) : inner,
+      ),
     );
   } finally {
     if (previousStorage) {
@@ -104,7 +110,7 @@ test("theSharedCellRendersWithoutReferenceErrors", async () => {
   });
 
   try {
-    const [{ FormTitleCell }, { LanguageProvider }] = await Promise.all([
+    const [{ FormTitleCell, PublicFormCard }, { LanguageProvider }] = await Promise.all([
       vite.ssrLoadModule("/src/components/admin/PublicFormCard.jsx"),
       vite.ssrLoadModule("/src/contexts/LanguageContext.jsx"),
     ]);
@@ -128,6 +134,17 @@ test("theSharedCellRendersWithoutReferenceErrors", async () => {
     const withoutSlug = renderCell(LanguageProvider, FormTitleCell, { form });
     assert.ok(withoutSlug.includes("#ABC123"), "published forms render the pill too");
     assert.ok(!withoutSlug.includes("encuesta-de-prueba"), "without the slug prop (published forms) no slug is shown");
+
+    // La superficie del reporte: la tarjeta completa de «Formularios
+    // publicados» montando la celda (sin prop slug) no debe reventar.
+    const published = renderCell(
+      LanguageProvider,
+      PublicFormCard,
+      { form: { ...form, visibility: "public", entityName: "Entidad X" }, responses: "3", views: "10" },
+      { router: true },
+    );
+    assert.ok(published.includes("Encuesta de prueba"), "the published-forms card renders its title");
+    assert.ok(published.includes("#ABC123"), "the published-forms card renders the ID pill (no shortId ReferenceError)");
   } finally {
     await vite.close();
   }

@@ -1,5 +1,20 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-15 — La columna Título de la tabla de la entidad usa el diseño de «Formularios publicados» (celda compartida)
+
+**Reporte del usuario:** aplicar a la tabla de formularios de la entidad (página de formularios del dashboard del gestor de entidad) el diseño bonito de la columna Título de la tabla «Formularios publicados» del super_admin. Al extraer la celda apareció en pantalla `shortId is not defined` y pidió arreglarlo.
+
+**Causa raíz:** la celda Título de `PublicFormCard` (título 16px, píldora `card-pill` del ID corto y línea de tiempo creado→modificado con puntos del acento, etiquetas alineadas y avatar de iniciales `AuthorCredit`) vivía dentro de la tarjeta del super_admin; `EntityFormRow` tenía su propia celda con `RowHeading` + tres `MetaLine` sueltas y el `TimeBadge` sólido de marca. El `ReferenceError` fue el paso intermedio de la extracción (se retiraron `shortId`/`createdDate` de `PublicFormCard` antes de sustituir su JSX por la celda), no el estado final: en el estado final ambos viven dentro de la celda extraída.
+
+**Cambio (solo frontend):**
+- `src/components/admin/PublicFormCard.jsx` — la columna Título se extrae tal cual a **`FormTitleCell`** exportado en el mismo archivo (definición única): título con `title`, píldora del ID, timeline con `rt("created"/"updated")`, fecha de creación absoluta, `TimeAgo` de la edición y `AuthorCredit` de ambos autores. `PublicFormCard` la monta como `<FormTitleCell form={form} />` (sin slug; su aspecto no cambia —la píldora pasa a una fila flex con el mismo margen—). `shortId`/`createdDate` se mudan dentro de la celda.
+- `src/pages/entity-admin/EntityForms.jsx` — `EntityFormRow` monta `<FormTitleCell form={form} slug={form.slug} />` (misma importación de la que ya salía `MetricTile`): la entidad conserva su slug junto a la píldora, en mono tenue truncado con el completo en `title`. Fuera los imports locales `RowHeading`/`MetaLine`/`MetaDot`/`TimeBadge` y el formateo local de fechas; las demás columnas de la fila no se tocan.
+- Regresión `qa/entity-forms-title-cell.test.js` (6): celda definida una sola vez y montada por ambas tablas (la de publicados sin slug), fuera la celda plana anterior y las etiquetas a mano, slug solo con prop, etiquetas en el diccionario es/en, y **SSR real** de `FormTitleCell` (con y sin slug) y de `PublicFormCard` completa dentro de `MemoryRouter` —título y píldora `#ABC123` sin `ReferenceError`—.
+
+**Alcance:** solo presentación de la columna Título en las dos tablas. Sin backend, sin datos nuevos (la entidad ya recibía `slug`, `ownerName`, `updatedByName`, `createdAt`, `updatedAt`), sin exportaciones.
+
+**Verificación:** rojo intermedio reproducido como `shortId is not defined` durante la extracción · focalizado 32/32 secuencial (`entity-forms-title-cell` + `public-stats-visibility-header` + `form-card-colors` + `form-card-title-hover` + `form-visibility-dashboard` + `stats-realtime-parity`) · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio (recargar el frontend; Ctrl+F5 si el navegador conserva el módulo roto del HMR intermedio).
+
 ### 2026-12-15 — Desglose de preguntas: radio de cápsula en filas de dos líneas, tooltips en la Matriz y estrella con tooltip en todas las tarjetas
 
 **Reporte del usuario:** tres no conformidades en el desglose de preguntas: (1) las respuestas de la pregunta Matriz de opciones se muestran en hover con forma rectangular —aplicar el border radius de las demás—; (2) aplicar a los datos de la Matriz los tooltips modernos de Clasificación por escala, con el significado de cada dato; (3) la estrella con número de la Matriz lleva tooltip con su significado, y ese diseño de estrella se aplica a todas las preguntas con el dato correcto de cada una.
