@@ -4,6 +4,20 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### Exportaciones Word/PDF: el título ya no queda huérfano en la hoja anterior a su contenido
+
+**Reporte:** al exportar, en Word y en PDF algunas hojas terminaban con el título de una estadística/chart y su contenido (chart o tabla) salía en la hoja siguiente; el título debe coincidir en la misma hoja con su contenido. Además, en «Formularios destacados» un nombre largo de formulario salía cortado con «…»: debe pintarse completo en 2 líneas, centrado horizontalmente con el chart de barras y todo perfectamente alineado.
+
+**Causas raíz:** (1) en el PDF la decisión de salto de página solo comprobaba que cupiera el título (`needed = título + 26`); tras pintarlo, `autoTable` o las tarjetas KPI arrancaban en la hoja siguiente si no quedaba sitio. En Word los títulos no llevaban ningún «mantener con el siguiente». (2) El chart de barras truncaba el rótulo a su columna (278 px) con «…» (`truncate` en `exportCharts.js`), sin partirlo en líneas.
+
+**Cambio (solo frontend, `exportService.js` + `exportCharts.js`):**
+- **Word** — el párrafo de título de sección lleva `keepNext` + `keepLines` + `widowControl`, y el párrafo de la imagen del chart también `keepNext` (enlaza con su tabla gemela): título, gráfico y primera fila quedan en la misma hoja o saltan juntos. Filas de tabla y de tarjetas KPI con `cantSplit` (una fila ya no se parte entre hojas) y `keepLines` en las celdas.
+- **PDF** — antes de pintar el título se calcula lo que el contenido necesita para *arrancar* en esa hoja: cabecera + dos primeras filas de la tabla (`estimateTableStartHeight`, estimación por exceso) o el bloque entero de tarjetas (`kvPlan`); si no cabe, título y contenido saltan juntos con el título aún sin pintar. El chart además mira a su tabla gemela siguiente y suma su arranque a lo necesario (si ni en una hoja nueva cupieran gráfico + arranque, no se salta en vano). Fuera el salto de las tarjetas *después* de pintar el título, que era el huérfano.
+- **Formularios destacados** — el modelo marca su chart con `wrapLabels: true` y el nuevo `hbarLayout` parte el nombre por palabras en ≤2 líneas sin recortarlo nunca (una palabra más ancha que la columna se parte por caracteres): es la fuente la que cede (23→17 px, un solo tamaño para todo el chart) hasta que el nombre más largo cabe en dos líneas. El nombre va centrado horizontalmente en su columna y verticalmente sobre su fila; la fila crece a dos líneas y la barra se centra en ella, así nombre-barra-valor quedan como un solo renglón alineado. El desglose por pregunta conserva su rótulo de una línea a la izquierda. El mismo PNG con los nombres completos va a Excel, Word y PDF.
+- Regresión en `qa/export-probe.js` (§7 + §12, +12): el XML de Word lleva `keepNext` en cada título y `cantSplit` en las filas; un PDF calibrado (el relleno deja sitio solo para el título) pone título, cabecera y primera fila en la misma hoja; y `hbarLayout` con medidor falso prueba nombre entero sin «…», ≤2 líneas con fuente reducida y fila crecida solo en el nombre largo.
+
+**Verificación:** `qa:export` 138/138 · arnés temporal en Chrome headless (retirado): nombre de formulario de 61 caracteres en 2 líneas, centrado en su columna, con su barra centrada en la fila y el resto de filas alineadas · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
 ### «Añadir opción» en Matriz de opciones ya no revienta el lienzo
 
 **Reporte:** al hacer clic en «Añadir opción» en Afirmaciones (Matriz de opciones), la consola mostraba `Objects are not valid as a React child (found: object with keys {es})`.

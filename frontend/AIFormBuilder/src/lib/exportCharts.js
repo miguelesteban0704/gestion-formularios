@@ -225,19 +225,153 @@ function drawArea(ctx, data, palette) {
 
 const HBAR = { barH: 30, gap: 18, padT: 20, padB: 20, labelW: 292, valueW: 176, maxItems: 10 };
 
+/* «Formularios destacados» (`wrapLabels: true` en el modelo): el nombre del
+ * formulario es dato de la persona y llega largo; cortarlo con «…» lo dejaba
+ * ilegible (no se sabía qué formulario era). Ahí el rótulo se parte por
+ * palabras en DOS líneas como máximo —es el tamaño de letra el que cede, no
+ * el texto: se baja hasta que el nombre más largo quepa en dos líneas, con
+ * UN solo tamaño para todo el chart— y se centra horizontalmente en su
+ * columna (sobre el centro de la columna de rótulos) y verticalmente sobre
+ * su barra: si el nombre ocupa dos líneas, la fila crece y la barra se
+ * centra en ella. Sin la marca, el desglose por pregunta conserva su
+ * comportamiento de siempre: una línea a la izquierda con recorte «…». */
+const HBAR_LABEL_FONT = 23;
+const HBAR_WRAP_FONT_SIZES = [23, 22, 21, 20, 19, 18, 17];
+const HBAR_WRAP_MAX_LINES = 2;
+const HBAR_LABEL_MAX_W = HBAR.labelW - 14;
+
 function hbarItems(data) {
   return [...(data.items || [])]
     .sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
     .slice(0, HBAR.maxItems);
 }
 
+/** Parte `text` por palabras en líneas que caben en `maxW` según `measure`.
+ * Una palabra más ancha que la columna se parte por caracteres: el texto
+ * completo siempre aparece, nunca se recorta con «…». */
+export function wrapTextToLines(text, maxW, measure) {
+  const words = String(text ?? "—").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [String(text ?? "—")];
+  const lines = [];
+  let current = "";
+  const flush = () => {
+    if (current) {
+      lines.push(current);
+      current = "";
+    }
+  };
+  const breakWord = (word) => {
+    let chunk = "";
+    for (const ch of word) {
+      const candidate = chunk + ch;
+      if (chunk && measure(candidate) > maxW) {
+        lines.push(chunk);
+        chunk = ch;
+      } else {
+        chunk = candidate;
+      }
+    }
+    return chunk;
+  };
+  for (const word of words) {
+    if (measure(word) > maxW) {
+      flush();
+      current = breakWord(word);
+      continue;
+    }
+    const candidate = current ? `${current} ${word}` : word;
+    if (measure(candidate) <= maxW) {
+      current = candidate;
+    } else {
+      flush();
+      current = word;
+    }
+  }
+  flush();
+  return lines.length ? lines : [String(text ?? "—")];
+}
+
+/**
+ * Disposición de las barras horizontales: rótulos ya partidos en líneas,
+ * alto de cada fila y alto total del PNG. `measure(text, fontSize)` mide en
+ * píxeles del canvas; así la sonda puede comprobar el reparto sin canvas y
+ * el dibujo y el alto salen del mismo cálculo (si difirieran, el PNG nacería
+ * con una altura que no es la que pinta).
+ */
+export function hbarLayout(data, measure) {
+  const items = hbarItems(data);
+  const wrap = Boolean(data?.wrapLabels);
+  if (!wrap) {
+    return {
+      items,
+      wrap: false,
+      fontSize: HBAR_LABEL_FONT,
+      lineHeight: Math.ceil(HBAR_LABEL_FONT * 1.22),
+      rows: items.map((it) => [String(it.label ?? "—")]),
+      rowHeights: items.map(() => HBAR.barH),
+      height: Math.max(
+        150,
+        HBAR.padT + HBAR.padB + items.length * (HBAR.barH + HBAR.gap) - (items.length ? HBAR.gap : 0),
+      ),
+    };
+  }
+
+  let chosen = null;
+  for (const fontSize of HBAR_WRAP_FONT_SIZES) {
+    const rows = items.map((it) => wrapTextToLines(it.label, HBAR_LABEL_MAX_W, (t) => measure(t, fontSize)));
+    if (rows.every((lines) => lines.length <= HBAR_WRAP_MAX_LINES)) {
+      chosen = { fontSize, rows };
+      break;
+    }
+  }
+  if (!chosen) {
+    /* Ni al menor tamaño cabe en dos líneas (nombre excepcionalmente
+     * largo): manda que se lea entero, así que se parte en las líneas que
+     * necesite en vez de recortarlo. */
+    const fontSize = HBAR_WRAP_FONT_SIZES[HBAR_WRAP_FONT_SIZES.length - 1];
+    chosen = {
+      fontSize,
+      rows: items.map((it) => wrapTextToLines(it.label, HBAR_LABEL_MAX_W, (t) => measure(t, fontSize))),
+    };
+  }
+  const lineHeight = Math.ceil(chosen.fontSize * 1.22);
+  const rowHeights = chosen.rows.map((lines) => Math.max(HBAR.barH, lines.length * lineHeight));
+  const rowsTotal = rowHeights.reduce((sum, h) => sum + h, 0);
+  return {
+    items,
+    wrap: true,
+    fontSize: chosen.fontSize,
+    lineHeight,
+    rows: chosen.rows,
+    rowHeights,
+    height: Math.max(
+      150,
+      HBAR.padT + HBAR.padB + rowsTotal + Math.max(0, items.length - 1) * HBAR.gap,
+    ),
+  };
+}
+
+let measureCtx = null;
+function measureWithCanvas(text, fontSize) {
+  if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = `600 ${fontSize}px ${FONT}`;
+  return measureCtx.measureText(text).width;
+}
+
 function hbarHeight(data) {
-  const n = hbarItems(data).length;
-  return Math.max(150, HBAR.padT + HBAR.padB + n * (HBAR.barH + HBAR.gap) - HBAR.gap);
+  if (!data?.wrapLabels || typeof document === "undefined") {
+    const n = hbarItems(data).length;
+    return Math.max(150, HBAR.padT + HBAR.padB + n * (HBAR.barH + HBAR.gap) - HBAR.gap);
+  }
+  return hbarLayout(data, measureWithCanvas).height;
 }
 
 function drawHbar(ctx, data, palette) {
-  const items = hbarItems(data);
+  const layout = hbarLayout(data, (text, fontSize) => {
+    ctx.font = `600 ${fontSize}px ${FONT}`;
+    return ctx.measureText(text).width;
+  });
+  const items = layout.items;
   if (!items.length) return;
   const { barH, gap, padT, labelW, valueW } = HBAR;
   const x0 = labelW + 18;
@@ -245,15 +379,32 @@ function drawHbar(ctx, data, palette) {
   const maxV = Math.max(1, ...items.map((it) => Number(it.value) || 0));
   const colors = seriesColors(palette, items.length);
 
+  let rowY = padT;
   items.forEach((it, i) => {
-    const y = padT + i * (barH + gap);
+    const rowH = layout.rowHeights[i];
+    /* La barra va centrada en su fila: con rótulo a dos líneas la fila es
+     * más alta que la barra, y centrarla es lo que mantiene la fila --nombre,
+     * barra y valor-- alineada como un solo renglón. */
+    const y = rowY + (rowH - barH) / 2;
     const value = Number(it.value) || 0;
     const color = isOther(it.label) ? palette.neutral : colors[i];
 
-    ctx.font = `600 23px ${FONT}`;
     ctx.fillStyle = palette.ink;
-    ctx.textAlign = "left";
-    ctx.fillText(truncate(ctx, it.label, labelW - 14), 4, y + barH / 2 + 1);
+    if (layout.wrap) {
+      /* Nombre completo en su columna, centrado horizontalmente sobre el
+       * centro de la columna de rótulos y verticalmente sobre la fila. */
+      const lines = layout.rows[i];
+      const centerY = rowY + rowH / 2;
+      ctx.font = `600 ${layout.fontSize}px ${FONT}`;
+      ctx.textAlign = "center";
+      lines.forEach((line, li) => {
+        ctx.fillText(line, labelW / 2, centerY + (li - (lines.length - 1) / 2) * layout.lineHeight);
+      });
+    } else {
+      ctx.font = `600 ${HBAR_LABEL_FONT}px ${FONT}`;
+      ctx.textAlign = "left";
+      ctx.fillText(truncate(ctx, it.label, labelW - 14), 4, y + barH / 2 + 1);
+    }
 
     /* Pista completa en gris casi imperceptible: la barra parcial se lee
      * contra ella sin necesitar el eje numerico. */
@@ -273,7 +424,9 @@ function drawHbar(ctx, data, palette) {
 
     ctx.font = `700 23px ${FONT}`;
     ctx.fillStyle = palette.ink;
+    ctx.textAlign = "left";
     ctx.fillText(it.valueText || num(value), x0 + barW + 14, y + barH / 2 + 1);
+    rowY += rowH + gap;
   });
 }
 

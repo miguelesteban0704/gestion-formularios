@@ -723,7 +723,11 @@ function modelFromOverview({ insights, meta, t, language, day }) {
       kind: "chart",
       chartType: "hbar",
       title: t("topForms"),
+      /* El nombre del formulario se pinta entero en dos líneas centradas
+       * sobre su barra (ver `hbarLayout` en exportCharts): recortarlo con
+       * «…» dejaba formularios indistinguibles en el chart. */
       data: {
+        wrapLabels: true,
         items: [...topForms]
           .sort((a, b) => (Number(b.responses) || 0) - (Number(a.responses) || 0))
           .map((f) => ({
@@ -1125,9 +1129,17 @@ export async function generateDocx(model, palette, logo) {
     );
   }
 
+  /* El título va inseparable de lo que titula (`keepNext` + `keepLines`):
+   * sin eso, Word dejaba el título solo al final de una hoja y el chart o
+   * la tabla empezaba en la siguiente. `keepNext` en la imagen enlaza a su
+   * vez con la tabla gemela, así que título, gráfico y primera fila quedan
+   * en la misma hoja. */
   const sectionTitle = (section) =>
     new Paragraph({
       spacing: { before: 320, after: 120 },
+      keepNext: true,
+      keepLines: true,
+      widowControl: true,
       children: [
         new TextRun({ text: section.title, bold: true, size: 24, color: bareHex(palette.strong) }),
       ],
@@ -1146,6 +1158,8 @@ export async function generateDocx(model, palette, logo) {
       children.push(
         new Paragraph({
           spacing: { after: 120 },
+          keepNext: true,
+          keepLines: true,
           children: [
             new ImageRun({
               data: img.bytes,
@@ -1196,7 +1210,7 @@ export async function generateDocx(model, palette, logo) {
             })
           );
         }
-        cardRows.push(new TableRow({ children: cells }));
+        cardRows.push(new TableRow({ cantSplit: true, children: cells }));
       }
       children.push(
         new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: tableBorders, rows: cardRows })
@@ -1207,6 +1221,7 @@ export async function generateDocx(model, palette, logo) {
     const headerCells = [
       new TableRow({
         tableHeader: true,
+        cantSplit: true,
         children: section.columns.map((c) =>
           new TableCell({
             shading: { type: ShadingType.CLEAR, fill: bareHex(palette.strong), color: "auto" },
@@ -1214,6 +1229,7 @@ export async function generateDocx(model, palette, logo) {
             children: [
               new Paragraph({
                 alignment: c.align === "right" ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                keepLines: true,
                 children: [
                   new TextRun({
                     text: c.label,
@@ -1231,6 +1247,7 @@ export async function generateDocx(model, palette, logo) {
 
     const bodyRows = section.rows.map((r, ri) =>
       new TableRow({
+        cantSplit: true,
         children: section.columns.map((c) =>
           new TableCell({
             /* Bandas alternas: el mismo `wash` que en el PDF y en Excel, para
@@ -1240,6 +1257,7 @@ export async function generateDocx(model, palette, logo) {
             children: [
               new Paragraph({
                 alignment: c.align === "right" ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                keepLines: true,
                 children: [
                   new TextRun({
                     text: String(r[c.key] ?? ""),
@@ -1362,10 +1380,53 @@ export async function generatePdf(model, palette, logo) {
   cursor += 12;
 
   /* ── Secciones ── */
+  /* Título y contenido en la misma hoja, siempre. Antes la decisión de
+   * cambio de página solo comprobaba que cupiera el TÍTULO: el título se
+   * pintaba al final de una hoja y `autoTable` (o las tarjetas) empezaban en
+   * la siguiente. Ahora, antes de pintar el título, se calcula lo que el
+   * contenido necesita para ARRANCAR en esa hoja —cabecera de tabla y las
+   * dos primeras filas, o el bloque entero de tarjetas— y si no cabe, título
+   * y contenido saltan juntos. La estimación es por exceso a propósito
+   * (línea de 11,5 pt para una fuente de 8,5): ante la duda, saltar antes
+   * que dejar el título huérfano. */
+  const PAGE_BOTTOM = pageH - M - 30;
+  const TOP_Y = M + 6;
+  const columnWidthsFor = (tableSection) => {
+    const totalWeight = tableSection.columns.reduce((s, c) => s + (c.weight || 1), 0);
+    return tableSection.columns.map((c) => (usable * (c.weight || 1)) / totalWeight);
+  };
+  const estimateRowHeight = (cells, widths, cellPadding) => {
+    let lines = 1;
+    cells.forEach((txt, i) => {
+      const w = Math.max(10, (widths[i] || usable) - cellPadding * 2 - 2);
+      lines = Math.max(lines, doc.splitTextToSize(String(txt ?? ""), w).length);
+    });
+    return lines * 11.5 + cellPadding * 2;
+  };
+  const estimateTableStartHeight = (tableSection) => {
+    const widths = columnWidthsFor(tableSection);
+    doc.setFont("helvetica", "bold").setFontSize(8.5);
+    const headH = estimateRowHeight(
+      tableSection.columns.map((c) => c.label),
+      widths,
+      6,
+    );
+    doc.setFont("helvetica", "normal").setFontSize(8.5);
+    const firstRowsH = tableSection.rows
+      .slice(0, 2)
+      .reduce(
+        (sum, r) =>
+          sum + estimateRowHeight(tableSection.columns.map((c) => String(r[c.key] ?? "")), widths, 5),
+        0,
+      );
+    return headH + firstRowsH;
+  };
+
   /* El chart y su tabla gemela comparten titulo (ver el modelo): se pinta una
    * sola vez, sobre el grafico, y la tabla siguiente va sin titular. */
   let skipNextTitle = null;
-  for (const section of model.sections) {
+  for (let sectionIndex = 0; sectionIndex < model.sections.length; sectionIndex += 1) {
+    const section = model.sections[sectionIndex];
     if (section.kind === "chart") {
       const img = chartImages.get(section.id);
       if (!img) continue;
@@ -1375,11 +1436,31 @@ export async function generatePdf(model, palette, logo) {
         drawH = pageH - M * 2 - 40;
         drawW = drawH * img.ratio;
       }
+      doc.setFont("helvetica", "bold").setFontSize(11.5);
       const chartTitleLines = doc.splitTextToSize(section.title, usable);
-      const chartNeeded = chartTitleLines.length * 14 + 16 + drawH + 20;
-      if (cursor + chartNeeded > pageH - M - 30) {
+      const chartAloneNeeded = chartTitleLines.length * 14 + 16 + drawH + 20;
+      /* La tabla gemela que sigue también arranca en esta hoja: se mira por
+       * adelantado cuánto necesita para empezar (su título si lo lleva
+       * aparte —el caso de rango— más cabecera y primeras filas). Si ni en
+       * una hoja nueva cupieran gráfico y arranque a la vez, no se salta:
+       * el gráfico se queda donde cabe y la tabla sigue sola, que es lo que
+       * ya pasaba en ese caso imposible. */
+      let chartNeeded = chartAloneNeeded;
+      const nextSection = model.sections[sectionIndex + 1];
+      if (nextSection?.kind === "table") {
+        const nextTitleLines =
+          nextSection.title && nextSection.title !== section.title
+            ? doc.splitTextToSize(nextSection.title, usable).length * 14 + 26
+            : 0;
+        chartNeeded += nextTitleLines + estimateTableStartHeight(nextSection);
+      }
+      if (
+        cursor + chartNeeded > PAGE_BOTTOM &&
+        cursor > TOP_Y &&
+        (TOP_Y + chartNeeded <= PAGE_BOTTOM || cursor + chartAloneNeeded > PAGE_BOTTOM)
+      ) {
         doc.addPage();
-        cursor = M + 6;
+        cursor = TOP_Y;
       }
       doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
       doc.text(chartTitleLines, M, cursor + 10);
@@ -1392,32 +1473,45 @@ export async function generatePdf(model, palette, logo) {
 
     const showTitle = section.title !== skipNextTitle;
     skipNextTitle = null;
+    doc.setFont("helvetica", "bold").setFontSize(11.5);
     const titleLines = showTitle ? doc.splitTextToSize(section.title, usable) : [];
-    const needed = showTitle ? titleLines.length * 14 + 26 : 8;
-    if (cursor + needed > pageH - M - 30) {
-      doc.addPage();
-      cursor = M + 6;
-    }
-    if (showTitle) {
-      doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
-      doc.text(titleLines, M, cursor + 10);
-      cursor += needed;
-    }
+    const titleBlock = showTitle ? titleLines.length * 14 + 26 : 0;
 
+    /* Lo que el contenido necesita para arrancar en esta misma hoja (ver la
+     * nota del bucle): las tarjetas enteras, o cabecera + dos primeras filas
+     * de la tabla. Se mide ANTES de pintar el título y el salto, si hace
+     * falta, se hace con el título todavía sin pintar. */
+    let kvPlan = null;
+    let contentNeeded = 8;
     if (section.kind === "kv") {
-      /* Metricas como tarjetas: valor grande con su rotulo debajo y una
-       * guioncito de acento, tres por fila. Es el mismo panel que la
-       * portada del Excel y las tarjetas de Word, dibujado con primitivas. */
       const cols = Math.min(3, Math.max(1, section.rows.length));
       const gap = 10;
       const cardW = (usable - (cols - 1) * gap) / cols;
       const cardH = 56;
       const rowCount = Math.ceil(section.rows.length / cols);
       const totalH = rowCount * cardH + Math.max(0, rowCount - 1) * gap;
-      if (cursor + totalH > pageH - M - 30) {
-        doc.addPage();
-        cursor = M + 6;
-      }
+      kvPlan = { cols, gap, cardW, cardH, totalH };
+      contentNeeded = totalH;
+    } else if (section.kind === "table") {
+      contentNeeded = estimateTableStartHeight(section);
+    }
+    if (cursor + titleBlock + contentNeeded > PAGE_BOTTOM && cursor > TOP_Y) {
+      doc.addPage();
+      cursor = TOP_Y;
+    }
+    if (showTitle) {
+      doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(...strong);
+      doc.text(titleLines, M, cursor + 10);
+      cursor += titleBlock;
+    }
+
+    if (section.kind === "kv") {
+      /* Metricas como tarjetas: valor grande con su rotulo debajo y una
+       * guioncito de acento, tres por fila. Es el mismo panel que la
+       * portada del Excel y las tarjetas de Word, dibujado con primitivas.
+       * Sin salto aquí: el bloque ya se midió arriba, junto al título; un
+       * salto tras pintar el título era el título huérfano. */
+      const { cols, gap, cardW, cardH, totalH } = kvPlan;
       section.rows.forEach((r, i) => {
         const cx = M + (i % cols) * (cardW + gap);
         const cy = cursor + Math.floor(i / cols) * (cardH + gap);

@@ -85,9 +85,11 @@ const server = await createServer({
 
 let service;
 let theme;
+let charts;
 try {
   service = await server.ssrLoadModule("/src/services/exportService.js");
   theme = await server.ssrLoadModule("/src/lib/exportTheme.js");
+  charts = await server.ssrLoadModule("/src/lib/exportCharts.js");
 } catch (error) {
   await server.close();
   throw error;
@@ -542,6 +544,24 @@ check(
 check(
   "Las filas repetibles de cabecera se declaran",
   documentXml.includes("<w:tblHeader/>")
+);
+/* Título y contenido en la misma hoja (Word): cada título de sección lleva
+ * `keepNext`, que es lo que impide que el título quede solo al final de una
+ * hoja con el chart o la tabla en la siguiente; y las filas llevan
+ * `cantSplit`, para que una fila no se parta entre dos hojas. En esta sonda
+ * (sin canvas) los charts se omiten, así que todos los títulos de sección
+ * son los de las secciones de datos. */
+const titulosEnWord = formModel.sections.filter((s) => s.kind !== "chart").length;
+const keepNextEnWord = (documentXml.match(/<w:keepNext/g) || []).length;
+check(
+  "Cada titulo de seccion de Word lleva keepNext (no queda huerfano al final de la hoja)",
+  keepNextEnWord >= titulosEnWord,
+  `${keepNextEnWord} keepNext para ${titulosEnWord} titulos`
+);
+check(
+  "Las filas de las tablas de Word no se parten entre hojas (cantSplit)",
+  (documentXml.match(/<w:cantSplit/g) || []).length > 0,
+  "sin cantSplit en el XML"
 );
 
 section("8. PDF (flujos reinflados)");
@@ -1114,6 +1134,187 @@ check(
   `Los ${tipos.length} tipos de campo tienen su clave field_* en los dos idiomas`,
   tipos.length > 0 && sinClaveDeTipo.length === 0,
   sinClaveDeTipo.length ? `sin clave: ${sinClaveDeTipo.join(", ")}` : `tipos hallados: ${tipos.length}`
+);
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 12. Título y contenido en la misma hoja (PDF) y nombre completo en
+ *     «Formularios destacados» (chart de barras)
+ * ═══════════════════════════════════════════════════════════════════════════ */
+section("12. Paginacion titulo+contenido y nombres completos en destacados");
+
+/* PDF real, calibrado: una tabla de relleno deja el cursor donde solo cabe
+ * el título de la sección siguiente (40 pt), pero no su cabecera con las
+ * primeras filas. Con el cálculo antiguo el título se pintaba en la hoja del
+ * relleno y la tabla arrancaba en la siguiente; ahora título, cabecera y
+ * primera fila comparten hoja. Cada flujo de contenido de jsPDF es una
+ * hoja, así que en qué flujo aparecen los textos únicos dice en qué hoja
+ * van. */
+function flujosPdf(buf) {
+  const out = [];
+  const open = Buffer.from("stream");
+  const close = Buffer.from("endstream");
+  const endOfWord = Buffer.from("end");
+  let idx = 0;
+  for (;;) {
+    const at = buf.indexOf(open, idx);
+    if (at === -1) break;
+    if (at >= 3 && buf.subarray(at - 3, at).equals(endOfWord)) {
+      idx = at + open.length;
+      continue;
+    }
+    let start = at + open.length;
+    if (buf[start] === 0x0d) start += 1;
+    if (buf[start] === 0x0a) start += 1;
+    const end = buf.indexOf(close, start);
+    if (end === -1) break;
+    const raw = buf.subarray(start, end);
+    try {
+      out.push(zlib.inflateSync(raw).toString("latin1"));
+    } catch {
+      out.push(raw.toString("latin1"));
+    }
+    idx = end + close.length;
+  }
+  return out;
+}
+
+const modeloPaginaLlena = {
+  title: "Informe",
+  subtitle: "Subtitulo de prueba",
+  brand: "Marca",
+  dashboardTag: "Panel",
+  summaryTitle: "Resumen",
+  chartsTitle: "Graficos",
+  filename: "prueba-paginacion",
+  meta: [{ label: "Exportado por", value: "Ada" }],
+  sections: [
+    {
+      id: "relleno",
+      kind: "table",
+      title: "Relleno",
+      columns: [{ key: "a", label: "Columna", weight: 1 }],
+      rows: Array.from({ length: 22 }, (_, i) => ({ a: `Fila relleno ${i}` })),
+    },
+    {
+      id: "final",
+      kind: "table",
+      title: "TituloFinalUnico",
+      columns: [
+        { key: "nombre", label: "NombreFinal", weight: 3 },
+        { key: "n", label: "NumeroFinal", weight: 1, align: "right" },
+      ],
+      rows: [
+        { nombre: "PrimeraFilaFinal", n: "7" },
+        { nombre: "SegundaFilaFinal", n: "8" },
+      ],
+    },
+  ],
+};
+const pdfPaginado = Buffer.from((await service.generatePdf(modeloPaginaLlena, palette, null)).data);
+const flujos = flujosPdf(pdfPaginado);
+const hojaDe = (token) => flujos.findIndex((f) => f.includes(token));
+check(
+  "La fixture deja la ultima fila de relleno en la primera hoja (el cursor queda al final)",
+  hojaDe("Fila relleno 21") === 0 && hojaDe("TituloFinalUnico") > 0,
+  `relleno en hoja ${hojaDe("Fila relleno 21")}, titulo en hoja ${hojaDe("TituloFinalUnico")}`
+);
+check(
+  "En PDF el titulo comparte hoja con su cabecera y su primera fila",
+  hojaDe("TituloFinalUnico") === hojaDe("NombreFinal") &&
+    hojaDe("TituloFinalUnico") === hojaDe("PrimeraFilaFinal"),
+  `titulo hoja ${hojaDe("TituloFinalUnico")}, cabecera hoja ${hojaDe("NombreFinal")}, primera fila hoja ${hojaDe("PrimeraFilaFinal")}`
+);
+/* El gráfico de chart no se puede dibujar en esta sonda (sin canvas), así
+ * que su enlace con la tabla gemela se fija en el fuente: el párrafo de la
+ * imagen lleva también `keepNext` en Word (2 en total con el del título) y
+ * el PDF mira la tabla siguiente antes de placement del gráfico. */
+check(
+  "En Word la imagen del chart tambien lleva keepNext (titulo, grafico y tabla gemela inseparables)",
+  (FUENTE_SERVICIO.match(/keepNext: true/g) || []).length >= 2 &&
+    FUENTE_SERVICIO.includes("estimateTableStartHeight(nextSection)"),
+  "falta el enlace chart-tabla en algun generador"
+);
+check(
+  "El PDF ya no decide el salto mirando solo el titulo (ni salta tras pintarlo en las tarjetas)",
+  FUENTE_SERVICIO.includes("cursor + titleBlock + contentNeeded > PAGE_BOTTOM") &&
+    !FUENTE_SERVICIO.includes("cursor + totalH > pageH"),
+  "la comprobacion de pagina sigue siendo solo-titulo"
+);
+
+/* «Formularios destacados»: el nombre completo, en dos líneas como máximo y
+ * centrado. `hbarLayout` recibe el medidor de texto, así que el reparto se
+ * comprueba sin canvas con un medidor proporcional falso: el nombre largo
+ * no cabe a 23 px en dos líneas ni de lejos, así que el tamaño tiene que
+ * ceder —y ceder igual para todo el chart— en vez de recortar con «…». */
+const medirFalso = (texto, px) => String(texto).length * px * 0.5;
+const NOMBRE_LARGO = "Encuesta Nacional de Satisfaccion Ciudadana 2026";
+const layoutDestacados = charts.hbarLayout(
+  {
+    wrapLabels: true,
+    items: [
+      { label: "Alfa", value: 10, valueText: "10" },
+      { label: NOMBRE_LARGO, value: 20, valueText: "20" },
+      { label: "Bravo", value: 9, valueText: "9" },
+      { label: "Charly", value: 8, valueText: "8" },
+      { label: "Delta", value: 7, valueText: "7" },
+      { label: "Echo", value: 6, valueText: "6" },
+      { label: "Foxtrot", value: 5, valueText: "5" },
+      { label: "Golf", value: 4, valueText: "4" },
+    ],
+  },
+  medirFalso,
+);
+/* `hbarItems` ordena de mayor a menor: el nombre largo va primero. */
+check(
+  "El nombre largo del formulario destacado se pinta entero, sin puntos suspensivos",
+  layoutDestacados.rows[0].join(" ") === NOMBRE_LARGO && !layoutDestacados.rows[0].join(" ").includes("…"),
+  layoutDestacados.rows[0].join(" / ")
+);
+check(
+  "El nombre largo cabe en dos lineas bajando el tamano de letra de todo el chart",
+  layoutDestacados.rows[0].length === 2 &&
+    layoutDestacados.rows.every((r) => r.length <= 2) &&
+    layoutDestacados.fontSize < 23,
+  `fontSize=${layoutDestacados.fontSize}, lineas=${layoutDestacados.rows.map((r) => r.length).join(",")}`
+);
+check(
+  "La fila del nombre a dos lineas crece y la del nombre corto queda a alto de barra",
+  layoutDestacados.rowHeights[0] > layoutDestacados.rowHeights[1] && layoutDestacados.rowHeights[1] === 30,
+  `altos=${layoutDestacados.rowHeights.join(",")}`
+);
+check(
+  "El chart con nombres a dos lineas es mas alto que con una sola linea (la barra puede centrarse en su fila)",
+  layoutDestacados.height >
+    charts.hbarLayout(
+      {
+        items: [
+          { label: "Alfa", value: 10 },
+          { label: NOMBRE_LARGO, value: 20 },
+          { label: "Bravo", value: 9 },
+          { label: "Charly", value: 8 },
+          { label: "Delta", value: 7 },
+          { label: "Echo", value: 6 },
+          { label: "Foxtrot", value: 5 },
+          { label: "Golf", value: 4 },
+        ],
+      },
+      medirFalso,
+    ).height,
+  `alto=${layoutDestacados.height}`
+);
+check(
+  "Una palabra unica mas ancha que la columna se parte por caracteres, nunca se recorta",
+  charts
+    .wrapTextToLines("A".repeat(80), 278, (t) => medirFalso(t, 23))
+    .join("") === "A".repeat(80),
+  "la palabra larga no se conserva entera"
+);
+/* La marca vive solo en «Formularios destacados»: el desglose por pregunta
+ * conserva su rótulo a una línea de siempre. */
+check(
+  "Solo el chart de formularios destacados pide nombres en dos lineas",
+  chartTop.data.wrapLabels === true && chartQ1.data.wrapLabels !== true,
+  `topForms=${chartTop.data.wrapLabels}, pregunta=${chartQ1.data.wrapLabels}`
 );
 
 /* ═══════════════════════════════════════════════════════════════════════════ */
