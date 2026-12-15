@@ -25,7 +25,7 @@ import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
 import { PageHeader } from "../Insights.jsx";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
-import { responsesDeltaNatural } from "../../lib/statsWindow.js";
+import { responsesDeltaNatural, translateDevices } from "../../lib/statsWindow.js";
 import { createRefreshScheduler } from "../../lib/refreshScheduler.js";
 
 /* Mismo diferido que en Insights: los KPIs pintan sin descargar Recharts. */
@@ -118,17 +118,7 @@ export default function EntityStats() {
   // Traducir los nombres de navegador al idioma activo (incluye "Other" → "Otro")
   const devices = data?.devices || [];
   const translatedDevices = useMemo(
-    () =>
-      devices.map((d) => ({
-        ...d,
-        label: {
-          Chrome: t("browserChrome"),
-          Firefox: t("browserFirefox"),
-          Safari: t("browserSafari"),
-          Edge: t("browserEdge"),
-          Other: t("browserOther"),
-        }[d.label] || d.label,
-      })),
+    () => translateDevices(devices, t),
     [devices, t]
   );
 

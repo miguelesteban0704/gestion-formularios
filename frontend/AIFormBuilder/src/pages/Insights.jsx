@@ -22,7 +22,7 @@ import { InsightKpiGrid } from "../components/analytics/InsightKpis.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
-import { responsesDeltaNatural } from "../lib/statsWindow.js";
+import { responsesDeltaNatural, translateDevices } from "../lib/statsWindow.js";
 import { createRefreshScheduler } from "../lib/refreshScheduler.js";
 
 /* Los gráficos (Recharts) se cargan en diferido: los KPIs y la cabecera pintan
@@ -113,17 +113,7 @@ export default function Insights() {
   // Traducir los nombres de navegador al idioma activo (incluye "Other" → "Otro")
   const devices = data?.devices || [];
   const translatedDevices = useMemo(
-    () =>
-      devices.map((d) => ({
-        ...d,
-        label: {
-          Chrome: t("browserChrome"),
-          Firefox: t("browserFirefox"),
-          Safari: t("browserSafari"),
-          Edge: t("browserEdge"),
-          Other: t("browserOther"),
-        }[d.label] || d.label,
-      })),
+    () => translateDevices(devices, t),
     [devices, t]
   );
 

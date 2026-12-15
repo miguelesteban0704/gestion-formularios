@@ -21,6 +21,7 @@ import {
 } from "../lib/exportTheme.js";
 import { renderChartPng } from "../lib/exportCharts.js";
 import { localizedStoredLabel } from "../lib/i18n.js";
+import { browserDisplayLabel } from "../lib/statsWindow.js";
 import { assetUrl } from "../lib/api.js";
 import { downloadBlob, formatDuration } from "../lib/utils.js";
 
@@ -331,21 +332,11 @@ function breakdownOptionLabel(q, b, t) {
 }
 
 /* Los navegadores llegan del backend como etiquetas canónicas en inglés
- * («Chrome», «Other»…) y la pantalla las traduce al idioma activo
- * (Insights/EntityStats). El documento tiene que decir lo mismo que la vista
- * de la que sale, así que se aplica el mismo mapa; un nombre que no esté en
- * el mapa se respeta tal cual. */
-function deviceDisplayLabel(label, t) {
-  return (
-    {
-      Chrome: t("browserChrome"),
-      Firefox: t("browserFirefox"),
-      Safari: t("browserSafari"),
-      Edge: t("browserEdge"),
-      Other: t("browserOther"),
-    }[label] || label
-  );
-}
+ * («Chrome», «Other»…) y la pantalla las traduce al idioma activo con el
+ * mapa compartido de `statsWindow.js` (`browserDisplayLabel`), el mismo
+ * que usan Insights, EntityStats y Analytics. El documento tiene que decir
+ * lo mismo que la vista de la que sale, así que se aplica ese mapa tal
+ * cual; un nombre que no esté en él se respeta sin cambios. */
 
 /** Vista de un formulario concreto. */
 function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
@@ -422,7 +413,7 @@ function modelFromForm({ form, analytics, meta, t, typeLabel, language, day }) {
         { key: "share", label: t("exportShare"), weight: 1, align: "right" },
       ],
       rows: formDevices.map((d) => ({
-        label: deviceDisplayLabel(d.label, t),
+        label: browserDisplayLabel(d.label, t),
         value: num(d.value),
         share: pct(d.value, deviceTotal),
       })),
@@ -656,7 +647,7 @@ function modelFromOverview({ insights, meta, t, language, day }) {
       title: t("devices"),
       data: {
         slices: devices.map((d) => ({
-          label: deviceDisplayLabel(d.label, t),
+          label: browserDisplayLabel(d.label, t),
           value: Number(d.value) || 0,
         })),
         total: deviceTotal,
@@ -678,7 +669,7 @@ function modelFromOverview({ insights, meta, t, language, day }) {
         { key: "share", label: t("exportShare"), weight: 1, align: "right" },
       ],
       rows: devices.map((d) => ({
-        label: deviceDisplayLabel(d.label, t),
+        label: browserDisplayLabel(d.label, t),
         value: num(d.value),
         share: pct(d.value, deviceTotal),
       })),

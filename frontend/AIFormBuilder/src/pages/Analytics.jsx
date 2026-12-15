@@ -26,6 +26,7 @@ import { RespondentCard } from "../components/responses/RespondentCard.jsx";
 import { ExportMenu } from "../components/analytics/ExportMenu.jsx";
 import { formatDuration, parseDateOnly } from "../lib/utils.js";
 import { CHART } from "../lib/charts.js";
+import { translateDevices } from "../lib/statsWindow.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 
 /* Gráficos y desglose en diferido: cabecera y KPI pintan sin esperar a
@@ -147,8 +148,13 @@ export default function Analytics() {
     return [1, 2, 3, 4, 5, 6, 0].map((i) => ({ day: t(DAY_KEYS[i]), count: counts[i] }));
   }, [analytics, t]);
 
-  // Device breakdown: agregado directo del backend (sin lista completa).
-  const devices = analytics?.devices || [];
+  // Device breakdown: agregado directo del backend (sin lista completa),
+  // con las etiquetas de navegador resueltas al LanguageContext («Other»
+  // → «Otro») igual que en Insights/EntityStats y en la exportación.
+  const devices = useMemo(
+    () => translateDevices(analytics?.devices || [], t),
+    [analytics, t]
+  );
 
   // Identidades verificadas por el IDP: una por `sub`, ya resueltas en el
   // backend y viajando en este mismo payload.

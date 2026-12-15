@@ -37,3 +37,37 @@ export function responsesDeltaNatural(timeline = []) {
 export function isPublishedStatus(status) {
   return status === "published" || status === "visible" || status === "publico";
 }
+
+/**
+ * Los navegadores llegan del backend como etiquetas canónicas en inglés
+ * («Chrome», «Other»…: las emite `response.repo.js` desde el user-agent) y
+ * la pantalla las muestra en el idioma activo resueltas contra el
+ * LanguageContext (`browser*`): «Other» → «Otro» en español, «Other» en
+ * inglés. Este es el ÚNICO mapa pantalla ↔ documento —antes vivía copiado
+ * en Insights, EntityStats y la exportación, y la página de estadísticas
+ * de un formulario (Analytics) no lo tenía, así que allí «Other» salía
+ * crudo—. Un nombre que no esté en el mapa se respeta tal cual.
+ */
+export function browserDisplayLabel(label, t) {
+  if (typeof t !== "function") return label;
+  return (
+    {
+      Chrome: t("browserChrome"),
+      Firefox: t("browserFirefox"),
+      Safari: t("browserSafari"),
+      Edge: t("browserEdge"),
+      Opera: t("browserOpera"),
+      Vivaldi: t("browserVivaldi"),
+      "Samsung Internet": t("browserSamsungInternet"),
+      "UC Browser": t("browserUCBrowser"),
+      "Yandex Browser": t("browserYandexBrowser"),
+      DuckDuckGo: t("browserDuckDuckGo"),
+      Other: t("browserOther"),
+    }[label] || label
+  );
+}
+
+/** Aplica `browserDisplayLabel` a un desglose `[{ label, value }]` del backend. */
+export function translateDevices(devices = [], t) {
+  return (devices || []).map((d) => ({ ...d, label: browserDisplayLabel(d.label, t) }));
+}
