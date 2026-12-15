@@ -34,7 +34,7 @@ export const notificationApi = {
 };
 //-------Forms-------
 export const formApi = {
-  list: (params) => api.get("/forms", { params }).then((r) => r.data.data.forms),
+  list: (params, config) => api.get("/forms", { params, ...(config || {}) }).then((r) => r.data.data.forms),
   listPublic: (params) => api.get("/public/forms", { params }).then((r) => r.data.data.forms),
   get: (id) => api.get(`/forms/${id}`).then((r) => r.data.data.form),
   getPublic: (slug) => api.get(`/public/forms/${slug}`).then((r) => r.data.data.form),

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Input, Label } from "../ui/Input.jsx";
 import { PremiumSelect } from "../ui/PremiumSelect.jsx";
+import { LikertMatrix } from "../ui/LikertMatrix.jsx";
+import { likertColumnsOf } from "../../lib/likertScale.js";
 
 import { cn } from "../../lib/utils.js";
 import { validateField } from "../../lib/validate.js";
@@ -585,6 +587,7 @@ function PhoneRule({ field, setValidation, t, language }) {
  */
 function LivePreview({ field, t, es, language, digitsOnly = false }) {
   const [raw, setRaw] = useState("");
+  const [likertValue, setLikertValue] = useState({});
   const isSelect = SELECT_TYPES.includes(field.type);
 
   /* Opciones ya localizadas según el idioma activo.
@@ -607,10 +610,15 @@ function LivePreview({ field, t, es, language, digitsOnly = false }) {
     return specialOptionsFor(field.type, { language, field });
   }, [field, language]);
 
-  // Para los selects el "texto escrito" es la opción elegida.
+  // Para los selects el "texto escrito" es la opción elegida; en la matriz
+  // Likert es el mapa fila→valor que la persona va marcando en la prueba.
+  const isLikert = field.type === "likert_matrix";
+  const likertTouched = Object.values(likertValue).some((v) => v !== "" && v !== null && v !== undefined);
   const sample = isSelect ? raw : digitsOnly ? raw.replace(/\D/g, "") : raw;
-  const touched = isSelect ? raw !== "" : sample.length > 0;
-  const error = touched ? validateField(field, sample, t, language) : null;
+  const touched = isLikert ? likertTouched : isSelect ? raw !== "" : sample.length > 0;
+  const error = touched
+    ? validateField(field, isLikert ? likertValue : sample, t, language)
+    : null;
   const ok = touched && !error;
 
   const SelectIcon = SELECT_ICONS[field.type];
@@ -625,7 +633,23 @@ function LivePreview({ field, t, es, language, digitsOnly = false }) {
         <LiveBadge touched={touched} ok={ok} t={t} />
       </div>
 
-      {field.type === "importancia" ? (
+      {field.type === "likert_matrix" ? (
+        <LikertMatrix
+          label=""
+          rows={(field.options || []).map((o) => ({
+            id: o.id ?? "",
+            label:
+              o.label_i18n?.[language] ??
+              (typeof o.label === "string" ? o.label : o.label?.[language] ?? o.label?.es ?? o.label?.en ?? ""),
+          }))}
+          columns={likertColumnsOf(field, language)}
+          value={likertValue}
+          onChange={setLikertValue}
+          required={field.required}
+          language={language}
+          showProgress={false}
+        />
+      ) : field.type === "importancia" ? (
         <div className="imp-live-preview">
           <div className="mb-1 flex justify-between gap-2 text-[10px] text-ink-muted">
             <span>{scaleOf(field).minLabel || scaleOf(field).min}</span>

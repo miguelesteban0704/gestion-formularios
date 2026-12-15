@@ -223,6 +223,72 @@ export function normalizeScale(raw, description = "") {
 }
 
 /**
+ * Presets de la escala Likert (los mismos textos que el constructor ofrece en
+ * `lib/likertScale.js`): el respaldo cuando una matriz llega sin columnas.
+ * Cada columna guarda su texto en español e inglés porque la escala se pinta
+ * en el idioma del formulario, no en el del autor.
+ */
+export const LIKERT_PRESETS = {
+  agreement: {
+    es: ["Muy en desacuerdo", "En desacuerdo", "Neutral", "De acuerdo", "Muy de acuerdo"],
+    en: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
+  },
+  satisfaction: {
+    es: ["Muy insatisfecho", "Insatisfecho", "Neutral", "Satisfecho", "Muy satisfecho"],
+    en: ["Very dissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very satisfied"],
+  },
+  frequency: {
+    es: ["Nunca", "Rara vez", "A veces", "Casi siempre", "Siempre"],
+    en: ["Never", "Rarely", "Sometimes", "Almost always", "Always"],
+  },
+};
+
+export const MAX_LIKERT_COLUMNS = 10;
+
+/**
+ * Columnas de una matriz Likert, saneadas igual que en el frontal: `value`
+ * entero ≥ 1 y sin repetir (es la clave de la respuesta; dos columnas con el
+ * mismo valor serían indistinguibles), como mucho diez, y al menos dos o
+ * manda el preset. Una columna escrita como texto suelto vale por su posición.
+ */
+export function normalizeLikertColumns(rawColumns, preset = "agreement") {
+  const textos = LIKERT_PRESETS[preset] || LIKERT_PRESETS.agreement;
+  const sembradas = textos.es.map((label, i) => ({
+    value: i + 1,
+    label,
+    label_i18n: { es: label, en: textos.en[i] || label },
+  }));
+
+  if (!Array.isArray(rawColumns)) return sembradas;
+
+  const limpias = [];
+  const usados = new Set();
+  for (const item of rawColumns) {
+    const columna =
+      typeof item === "string"
+        ? { value: limpias.length + 1, label: item }
+        : item && typeof item === "object"
+          ? item
+          : null;
+    if (!columna) continue;
+    const value = Number(columna.value);
+    if (!Number.isFinite(value) || value < 1 || usados.has(value)) continue;
+    const i18n = columna.label_i18n && typeof columna.label_i18n === "object" ? columna.label_i18n : {};
+    const es = asText(i18n.es);
+    const en = asText(i18n.en);
+    const label = asText(columna.label) || es || en || String(value);
+    usados.add(value);
+    limpias.push({
+      value,
+      label,
+      label_i18n: { es: es || label, en: en || label },
+    });
+    if (limpias.length >= MAX_LIKERT_COLUMNS) break;
+  }
+  return limpias.length >= 2 ? limpias : sembradas;
+}
+
+/**
  * `Boolean("false")` es `true`. Si el modelo devuelve el booleano como cadena, y
  * lo devuelve en cuanto el JSON crece y la respuesta se alarga, todos los campos
  * salen obligatorios sin que nadie lo pidiera.
@@ -313,6 +379,21 @@ export function normalizeQuestion(q, index, language = "en") {
       : OPTION_FIELD_TYPES.includes(tipoFinal)
         ? coerceOptionLabels(raw.options)
         : [];
+  /* Matriz Likert: las filas viajan en `options` (arriba) y la escala en
+     `likertColumns`, saneada como en el frontal. Sin columnas llega la de
+     acuerdo sembrada; un preset desconocido con columnas a mano es "custom". */
+  const esLikertMatrix = tipoFinal === "likert_matrix";
+  const likertPreset = esLikertMatrix
+    ? LIKERT_PRESETS[raw.likertPreset]
+      ? raw.likertPreset
+      : Array.isArray(raw.likertColumns) && raw.likertColumns.length
+        ? "custom"
+        : "agreement"
+    : undefined;
+  const likertColumns = esLikertMatrix
+    ? normalizeLikertColumns(raw.likertColumns, likertPreset)
+    : undefined;
+
   const otherLabels =
     tipoFinal === "importancia" && Array.isArray(raw.options)
       ? new Set(
@@ -345,6 +426,7 @@ export function normalizeQuestion(q, index, language = "en") {
     /* Solo tienen sentido en una escala; en el resto viajan como null para no
        ensuciar el jsonb de cada campo del formulario. */
     scale: SCALE_FIELD_TYPES.includes(tipoFinal) ? normalizeScale(raw.scale, description) : null,
+    ...(esLikertMatrix ? { likertColumns, likertPreset } : {}),
     dependsOn: tipoFinal === "municipality" ? "province" : undefined,
     /* Lógica condicional: se sanea al guardar para que una condición rota no
        esconda la pregunta para siempre. La IA no la emite (la deduce

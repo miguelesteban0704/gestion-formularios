@@ -1,5 +1,6 @@
 import { isStatic } from "./fieldTypes.js";
 import { validateClassificationScaleAnswer } from "./classificationScale.js";
+import { validateLikertAnswer } from "./likertScale.js";
 import { validatePhone, digitsLabel, countryFromPattern } from "./phoneRules.js";
 import { translateLabel } from "./fieldTexts.js";
 
@@ -29,6 +30,16 @@ export function validateField(field, value, t = (key) => key, language = "en") {
     if (field.required && isEmpty) return format("requiredError", { label });
     if (isEmpty) return null;
     return validateClassificationScaleAnswer(field, value, t);
+  }
+
+  /* Matriz Likert: la respuesta es un mapa por fila, así que el «vacío» del
+     chequeo genérico no sirve (un `{}` no es array ni cadena). Manda su
+     propio validador: obligatorio = todas las filas; opcional = puede ir a
+     medias, pero con valores que sean columnas de verdad. */
+  if (field.type === "likert_matrix") {
+    const errorKey = validateLikertAnswer(field, value, language);
+    if (!errorKey) return null;
+    return customMessage || format(errorKey, { label });
   }
 
   if (field.required && isEmpty) return format("requiredError", { label });

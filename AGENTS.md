@@ -4,6 +4,64 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### Fuera la sección «Idioma de edición» de la configuración de cada campo
+
+**Reporte:** quitar de la configuración de cada campo la sección «Idioma de edición» del builder.
+
+**Cambio (solo frontend, `FieldSettings.jsx` + `LanguageContext.jsx`):** fuera el selector Español/English de la cabecera de «Opciones»; `activeLang` se deriva del idioma de la interfaz (`const activeLang = language`), así que los textos del campo se editan en el idioma de la app y la vista previa de validación lo sigue. El modelo i18n por campo no cambia: la traducción ya guardada en el otro idioma se conserva (para editarla se cambia el idioma de la interfaz). Limpieza de la prop muerta `setActiveLang` (llamadas y firmas de `ScaleEditor`/`SortableOption`/`ConditionEditor`) y de las claves `editingLanguage`/`editingLanguageHint` en ambos diccionarios. Regresión: `qa/field-settings-editing-language.test.js` (3).
+
+**Verificación:** rojo antes · focalizado 34/34 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### Matriz Likert: «Personalizada» ya no hereda los textos del preset anterior
+
+**Reporte:** «la opcion de personalizada tiene lo mismo que Frecuente (Nunca - Siempre)».
+
+**Diagnóstico:** elegir «Personalizada» guardaba el modo pero conservaba las columnas del preset activo, así que si venías de Frecuencia la escala personalizada se veía idéntica (Nunca…Siempre) en editor, lienzo y publicado.
+
+**Cambio (solo frontend):** nuevo helper `blankLikertColumns(count)` en `likertScale.js` (valores 1..n, textos vacíos, conteo 2–10); `applyPreset("custom")` entra al modo con las columnas en blanco (mismo número) y guarda `field.likertPreset !== "custom"` para que re-elegirla no borre lo escrito; inputs con placeholder «Texto de la columna N» (clave nueva es/en). Re-elegir un preset restaura sus textos; editar desde un preset sigue pasando a personalizada conservando el resto. Regresión en `qa/likert-matrix.test.js`.
+
+**Verificación:** rojo antes · focalizado 31/31 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### Matriz Likert: «Personalizada» del select de escala ya se puede elegir
+
+**Reporte:** en el select «Escala predefinida» de la configuración del campo, la opción «Personalizada» no funcionaba.
+
+**Causa raíz:** `applyPreset` hacía `return` anticipado para `"custom"` sin guardar. Como el `BuilderSelect` es controlado por `field.likertPreset`, el trigger volvía al preset anterior nada más soltar el clic: la opción era inalcanzable (editar un texto a mano sí cambiaba a «Personalizada» vía `save()`).
+
+**Cambio (solo frontend, `FieldSettings.jsx` + regresión):** la rama custom persiste `likertPreset: "custom"` conservando las columnas actuales; aserción nueva en `qa/likert-matrix.test.js` (persiste custom y prohíbe el `return` pelado).
+
+**Verificación:** rojo antes (1 fallo) · focalizado 30/30 · `tsc` 0 · `oxlint` 0 errores en tocado · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### Matriz Likert (`likert_matrix`): campo usable en «Opciones» del builder
+
+**Reporte:** incorporar el nuevo componente `LikertMatrix.jsx` como campo usable en el lienzo del builder, en la sección «Opciones», revisándolo bien antes de integrarlo.
+
+**Diseño (espejo de `importancia`):** las filas (afirmaciones) son `options` y reutilizan el editor de opciones, el aviso de «sin opciones» y la analítica por opción; las columnas (la escala) son `likertColumns` (`{value, label, label_i18n}`, 1..n sin repetir) más `likertPreset` (agreement/satisfaction/frequency/custom). Helpers puros nuevos en `frontend/.../src/lib/likertScale.js` (presets es/en, `likertColumnsOf` con respaldo al preset de acuerdo, `isLikertComplete`, `validateLikertAnswer`) sin importar el CSS del componente desde la lógica. La respuesta es el mapa `{ [rowId]: columnValue }`.
+
+**Cambio (frontend + backend):**
+- Frontend — `fieldTypes.js` registra el tipo (`hasOptions`, `group: "choice"`, icono `Rows3`; `createField` siembra 3 afirmaciones bilingües y la escala de acuerdo), `FieldPalette.jsx` la etiqueta en «Opciones», `LanguageContext.jsx` gana las claves `likert*` es/en; `FieldRenderer.jsx` la pinta en lienzo y publicado (filas por `resolveOptionLabel`, columnas por `likertColumnsOf` con respaldo `form_i18n`), `FormView.jsx` excluye el mapa del desempaquetado `otherText`, y `validate.js` delega en `validateLikertAnswer` (obligatorio = todas las filas; opcional a medias pasa con valores válidos).
+- Builder — `FieldSettings.jsx`: filas como «Afirmaciones» (editor de opciones) y nuevo `LikertColumnsEditor` (preset + textos por columna i18n, añadir/quitar con renumeración 1..n, «Personalizada» al editar a mano); «Misma Pregunta» no se ofrece en la matriz. `ValidationSettings.jsx`: la prueba en vivo pinta la matriz real y valida el mapa.
+- Resultados — `responseDisplay.js` y la copia de `Inbox.jsx` leen el mapa como «afirmación: texto de columna»; `AnswerItem.jsx` (ambos) chip «Matriz Likert» y respondido real (`{}` no cuenta). Estadísticas: `LikertBreakdown` en `QuestionChart.jsx` (media por fila, barra apilada por columna, leyenda de escala).
+- Backend — `likert_matrix` en `FIELD_TYPES`/`OPTION_FIELD_TYPES`; `formNormalize.js` conserva filas, siembra/sanea columnas (`normalizeLikertColumns` con presets propios); `response.service.js` valida la matriz ANTES del bloque genérico de opciones (que cosería el mapa a «[object Object]») y trata `{}` como vacío; `analytics.service.js` desglosa por fila (`averageScore`, `distribution`, `columns` localizadas).
+- Regresiones: `frontend/.../qa/likert-matrix.test.js` (8) y `backend/qa/likert-matrix.test.js` (4). Detalle operativo en `frontend/AIFormBuilder/AGENTS.md`.
+
+**Verificación:** rojo antes · frontend focalizado 8/8 · backend 16/16 (nueva + vecinas) · `tsc` 0 · `oxlint` 0 errores en tocados · `node --check` 0 · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend.**
+
+### Cambiar de tema ya no se frena: fuera la tormenta de transiciones, cambio instantáneo
+
+**Reporte:** al pulsar el botón de tema claro/oscuro la página tardaba en cambiar y se ponía lenta; la transición debe ser super fluida y suave.
+
+> **Corrección (mismo día, a petición del usuario):** el fundido con View Transitions de la primera versión se veía en el navegador real como la página «partida» y más lenta; retirado. La solución definitiva es la simple: parar todas las transiciones durante el volteo y que el tema entre de una vez. Los bullets describen ya el estado final.
+
+**Causa raíz (medida con sonda CDP y clics reales de ratón sobre la portada, 814 nodos):** voltear `.dark` en `<html>` disparaba a la vez **149 transiciones CSS** en toda la página —`background-color`, `color`, los cuatro `border-*-color`, `box-shadow`, `scrollbar-color`—, porque cada elemento trae su `transition-all`/`transition` de hover (97 usos vivos de `transition-all`, tarjetas con `box-shadow` de 340 ms, botones con fondo/sombra/filtro de 220 ms…). Cada frame repintaba el sitio entero durante 160–340 ms: peor hueco entre frames de **217 ms**, 3 huecos >50 ms y una tarea larga de 83 ms. No era React (la re-renderización de consumidores del tema es menor): era animar propiedades de pintado en masa.
+
+**Cambio (solo frontend):**
+- `src/index.css` — nueva clase `html.theme-switching` que anula `transition` en todo el árbol (y pseudos) solo mientras dura el volteo, sin capa para ganar a las utilities de Tailwind; las animaciones en curso (aurora, iconos) no se tocan. Sin `::view-transition` de ningún tipo.
+- `src/contexts/ThemeContext.jsx` — nuevo `flipTheme(next)` único camino de `toggle` y `setTheme`: supresión primero, volteo de clase y estado después, y la supresión se retira tras dos frames con el tema nuevo ya pintado. Si el tema resuelto no cambia (sistema oscuro → oscuro manual), no se voltea nada. El efecto que aplica `.dark` suprime igual los volteos que no vienen del botón (cambio del tema del SO en modo sistema).
+- Regresión: `qa/theme-switch-smooth.test.js` (3).
+
+**Verificación:** rojo antes (3 fallos) · sonda CDP tras la corrección (sin fundido) con clics reales y flips resueltos verificados en ambos sentidos: **0 transiciones** durante el volteo (antes 149), `theme-switching` activa durante el volteo y retirada tras dos frames, tema final correcto claro/oscuro y captura limpia sin dobles imágenes · focalizado 3/3 (`theme-switch-smooth`) · `tsc` 0 · `oxlint` 0 errores en el tocado (2 warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend). Nota: en Chrome headless con render por software el repintado único por volteo sigue costando ~100 ms de CPU; en el navegador real con GPU es el coste de un repintado normal, sin los ~340 ms de frames tirados de la tormenta de transiciones.
+
 ### NotificationBell: el menú de notificaciones ya es opaco (detrás no se ve nada)
 
 **Reporte:** el nuevo diseño del `NotificationBell` se veía muy transparente; detrás del menú de notificaciones no debe verse nada de la página.

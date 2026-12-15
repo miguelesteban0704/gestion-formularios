@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { ShieldAlert, Monitor, Smartphone, Tablet, Laptop, LogOut, X } from "lucide-react";
 import { authApi } from "../../services/index.js";
 import { useAuth } from "../../hooks/useAuth.js";
@@ -33,19 +33,31 @@ export function SessionAlert() {
     try { return Number(sessionStorage.getItem("session_alert_dismissed") || 0); } catch { return 0; }
   });
 
+  // Petición en vuelo compartida: el doble montaje de desarrollo (y el
+  // chequeo inicial + el primer intervalo si coinciden) pedía la lista de
+  // sesiones dos veces seguidas al arrancar el panel.
+  const inFlightRef = useRef(null);
   const checkSessions = useCallback(async () => {
     if (!isAuthenticated) return;
-    try {
-      const data = await authApi.getSessions();
-      const list = data.sessions || [];
-      setSessions(list);
-      if (list.length > 1 && list.length !== dismissedCount) {
-        setOpen(true);
+    if (inFlightRef.current) return inFlightRef.current;
+    const run = (async () => {
+      try {
+        const data = await authApi.getSessions();
+        const list = data.sessions || [];
+        setSessions(list);
+        if (list.length > 1 && list.length !== dismissedCount) {
+          setOpen(true);
+        }
+      } catch (e) {
+        const status = e?.response?.status || e?.status;
+        if (status === 429) return; // rate limit — no spamear
       }
-    } catch (e) {
-      const status = e?.response?.status || e?.status;
-      if (status === 429) return; // rate limit — no spamear
-    }
+    })();
+    inFlightRef.current = run;
+    run.finally(() => {
+      if (inFlightRef.current === run) inFlightRef.current = null;
+    });
+    return run;
   }, [isAuthenticated, dismissedCount]);
 
   useEffect(() => {

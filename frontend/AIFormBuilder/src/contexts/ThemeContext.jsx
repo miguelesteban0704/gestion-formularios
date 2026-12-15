@@ -70,9 +70,21 @@ export function ThemeProvider({ children }) {
 
   const isDark = theme === "dark" || (theme === "system" && systemDark);
 
-  // Aplica/retira la clase .dark en <html> según el tema resuelto.
+  // Aplica/retira la clase .dark en <html> según el tema resuelto. Si el
+  // volteo NO viene de `flipTheme` (que ya puso la supresión y la retira al
+  // terminar) —p. ej. el cambio de tema del sistema operativo en modo
+  // "system"— aquí se suprimen las transiciones solo durante el volteo
+  // para que no se dispare la tormenta de repintados.
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
+    const root = document.documentElement;
+    const switching = root.classList.contains("theme-switching");
+    if (!switching) root.classList.add("theme-switching");
+    root.classList.toggle("dark", isDark);
+    if (!switching) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => root.classList.remove("theme-switching"))
+      );
+    }
   }, [isDark]);
 
   // Aplica el color de acento guardado (CSS vars de la marca) al arrancar y al cambiar.
@@ -115,16 +127,52 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
-  const changeTheme = useCallback((next) => {
-    if (THEME_MODES.includes(next)) setTheme(next);
-  }, []);
+  /**
+   * Volteo de tema instantáneo y sin freno: se paran TODAS las transiciones.
+   *
+   * Voltear `.dark` disparaba las transiciones de TODOS los elementos a la
+   * vez (background-color, color, bordes, box-shadow…): repintar el sitio
+   * entero durante 160–340 ms, frame a frame por encima del presupuesto —
+   * la página se sentía lenta al cambiar de tema. Un fundido con View
+   Transitions se probó y se vio peor (la página partida, snapshots
+   mezclados): descartado el mismo día.
+   *
+   * La solución: `theme-switching` primero (apaga las transiciones de
+   * elemento), volteo de clase y de estado después, y la supresión se
+   * retira tras dos frames, con el tema nuevo ya pintado. El navegador
+   * repinta una sola vez y el cambio entra de golpe, sin tormenta. Si el
+   * tema RESUELTO no cambia (system oscuro → dark, p. ej.) no hay volteo.
+   */
+  const flipTheme = useCallback(
+    (next) => {
+      const root = document.documentElement;
+      const nextDark = next === "dark" || (next === "system" && systemDark);
+      if (nextDark === root.classList.contains("dark")) {
+        setTheme(next);
+        return;
+      }
+      root.classList.add("theme-switching");
+      root.classList.toggle("dark", nextDark);
+      setTheme(next);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => root.classList.remove("theme-switching"))
+      );
+    },
+    [systemDark]
+  );
+
+  const changeTheme = useCallback(
+    (next) => {
+      if (THEME_MODES.includes(next)) flipTheme(next);
+    },
+    [flipTheme]
+  );
 
   /** Alterna el ciclo: system → dark → light → system */
   const toggle = useCallback(() => {
-    setTheme(
-      (current) => THEME_MODES[(THEME_MODES.indexOf(current) + 1) % THEME_MODES.length]
-    );
-  }, []);
+    const next = THEME_MODES[(THEME_MODES.indexOf(theme) + 1) % THEME_MODES.length];
+    flipTheme(next);
+  }, [theme, flipTheme]);
 
   /**
    * Cambia el color de acento (recolorea la marca en vivo y persiste).

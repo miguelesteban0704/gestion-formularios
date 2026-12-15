@@ -169,7 +169,7 @@ export function NavCard({
 
       {/* El motivo de la esquina: el mismo abanico de `CardDecor` que llevan las
           tarjetas de formularios. */}
-      <div className="nc-layer-decor pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
+      <div className="nc-layer-decor pointer-events-none absolute bottom-0 right-0 opacity-[0.98] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:rotate-[0.6deg] dark:opacity-[0.94] dark:brightness-[1.08] dark:group-hover:opacity-100 dark:group-hover:brightness-[1.12]">
         <CardDecor variant={hero ? "hero" : decor} color={accent} />
       </div>
 

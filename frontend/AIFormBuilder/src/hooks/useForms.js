@@ -4,6 +4,34 @@ import { formApi, guestApi } from "../services/index.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "./useAuth.js";
 import { subscribeToPublicStatsUpdates } from "./publicStatsUpdates.js";
+import { consumePrefetchedForms } from "../lib/formsPrefetch.js";
+
+/* Snapshot de la última lista buena, por usuario y parámetros (sessionStorage:
+   vive lo que dura la pestaña). Al montar, el panel pinta este snapshot al
+   instante —conteos y tarjetas sin esperar a la red— y la petición real lo
+   corrige en cuanto llega (stale-while-revalidate). Antes, cada entrada al
+   panel enseñaba skeletons/conteos a cero hasta que la lista volvía. */
+const SNAPSHOT_PREFIX = "formly_forms_cache_";
+function formsSnapshotKey(userId, parts) {
+  return userId ? `${SNAPSHOT_PREFIX}${userId}:${JSON.stringify(parts)}` : null;
+}
+function readFormsSnapshot(key) {
+  if (!key) return null;
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(key) || "null");
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function writeFormsSnapshot(key, forms) {
+  if (!key || !Array.isArray(forms)) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(forms));
+  } catch {
+    /* cuota llena o modo privado: sin snapshot, como antes */
+  }
+}
 
 /** Loads and mutates the current user's forms with optimistic UI helpers. */
 /** Solo carga cuando el usuario está autenticado: sin sesión todo permanece vacío. */
@@ -13,7 +41,8 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { t } = useLanguage();
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading, user } = useAuth();
+  const userId = user?._id || null;
   const inflightRef = useRef(null);
   const inflightKeyRef = useRef(null);
 
@@ -60,14 +89,34 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       setLoading(false);
       return;
     }
-    if (!silent) setLoading(true);
+    // Snapshot primero (solo en la carga inicial, nunca en recargas
+    // silenciosas): pinta la última lista buena de este usuario al instante
+    // y la petición de abajo la sustituye. Sin snapshot, skeleton como antes.
+    const snapKey = publicOnly
+      ? null
+      : formsSnapshotKey(userId, [search, filter, publicOnly, includeArchived]);
+    const cached = !silent ? readFormsSnapshot(snapKey) : null;
+    if (cached) {
+      setForms(cached);
+      setLoading(false);
+    } else if (!silent) {
+      setLoading(true);
+    }
     try {
-      const data = publicOnly
-        ? await formApi.listPublic({ search })
-        : includeArchived
-          ? await formApi.list({ includeArchived: "true" })
-          : await formApi.list({ search, filter });
+      let data;
+      if (publicOnly) {
+        data = await formApi.listPublic({ search });
+      } else if (includeArchived) {
+        // La precarga en paralelo a /me (si sigue viva) ES esta petición: no
+        // se repite. Si falló (null), se pide normal y su 401 manda abajo.
+        const prefetched = consumePrefetchedForms();
+        const fromPrefetch = prefetched ? await prefetched : null;
+        data = fromPrefetch ?? (await formApi.list({ includeArchived: "true" }));
+      } else {
+        data = await formApi.list({ search, filter });
+      }
       setForms(data);
+      writeFormsSnapshot(snapKey, data);
       setError(null);
     } catch (err) {
       // Si el backend responde 401, reseteamos a vacío en lugar de mostrar datos residuales
@@ -88,7 +137,7 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       }
     });
     return run;
-  }, [search, filter, publicOnly, guestMode, includeArchived, enabled, isAuthenticated, authLoading]);
+  }, [search, filter, publicOnly, guestMode, includeArchived, enabled, isAuthenticated, authLoading, userId]);
 
   useEffect(() => {
     load();

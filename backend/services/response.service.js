@@ -107,7 +107,8 @@ export async function submitResponse(
       value === undefined ||
       value === null ||
       value === "" ||
-      (Array.isArray(value) && value.length === 0);
+      (Array.isArray(value) && value.length === 0) ||
+      (q.type === "likert_matrix" && likertIsEmpty(value));
 
     if (q.required && isEmpty) {
       throw ApiError.badRequest(`"${q.label}" is required`);
@@ -169,8 +170,58 @@ export async function submitResponse(
   return response;
 }
 
+/* Una matriz vacía viaja como `{}` (o con huecos): no es respuesta, igual
+   que un texto "" — y sin esto contaría como contestada en la analítica. */
+function likertIsEmpty(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return value === undefined || value === null || value === "";
+  }
+  return !Object.values(value).some((v) => v !== undefined && v !== null && v !== "");
+}
+
+function likertComplete(q, value) {
+  const rows = q.options || [];
+  return (
+    rows.length > 0 &&
+    rows.every((o) => {
+      const v = value?.[o?.id];
+      return v !== undefined && v !== null && v !== "";
+    })
+  );
+}
+
 function validateAnswer(q, value) {
   const v = q.validation || {};
+
+  /* Matriz Likert: el valor es un mapa `{ [rowId]: columnValue }`, no una
+     etiqueta. Esta rama va ANTES del bloque genérico de opciones: con el tipo
+     en `OPTION_FIELD_TYPES`, ese bloque cosería el mapa a "[object Object]"
+     y rechazaría toda respuesta. Obligatorio = una respuesta por fila;
+     cada valor debe ser una columna de la escala del campo. */
+  if (q.type === "likert_matrix") {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw ApiError.badRequest(`"${q.label}" must answer every row`);
+    }
+    const allowedValues = new Set(
+      Array.isArray(q.likertColumns) && q.likertColumns.length
+        ? q.likertColumns.map((c) => Number(c.value))
+        : Array.from({ length: 5 }, (_, i) => i + 1),
+    );
+    const rowIds = new Set((q.options || []).map((o) => o?.id).filter(Boolean));
+    for (const [rowId, columnValue] of Object.entries(value)) {
+      if (columnValue === undefined || columnValue === null || columnValue === "") continue;
+      if (rowIds.size && !rowIds.has(rowId)) {
+        throw ApiError.badRequest(`"${rowId}" is not a valid row for "${q.label}"`);
+      }
+      if (!allowedValues.has(Number(columnValue))) {
+        throw ApiError.badRequest(`"${columnValue}" is not a valid choice for "${q.label}"`);
+      }
+    }
+    if (q.required && rowIds.size && !likertComplete(q, value)) {
+      throw ApiError.badRequest(`"${q.label}" requires an answer for every row`);
+    }
+    return;
+  }
   const asString = Array.isArray(value) ? value.join(",") : String(value);
 
   if (q.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(asString)) {

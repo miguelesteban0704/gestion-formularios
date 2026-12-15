@@ -377,6 +377,70 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
         };
       }
 
+      /* Matriz Likert: el valor es un mapa `{ [rowId]: columnValue }`. El
+         desglose va por fila (afirmación): cuántas personas la valoraron, su
+         media sobre la escala y el reparto por columna. Las columnas viajan
+         ya en el idioma pedido para que pantalla y documento coincidan. */
+      if (q.type === "likert_matrix") {
+        const textoColumna = (c) =>
+          c?.label_i18n?.[language] ?? c?.label_i18n?.es ?? c?.label_i18n?.en ?? c?.label ?? String(c?.value);
+        let columns = (Array.isArray(q.likertColumns) ? q.likertColumns : [])
+          .map((c) => ({ value: Number(c?.value), label: textoColumna(c) }))
+          .filter((c) => Number.isFinite(c.value));
+        if (!columns.length) {
+          const vistos = new Set();
+          for (const contesta of contestadas) {
+            const valor = contesta.value;
+            if (!valor || typeof valor !== "object" || Array.isArray(valor)) continue;
+            for (const v of Object.values(valor)) {
+              const n = Number(v);
+              if (Number.isFinite(n)) vistos.add(n);
+            }
+          }
+          columns = [...vistos].sort((a, b) => a - b).map((value) => ({ value, label: String(value) }));
+        }
+        const valoresColumna = new Set(columns.map((c) => c.value));
+
+        let sumaTotal = 0;
+        let puntuadasTotal = 0;
+        const breakdown = (q.options || []).map((opcion) => {
+          let label = opcion?.label ?? opcion?.id ?? "";
+          const traducida =
+            formI18n?.[q.id]?.options?.[opcion?.id]?.label?.[language] ??
+            formI18n?.[q.id]?.options?.[opcion?.id]?.label?.es;
+          if (traducida) label = traducida;
+          const tally = new Map(columns.map((c) => [c.value, 0]));
+          let count = 0;
+          let suma = 0;
+          for (const contesta of contestadas) {
+            const valor = contesta.value;
+            if (!valor || typeof valor !== "object" || Array.isArray(valor)) continue;
+            const entrada = valor[opcion?.id];
+            if (entrada === undefined || entrada === null || entrada === "") continue;
+            const n = Number(entrada);
+            if (!Number.isFinite(n) || (columns.length && !valoresColumna.has(n))) continue;
+            tally.set(n, (tally.get(n) || 0) + 1);
+            count += 1;
+            suma += n;
+          }
+          sumaTotal += suma;
+          puntuadasTotal += count;
+          return {
+            label,
+            count,
+            ...(count ? { averageScore: Number((suma / count).toFixed(2)) } : {}),
+            distribution: columns.map((c) => ({ value: c.value, label: c.label, count: tally.get(c.value) || 0 })),
+          };
+        });
+
+        return {
+          ...base,
+          columns,
+          ...(puntuadasTotal ? { average: Number((sumaTotal / puntuadasTotal).toFixed(2)) } : {}),
+          breakdown,
+        };
+      }
+
       if (OPTION_FIELD_TYPES.includes(q.type)) {
         const tally = new Map((q.options || []).map((o) => [o.label, 0]));
         for (const contesta of contestadas) {

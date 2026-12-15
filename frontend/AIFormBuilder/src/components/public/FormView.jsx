@@ -269,6 +269,7 @@ export function FormView({ form, preview = false, onSubmit, submitting = false }
            el mapa completo de puntuaciones, que ya incluye el texto anidado. */
         if (
           q.type !== "importancia" &&
+          q.type !== "likert_matrix" &&
           value !== null &&
           typeof value === "object" &&
           !Array.isArray(value) &&

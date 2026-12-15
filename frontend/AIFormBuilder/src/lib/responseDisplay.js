@@ -17,7 +17,7 @@ function isOtherLabel(value) {
   return typeof value === "string" && OTHER_LABELS.has(value.trim().toLowerCase());
 }
 
-export function answerDisplay(answer, t) {
+export function answerDisplay(answer, t, question = null) {
   if (!answer) return "";
   const value = answer.value;
   const otherText =
@@ -40,6 +40,25 @@ export function answerDisplay(answer, t) {
       if (Number.isInteger(score)) parts.push(`${key}: ${score}`);
     }
     return parts.join(", ");
+  }
+
+  /* Matriz Likert: un valor por fila. Con la pregunta a mano se lee
+     «afirmación: texto de la columna»; sin ella (extractos), id y valor. */
+  if (answer.type === "likert_matrix" && value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const rowText = (id) => {
+      const raw = (question?.options || []).find((o) => o.id === id)?.label;
+      if (typeof raw === "string" && raw) return raw;
+      if (raw && typeof raw === "object") return raw.es ?? raw.en ?? id;
+      return id;
+    };
+    const columnText = (v) => {
+      const column = (question?.likertColumns || []).find((c) => Number(c.value) === Number(v));
+      return column?.label_i18n?.es ?? column?.label ?? String(v);
+    };
+    const parts = Object.entries(value)
+      .filter(([, v]) => v !== undefined && v !== null && v !== "")
+      .map(([id, v]) => `${rowText(id)}: ${columnText(v)}`);
+    return parts.join(question ? "\n" : ", ");
   }
 
   if (otherText) {

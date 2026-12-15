@@ -10,6 +10,7 @@ import { Button } from "../ui/Button.jsx";
 import { ImageUpload } from "./ImageUpload.jsx";
 import { BuilderSelect } from "./BuilderSelect.jsx";
 import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCALE, MIN_SCALE_STEPS, MAX_SCALE_STEPS, isStatic, optionAnswerValue, RATING_TYPES, RATING_RANGE_LABEL_KEYS } from "../../lib/fieldTypes.js";
+import { defaultLikertColumns, blankLikertColumns, MAX_LIKERT_COLUMNS } from "../../lib/likertScale.js";
 import { specialOptionsFor } from "../../lib/specialOptions.js";
 import { aiApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -36,7 +37,9 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
   const [improving, setImproving] = useState(false);
   const [followUps, setFollowUps] = useState([]);
   const { t, language, changeLanguage } = useLanguage();
-  const [activeLang, setActiveLang] = useState(language);
+  // Sin selector de idioma por campo: los textos se editan en el idioma de la
+  // interfaz de la app (el modelo `*_i18n` por campo se conserva intacto).
+  const activeLang = language;
   const optionSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const set = (patch) => onChange({ ...field, ...patch });
@@ -239,7 +242,7 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
           live here (Wand2 → improve()). The `improve` handler is still defined
           below, but nothing in the UI can call it anymore. */}
 
-      {!["yes_no", "rating", "quality_rating", "score_rating", "importancia", "file", "date", "time", "rank"].includes(field.type) && (
+      {!["yes_no", "rating", "quality_rating", "score_rating", "importancia", "likert_matrix", "file", "date", "time", "rank"].includes(field.type) && (
         <div>
           <Label>{t("placeholder")}</Label>
           <Input
@@ -270,24 +273,16 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
         />
       </div>
 
-      {def.hasScale && <ScaleEditor field={field} set={set} activeLang={activeLang} setActiveLang={setActiveLang} />}
+      {def.hasScale && <ScaleEditor field={field} set={set} activeLang={activeLang} />}
+
+      {field.type === "likert_matrix" && (
+        <LikertColumnsEditor field={field} set={set} activeLang={activeLang} />
+      )}
 
       {OPTION_TYPES.includes(field.type) && (
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <Label>{t("options")}</Label>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">{t("editingLanguage")}: </span>
-              <BuilderSelect
-                value={activeLang}
-                onChange={(lng) => setActiveLang(lng)}
-                options={[
-                  { value: "es", label: "Español" },
-                  { value: "en", label: "English" },
-                ]}
-                className="w-auto"
-              />
-            </div>
+          <div className="mb-2">
+            <Label>{field.type === "likert_matrix" ? t("likertRows") : t("options")}</Label>
           </div>
           {field.options.length < MIN_CHOICE_OPTIONS && (
             <p className="mb-1.5 flex items-start gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
@@ -310,7 +305,6 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
                       count={field.options.length}
                       t={t}
                       activeLang={activeLang}
-                      setActiveLang={setActiveLang}
                       onChange={(updates) => updateOption(option.id, updates)}
                       onRemove={() => removeOption(option.id)}
                       onMove={(direction) => moveOption(option.id, direction)}
@@ -398,7 +392,6 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
               fieldIndex={fieldIndex}
               t={t}
               activeLang={activeLang}
-              setActiveLang={setActiveLang}
             />
           </div>
         </div>
@@ -514,7 +507,128 @@ function NumberInput({ label, value, onChange }) {
   );
 }
 
-function ScaleEditor({ field, set, activeLang, setActiveLang }) {
+/**
+ * Columnas de la matriz Likert: preset (acuerdo / satisfacción / frecuencia)
+ * o texto a mano por columna. Los valores son siempre 1..n por posición: es
+ * la clave que guarda la respuesta (`{ [rowId]: value }`), así que no se
+ * editan — se añaden o quitan columnas y el resto se renumera.
+ */
+function LikertColumnsEditor({ field, set, activeLang }) {
+  const { t } = useLanguage();
+  const stored = Array.isArray(field.likertColumns) ? field.likertColumns : [];
+  const columns =
+    stored.length >= 2
+      ? stored.map((item, i) =>
+          typeof item === "string"
+            ? { value: i + 1, label: item, label_i18n: { es: item, en: item } }
+            : { value: i + 1, ...item },
+        )
+      : defaultLikertColumns(field.likertPreset);
+
+  const save = (next, preset = "custom") =>
+    set({
+      likertColumns: next.map((column, i) => ({ ...column, value: i + 1 })),
+      likertPreset: preset,
+    });
+
+  const applyPreset = (preset) => {
+    if (preset === "custom") {
+      // El select es controlado por `likertPreset`: sin guardar, el trigger
+      // vuelve al preset anterior. Y al entrar en el modo personalizado las
+      // columnas nacen en blanco (mismo número que la escala actual): conservar
+      // los textos del preset anterior haría «Personalizada» idéntica a ese
+      // preset. Re-elegirla estando ya en personalizada no toca lo escrito.
+      if (field.likertPreset !== "custom") {
+        set({
+          likertPreset: "custom",
+          likertColumns: blankLikertColumns(columns.length),
+        });
+      }
+      return;
+    }
+    set({ likertPreset: preset, likertColumns: defaultLikertColumns(preset) });
+  };
+
+  const updateColumn = (index, text) => {
+    const next = columns.map((column, i) => {
+      if (i !== index) return column;
+      const patch = { label_i18n: setI18nValue(column.label_i18n, activeLang, text) };
+      // La etiqueta base acompaña al idioma del editor (mismo criterio que las opciones).
+      if (activeLang === "es" || !column.label) patch.label = text;
+      return { ...column, ...patch };
+    });
+    save(next);
+  };
+
+  const addColumn = () => {
+    if (columns.length >= MAX_LIKERT_COLUMNS) return;
+    const label = `Option ${columns.length + 1}`;
+    save([
+      ...columns,
+      { label, label_i18n: { [activeLang]: label } },
+    ]);
+  };
+
+  const removeColumn = (index) => {
+    if (columns.length <= 2) return;
+    save(columns.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="space-y-2">
+      <Label>{t("likertColumns")}</Label>
+      <div>
+        <Label className="text-xs">{t("likertPreset")}</Label>
+        <BuilderSelect
+          label=""
+          value={field.likertPreset || "custom"}
+          onChange={applyPreset}
+          options={[
+            { value: "agreement", label: t("likertPresetAgreement") },
+            { value: "satisfaction", label: t("likertPresetSatisfaction") },
+            { value: "frequency", label: t("likertPresetFrequency") },
+            { value: "custom", label: t("likertPresetCustom") },
+          ]}
+        />
+      </div>
+      <div className="space-y-1.5">
+        {columns.map((column, i) => (
+          <div key={`${column.value}-${i}`} className="flex items-center gap-1.5">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs font-semibold text-fg dark:bg-slate-800 dark:text-slate-100">
+              {i + 1}
+            </span>
+            <Input
+              className="h-9 flex-1"
+              placeholder={`${t("likertColumnPlaceholder")} ${i + 1}`}
+              value={getI18nValue(column.label_i18n, activeLang, column.label)}
+              aria-label={`${t("likertColumns")} ${i + 1}`}
+              onChange={(e) => updateColumn(i, e.target.value)}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              disabled={columns.length <= 2}
+              aria-label={`${t("removeLikertColumn")} ${i + 1}`}
+              onClick={() => removeColumn(i)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={columns.length >= MAX_LIKERT_COLUMNS}
+        onClick={addColumn}
+      >
+        <Plus className="h-3.5 w-3.5" /> {t("addLikertColumn")}
+      </Button>
+    </div>
+  );
+}
+
+function ScaleEditor({ field, set, activeLang }) {
   const { t, language } = useLanguage();
   const es = language === "es";
   const escala = scaleOf(field);
@@ -623,7 +737,7 @@ function ScaleEditor({ field, set, activeLang, setActiveLang }) {
   );
 }
 
-function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang, setActiveLang }) {
+function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }) {
   const { language } = useLanguage();
   const prev = (allQuestions || [])
     .slice(0, Math.max(0, fieldIndex))
@@ -740,7 +854,11 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang, 
               value: q.id,
               label: String(q.label || q.type).slice(0, 60),
             })),
-            { value: "__same_field__", label: t("sameQuestion") || "Misma Pregunta" },
+            /* La matriz Likert no ofrece «Misma Pregunta»: su respuesta es un
+               mapa fila→valor y la condición genérica nunca coincidiría. */
+            ...(field.type === "likert_matrix"
+              ? []
+              : [{ value: "__same_field__", label: t("sameQuestion") || "Misma Pregunta" }]),
           ]}
           value={cond.sameFieldCondition !== undefined ? "__same_field__" : cond.questionId}
           onChange={(v) => {

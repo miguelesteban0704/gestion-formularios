@@ -16,6 +16,7 @@ import {
 import { isSuper, isEntityAdmin, isCreator, isGuest, homePathForRole } from "../lib/roles.js";
 import { SUPER_ADMIN_LOGIN_PATH } from "../lib/routes.js";
 import { accessDoorFor } from "../lib/accessDoor.js";
+import { prefetchForms, clearPrefetchedForms } from "../lib/formsPrefetch.js";
 import { AuthTransition } from "../components/auth/AuthTransition.jsx";
 import { SessionExpiredModal } from "../components/auth/SessionExpiredModal.jsx";
 
@@ -56,6 +57,9 @@ export function AuthProvider({ children }) {
      comparten un único camino. */
   const restoreWithToken = useCallback(async (token) => {
     setRealmToken(REALMS.PENDING, token);
+    // La lista del panel se pide EN PARALELO a /me (antes esperaba a que la
+    // sesión se restaurara y el panel montara: cadena en serie medida).
+    prefetchForms();
     try {
       const { user: current } = await authApi.me();
       const realm = realmForUser(current) || REALMS.ACCOUNT;
@@ -69,8 +73,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Restaura la sesión guardada en la primera carga.
+  // Restaura la sesión guardada en la primera carga. La guarda evita que el
+  // doble montaje (StrictMode en desarrollo) restaure dos veces: medido,
+  // pedía /me dos veces seguidas y duplicaba los chequeos de sesión.
+  const restoreStartedRef = useRef(false);
   useEffect(() => {
+    if (restoreStartedRef.current) return;
+    restoreStartedRef.current = true;
     localStorage.removeItem("token");
     (async () => {
       const saved = listRealms();
@@ -95,6 +104,9 @@ export function AuthProvider({ children }) {
         const token = getRealmToken(realm);
         if (!token) continue;
         setActiveRealm(realm);
+        // Misma precarga en paralelo que en restoreWithToken (camino de F5 /
+        // enlace directo al panel): la lista viaja mientras /me confirma.
+        prefetchForms();
         try {
           const { user: current } = await authApi.me();
           setRealmToken(realm, token); // confirma la sesión y la sube al frente
@@ -147,6 +159,7 @@ export function AuthProvider({ children }) {
        que seguía dentro), se reactiva: es un relevo, no una expulsión. */
     dropRealm(realm);
     dropRealm(REALMS.GUEST);
+    clearPrefetchedForms();
     const remaining = listRealms(); // del más antiguo al más reciente
     const nextRealm = remaining.length ? remaining[remaining.length - 1] : null;
     setUser(null);
@@ -198,6 +211,7 @@ export function AuthProvider({ children }) {
       await localAuthApi.logout();
     } catch {}
     clearToken();
+    clearPrefetchedForms();
     setUser(null);
   }, []);
 

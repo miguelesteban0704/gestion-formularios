@@ -1,15 +1,19 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
 import { PageLoader } from "../components/ui/Feedback.jsx";
-import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { recordarDestino } from "../lib/authReturn.js";
 
 export function ProtectedRoute({ children }) {
-  const { t } = useLanguage();
   const { isAuthenticated, loading, transition } = useAuth();
   const location = useLocation();
 
-  if (loading) return <PageLoader label={t("restoringSession")} />;
+  /* Restaurando sesión: la CARCASA se pinta ya (layout montado, con su
+     PageLoader dentro del contenido vía RoleRoute) en vez de una pantalla de
+     carga a pantalla completa. Medido: en frío se veía el loader ~1,5 s sin
+     nada de la página; la carcasa llega en el primer pintado y la espera
+     pasa a ser solo el contenido. Las decisiones (redirigir, rol) siguen
+     esperando a la sesión igual que antes. */
+  if (loading) return children;
 
   /* Traspaso con el IDP en marcha: este guard se aparta.
    *

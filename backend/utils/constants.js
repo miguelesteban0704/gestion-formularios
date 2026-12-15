@@ -14,6 +14,7 @@ export const FIELD_TYPES = [
   "score_rating",
   "rank",
   "importancia",
+  "likert_matrix",
   "file",
   "yes_no",
   "address",
@@ -43,7 +44,12 @@ export const SCALE_FIELD_TYPES = [...RATING_TYPES, "importancia"];
    opciones" y la reparación automática de la IA. La validación de la respuesta
    lo trata aparte, porque un ranking es un ARRAY ordenado de etiquetas y no una
    etiqueta suelta. */
-export const OPTION_FIELD_TYPES = ["dropdown", "radio", "checkbox", "rank", "importancia"];
+/* `likert_matrix` entra porque sus filas (afirmaciones) viven en `options`,
+   igual que las opciones de `importancia`: sin esto la normalización vaciaría
+   las filas y la auditoría las daría por imposibles. Su respuesta, sin
+   embargo, es un mapa fila→valor, no una etiqueta: la validación de
+   respuestas lo trata aparte, antes del bloque genérico de opciones. */
+export const OPTION_FIELD_TYPES = ["dropdown", "radio", "checkbox", "rank", "importancia", "likert_matrix"];
 export const FORM_STATUS = ["draft", "published"];
 
 /* Los cuatro campos "de catálogo" que ya vienen diseñados en el constructor: su

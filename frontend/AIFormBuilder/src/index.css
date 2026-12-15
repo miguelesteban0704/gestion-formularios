@@ -1405,6 +1405,23 @@
   }
 }
 
+/* ── Cambio de tema fluido ──────────────────────────────────────────────────
+   Al voltear `.dark` en <html>, cada elemento con transición (background,
+   color, borde, box-shadow…) animaba su repintado a la vez: ~150
+   transiciones simultáneas empujaban cada frame muy por encima de los
+   16,7 ms y la página se quedaba lenta medio segundo. Mientras dura el
+   cambio, `theme-switching` anula esas transiciones —un solo repintado y
+   el tema nuevo entra de golpe—. Va SIN capa a propósito: sin capa gana a
+   las utilities de Tailwind, que es justo lo que hace falta para apagar
+   sus `transition-all` durante el volteo. Las animaciones en curso
+   (aurora, iconos) no se tocan. Nada de fundidos con snapshots: probados
+   y descartados el mismo día (la página se veía partida). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 /* Redondeo por defecto de cualquier <button> nativo que no declare el suyo.
    El radio de los botones del sistema es una píldora de 20px, y esta regla lo
    impone a los que no son `<Button>` ni `cr-btn`, que son unos cuantos y
@@ -5897,12 +5914,16 @@ a.button:not([class*="scale"]):focus-visible {
   --nc-py: 0;
   --nc-beam: 0;
 
+  /* Presupuesto de hover: ninguna transición del bento pasa de 300 ms. Con
+     420–820 ms la entrada/salida se sentía a cámara lenta (reporte del
+     usuario); a 240–300 ms con la misma curva el gesto se siente inmediato
+     y suave, y la entrada y la salida comparten duración (simétricas). */
   transition:
-    transform 420ms var(--ease-premium),
-    box-shadow var(--transition-slow) var(--ease-premium),
+    transform 240ms var(--ease-premium),
+    box-shadow 240ms var(--ease-premium),
     border-color var(--transition-fast) ease,
     background-color var(--transition-fast) ease,
-    --nc-beam 600ms var(--ease-premium);
+    --nc-beam 260ms var(--ease-premium);
 }
 
 /* La insignia mantiene un hilo de luz en el filo incluso en reposo. Va ANTES
@@ -5947,7 +5968,7 @@ a.button:not([class*="scale"]):focus-visible {
       color-mix(in srgb, var(--card-accent) 22%, transparent),
       transparent 64%) no-repeat;
   opacity: 0;
-  transition: opacity 380ms ease;
+  transition: opacity 220ms ease;
 }
 
 .dashboard-nav-card:hover::before {
@@ -5986,7 +6007,7 @@ a.button:not([class*="scale"]):focus-visible {
       transparent calc(var(--nc-fx) + 28%),
       rgb(255 255 255 / 0.55) calc(var(--nc-fx) + 30%),
       transparent calc(var(--nc-fx) + 33%));
-  transition: opacity 420ms ease;
+  transition: opacity 240ms ease;
 }
 
 .dashboard-nav-card:hover .nc-foil {
@@ -6109,8 +6130,8 @@ a.button:not([class*="scale"]):focus-visible {
     linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 100% / 10px 1px no-repeat,
     linear-gradient(var(--nc-tick), var(--nc-tick)) 100% 100% / 1px 10px no-repeat;
   transition:
-    inset 520ms var(--ease-premium),
-    opacity 380ms ease;
+    inset 260ms var(--ease-premium),
+    opacity 220ms ease;
 }
 
 .dashboard-nav-card[data-variant="hero"] .nc-ticks {
@@ -6134,7 +6155,7 @@ a.button:not([class*="scale"]):focus-visible {
   background: linear-gradient(180deg, transparent, var(--card-accent), transparent);
   box-shadow: 0 0 16px color-mix(in srgb, var(--card-accent) 80%, transparent);
   transform: translateY(-50%) scaleY(0);
-  transition: transform 520ms var(--ease-premium);
+  transition: transform 260ms var(--ease-premium);
 }
 
 .dashboard-nav-card[data-variant="hero"] .nc-edge {
@@ -6149,9 +6170,9 @@ a.button:not([class*="scale"]):focus-visible {
 /* ── El icono: elevación + satélite en órbita ─────────────────────────── */
 .dashboard-nav-card .card-icon {
   transition:
-    transform 480ms var(--ease-spring),
-    translate 380ms var(--ease-premium),
-    box-shadow 380ms var(--ease-premium);
+    transform 260ms var(--ease-spring),
+    translate 240ms var(--ease-premium),
+    box-shadow 240ms var(--ease-premium);
 }
 
 .dashboard-nav-card:is(:hover, :focus-visible) .card-icon {
@@ -6180,7 +6201,7 @@ a.button:not([class*="scale"]):focus-visible {
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   opacity: 0;
-  transition: opacity 400ms ease;
+  transition: opacity 240ms ease;
   animation: nc-spin 2.8s linear infinite paused;
 }
 
@@ -6219,8 +6240,8 @@ a.button:not([class*="scale"]):focus-visible {
   background: linear-gradient(90deg, var(--card-accent), transparent);
   opacity: 0.55;
   transition:
-    width 620ms var(--ease-premium),
-    opacity 380ms ease;
+    width 280ms var(--ease-premium),
+    opacity 220ms ease;
 }
 
 .dashboard-nav-card[data-variant="hero"] h3::after {
@@ -6235,12 +6256,12 @@ a.button:not([class*="scale"]):focus-visible {
 /* ── El dial: magnético, flecha que gira, anillo que se dibuja ────────── */
 .dashboard-nav-card .nc-dial-btn {
   transition:
-    background-color var(--transition-slow) var(--ease-premium),
-    color var(--transition-slow) var(--ease-premium),
+    background-color 240ms var(--ease-premium),
+    color 240ms var(--ease-premium),
     border-color var(--transition-fast) ease,
-    box-shadow var(--transition-slow) var(--ease-premium),
-    translate 360ms var(--ease-premium),
-    scale 360ms var(--ease-spring);
+    box-shadow 240ms var(--ease-premium),
+    translate 240ms var(--ease-premium),
+    scale 240ms var(--ease-spring);
 }
 
 .nc-dial {
@@ -6265,7 +6286,7 @@ a.button:not([class*="scale"]):focus-visible {
      deja un punto visible arriba del botón. */
   opacity: 0;
   transition:
-    stroke-dashoffset 820ms var(--ease-premium),
+    stroke-dashoffset 300ms var(--ease-premium),
     opacity 200ms ease;
 }
 
@@ -6280,7 +6301,7 @@ a.button:not([class*="scale"]):focus-visible {
 
 .nc-arrow-glyph {
   transform: rotate(-45deg);
-  transition: transform 520ms var(--ease-spring);
+  transition: transform 260ms var(--ease-spring);
 }
 
 .dashboard-nav-card:is(:hover, :focus-visible) .nc-arrow-glyph {

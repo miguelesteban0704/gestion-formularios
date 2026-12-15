@@ -26,12 +26,14 @@ import {
   MessageSquareText,
   Image,
   ListOrdered,
+  Rows3,
 } from "lucide-react";
 import {
   GENDER_OPTIONS,
   CUBA_EDUCATION_OPTIONS,
   localizedOptions,
 } from "./inclusiveOptions.js";
+import { defaultLikertColumns } from "./likertScale.js";
 
 /**
  * Single source of truth for every supported field type.
@@ -86,6 +88,10 @@ export const FIELD_DEFS = {
      Permite crear preguntas de priorización con múltiples elementos, escalas
      numéricas configurables y respuestas independientes. */
   importancia: { label: "Clasificación por Escala", icon: ListOrdered, group: "choice", hasOptions: true, hasScale: true },
+  /* Matriz Likert: varias afirmaciones (las `options` de siempre, como filas)
+     contra una misma escala de columnas (`likertColumns`). Una respuesta por
+     fila: `{ [rowId]: columnValue }`. */
+  likert_matrix: { label: "Likert Matrix", icon: Rows3, group: "choice", hasOptions: true },
 };
 
 export const FIELD_GROUPS = [
@@ -348,6 +354,34 @@ export function createField(type) {
   /* Las tres escalas llevan `scale`, y solo ellas: meterla en el resto de
      campos sería ruido que ni se lee ni se guarda. */
   if (def.hasScale) base.scale = { ...DEFAULT_SCALE };
+
+  /* La matriz nace con tres afirmaciones editables y la escala de acuerdo
+     (1–5) ya escrita en ambos idiomas: es el suelo desde el que el autor
+     adapta filas y columnas en la configuración. */
+  if (type === "likert_matrix") {
+    base.options = [
+      {
+        id: uid("opt"),
+        label: "La calidad del servicio es buena",
+        label_i18n: { es: "La calidad del servicio es buena", en: "The quality of service is good" },
+        value: "",
+      },
+      {
+        id: uid("opt"),
+        label: "El tiempo de espera fue breve",
+        label_i18n: { es: "El tiempo de espera fue breve", en: "The waiting time was short" },
+        value: "",
+      },
+      {
+        id: uid("opt"),
+        label: "El personal resolvió mis dudas",
+        label_i18n: { es: "El personal resolvió mis dudas", en: "The staff addressed my questions" },
+        value: "",
+      },
+    ];
+    base.likertPreset = "agreement";
+    base.likertColumns = defaultLikertColumns("agreement");
+  }
 
   // Inicializar opciones por defecto para campos que las definen explícitamente
   if (def.defaultOptions) {

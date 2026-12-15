@@ -33,6 +33,7 @@ export const FIELD_TYPE_LABELS = {
   time: "fieldTypeTime",
   phone: "fieldTypePhone",
   importancia: "fieldTypeScale",
+  likert_matrix: "field_likert_matrix",
   scale: "fieldTypeScale",
   yes_no: "fieldTypeYesNo",
   number: "fieldTypeNumber",
@@ -71,7 +72,11 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
   const isArray = Array.isArray(rawValue);
   const isAnswered =
     answer &&
-    (isArray ? rawValue.length > 0 : rawValue !== undefined && rawValue !== null && rawValue !== "");
+    (question.type === "likert_matrix" && rawValue && typeof rawValue === "object" && !isArray
+      ? Object.values(rawValue).some((v) => v !== undefined && v !== null && v !== "")
+      : isArray
+        ? rawValue.length > 0
+        : rawValue !== undefined && rawValue !== null && rawValue !== "");
 
   const items = isArray
     ? rawValue.map((v, i) => {
@@ -82,7 +87,7 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
       })
     : [];
 
-  const valueText = answer ? answerDisplay(answer, t) : "";
+  const valueText = answer ? answerDisplay(answer, t, question) : "";
 
   const handleCopy = async () => {
     if (!valueText) return;

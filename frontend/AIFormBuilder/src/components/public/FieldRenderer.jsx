@@ -14,6 +14,8 @@ import { FileUploadField } from "../ui/FileUploadField.jsx";
 import { PremiumRadio, PremiumCheckbox, PremiumRank } from "../ui/PremiumChoice.jsx";
 import { ChronoYesNo } from "../ui/ChronoChoice.jsx";
 import { PremiumImportancia } from "../ui/PremiumImportancia.jsx";
+import { LikertMatrix } from "../ui/LikertMatrix.jsx";
+import { likertColumnsOf } from "../../lib/likertScale.js";
 
 import { specialOptionsFor } from "../../lib/specialOptions.js";
 import { getSpecialFieldType, scaleOf, RATING_TYPES, optionAnswerValue, FIELD_DEFS, GENDER_OPTIONS } from "../../lib/fieldTypes.js";
@@ -29,6 +31,7 @@ const DEFAULT_SPECIAL_LABELS = {
   quality_rating: "Quality",
   score_rating: "Score",
   rank: "Ranking",
+  likert_matrix: "Likert Matrix",
   email: "Email",
   phone: "Phone",
   number: "Number",
@@ -147,6 +150,7 @@ export function FieldRenderer({
       "quality_rating",
       "score_rating",
       "rank",
+      "likert_matrix",
       "email",
       "phone",
       "number",
@@ -759,6 +763,42 @@ export function FieldRenderer({
           t={t}
         />
         {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      </div>
+    );
+  }
+
+  if (field.type === "likert_matrix") {
+    /* Las filas son las `options` del campo (localizadas como cualquier
+       opción) y las columnas salen de `likertColumns`, con el mismo respaldo
+       de i18n del formulario que usa el resto de campos. */
+    const likertQa = formI18n?.[field.id];
+    const columns = likertColumnsOf(field, lang).map((column) => ({
+      ...column,
+      label: pickI18n(likertQa?.likertColumns?.[column.value]?.label, lang, column.label),
+    }));
+    return (
+      <div>
+        <label className="block text-sm font-medium mb-1 text-fg dark:text-slate-100">{fieldLabel}</label>
+        {field.required && <span className="ml-1 text-red-500">*</span>}
+        <LikertMatrix
+          label=""
+          description={fieldDescription || undefined}
+          rows={(field.options || []).map((o) => ({
+            id: o.id,
+            label: resolveOptionLabel(field, o.id, formI18n, lang),
+          }))}
+          columns={columns}
+          value={
+            fieldValue && typeof fieldValue === "object" && !Array.isArray(fieldValue)
+              ? fieldValue
+              : {}
+          }
+          onChange={handleChange}
+          disabled={isDisabled}
+          error={error || false}
+          required={field.required}
+          language={lang}
+        />
       </div>
     );
   }
