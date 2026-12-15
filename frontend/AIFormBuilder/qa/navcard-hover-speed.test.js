@@ -37,4 +37,9 @@ test("la entradaYLaSalidaCompartenLaMismaCurvaPremium", () => {
   assert.match(bloque, /transform\s+240ms\s+var\(--ease-premium\)/, "la inclinación de la tarjeta entra en 240 ms");
   assert.match(bloque, /--nc-beam\s+260ms/, "el haz del filo entra en 260 ms");
   assert.match(bloque, /stroke-dashoffset\s+300ms/, "el anillo del dial entra en 300 ms");
+  assert.match(
+    bloque,
+    /\.dashboard-nav-card\s+\.nc-layer-decor\s*\{[^}]*transition-duration:\s*200ms/,
+    "la capa decorativa acota su duración a 200 ms (la regla global de cards le imponía 350 ms)",
+  );
 });

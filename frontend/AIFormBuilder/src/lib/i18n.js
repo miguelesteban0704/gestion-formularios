@@ -344,6 +344,12 @@ const KNOWN_LABEL_KEYS = {
   "education level": "field_education_level",
   escolaridad: "field_education_level",
   education: "field_education_level",
+  /* Nombre anterior de `likert_matrix`: «Matriz de opciones» es el nombre
+     vigente en el LanguageContext (`field_likert_matrix`). Los campos
+     creados antes del renombre guardan «Likert Matrix» / «Matriz Likert»
+     como etiqueta: se resuelven al nombre actual, nunca crudos. */
+  "likert matrix": "field_likert_matrix",
+  "matriz likert": "field_likert_matrix",
 };
 
 export function localizedStoredLabel(label, type, t) {

@@ -31,7 +31,7 @@ const DEFAULT_SPECIAL_LABELS = {
   quality_rating: "Quality",
   score_rating: "Score",
   rank: "Ranking",
-  likert_matrix: "Likert Matrix",
+  likert_matrix: "Options Matrix",
   email: "Email",
   phone: "Phone",
   number: "Number",
@@ -49,13 +49,28 @@ const DEFAULT_SPECIAL_LABELS = {
   paragraph: "Paragraph",
 };
 
+/* Etiquetas por defecto anteriores a un renombre: el campo las trae guardadas
+   («Likert Matrix» / «Matriz Likert», nombre anterior de «Matriz de opciones»)
+   y deben seguir resolviéndose al nombre vigente del LanguageContext
+   (`field_<type>`), nunca salir crudas en lienzo, vista previa ni publicado. */
+const LEGACY_DEFAULT_LABELS = {
+  likert_matrix: ["Likert Matrix", "Matriz Likert"],
+};
+
 function pickI18n(value, lng, fallback) {
-  if (value == null) return fallback;
-  if (typeof value === "string") return value || fallback;
+  // Defensa: un alta antigua guardó la etiqueta como objeto `{es: "…"}` en
+  // `label` (en vez de texto). Si el respaldo es ese objeto, se resuelve a su
+  // texto; devolver el objeto haría reventar a React al pintarlo como hijo.
+  const safeFallback =
+    fallback && typeof fallback === "object"
+      ? (fallback[lng] ?? fallback.es ?? fallback.en ?? "")
+      : fallback;
+  if (value == null) return safeFallback;
+  if (typeof value === "string") return value || safeFallback;
   if (typeof value === "object") {
-    return value[lng] ?? value.es ?? value.en ?? fallback;
+    return value[lng] ?? value.es ?? value.en ?? safeFallback;
   }
-  return fallback;
+  return safeFallback;
 }
 
 function hasI18nText(value) {
@@ -167,7 +182,9 @@ export function FieldRenderer({
       "heading",
       "paragraph",
     ].includes(field.type) &&
-    (field.label === DEFAULT_SPECIAL_LABELS[field.type] || isDefaultRatingLabel);
+    (field.label === DEFAULT_SPECIAL_LABELS[field.type] ||
+      LEGACY_DEFAULT_LABELS[field.type]?.includes(field.label) ||
+      isDefaultRatingLabel);
   const fieldLabel = isSpecialDefault
     ? t(`field_${field.type}`)
     : resolveQuestionLabel(field, formI18n, lang);

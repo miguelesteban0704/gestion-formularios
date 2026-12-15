@@ -5946,6 +5946,13 @@ a.button:not([class*="scale"]):focus-visible {
   transform: perspective(1100px) translateY(-2px) scale(0.992);
 }
 
+/* La regla global de cards (`[class*="group-hover:scale"]`, 350 ms) ganaba a
+   la utilidad `duration-200` de Tailwind en esta capa: en el bento la
+   decoración entra en 200 ms, dentro del presupuesto del hover. */
+.dashboard-nav-card .nc-layer-decor {
+  transition-duration: 200ms;
+}
+
 /* ── Profundidad: tres planos con `translate` ─────────────────────────── */
 @media (hover: hover) and (pointer: fine) {
   .dashboard-nav-card:hover .nc-layer-decor {

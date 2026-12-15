@@ -2,6 +2,16 @@ import { scaleOf } from "./fieldTypes.js";
 
 const isAnswerObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
+// Texto visible de una opción. Defensa: un alta antigua guardó la etiqueta
+// como objeto `{es: "…"}` en `label` (en vez de texto); devolver ese objeto
+// haría reventar a React al pintarlo como hijo («keys {es}»).
+function optionLabelText(option) {
+  const label = option?.label;
+  if (typeof label === "string") return label;
+  if (label && typeof label === "object") return label.es ?? label.en ?? "";
+  return "";
+}
+
 function scoreOf(value) {
   const raw = isAnswerObject(value) ? value.value ?? value.priority : value;
   if (Number.isInteger(raw)) return raw;
@@ -41,7 +51,7 @@ export function getClassificationScaleItems(field, answer = {}, config = {}) {
     const stored = values[option.id];
     return {
       id: option.id,
-      label: option.label ?? "",
+      label: optionLabelText(option),
       isOther: option.isOther === true,
       isDynamicOther: false,
       value: scoreOf(stored),
@@ -85,7 +95,7 @@ export function getClassificationScaleItems(field, answer = {}, config = {}) {
   const storedScore = scoreOf(values[conditional.id]);
   items.push({
     id: conditional.id,
-    label: conditional.label ?? "",
+    label: optionLabelText(conditional),
     isConditional: true,
     value: storedScore ?? clampScore(conditional.defaultValue, scale),
   });

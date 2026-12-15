@@ -15,6 +15,7 @@ import {
   MAX_LIKERT_COLUMNS,
 } from "../src/lib/likertScale.js";
 import { validateField } from "../src/lib/validate.js";
+import { localizedStoredLabel } from "../src/lib/i18n.js";
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 
@@ -157,6 +158,142 @@ test("elRendererYElEditorConectanLaMatriz", () => {
 
   const analyticsChart = read("src/components/analytics/QuestionChart.jsx");
   assert.match(analyticsChart, /likert_matrix/, "las estadísticas saben dibujar la matriz");
+});
+
+test("elNombreVisibleEsMatrizDeOpciones", () => {
+  // El nombre visible del campo vive en el LanguageContext (ambas claves, ambos
+  // idiomas) y la paleta muestra exactamente ese nombre: nada de «Matriz Likert».
+  const lang = read("src/contexts/LanguageContext.jsx");
+  assert.match(lang, /field_likert_matrix: "Matriz de opciones"/);
+  assert.match(lang, /field_likert_matrix: "Options Matrix"/);
+  assert.match(lang, /likert_matrix: "Matriz de opciones"/);
+  assert.match(lang, /likert_matrix: "Options Matrix"/);
+  assert.doesNotMatch(lang, /Matriz Likert|Likert Matrix/, "el diccionario ya no usa el nombre viejo");
+
+  const palette = read("src/components/builder/FieldPalette.jsx");
+  assert.match(palette, /likert_matrix: "Matriz de opciones"/);
+  assert.match(palette, /likert_matrix: "Options Matrix"/);
+  assert.doesNotMatch(palette, /Matriz Likert|Likert Matrix/, "la paleta ya no usa el nombre viejo");
+
+  // La etiqueta por defecto del campo nuevo nace con el nombre nuevo (como
+  // `importancia`) y el respaldo del renderer deja de decir «Likert Matrix».
+  assert.equal(FIELD_DEFS.likert_matrix.label, "Matriz de opciones");
+  const renderer = read("src/components/public/FieldRenderer.jsx");
+  assert.match(renderer, /likert_matrix: "Options Matrix"/);
+});
+
+test("laEtiquetaPorDefectoAnteriorSeResuelveAlNombreDelDiccionario", () => {
+  const dict = { field_likert_matrix: "Matriz de opciones" };
+  const t = (k) => dict[k] ?? k;
+  // Un campo creado antes del renombre guarda «Likert Matrix» (o «Matriz
+  // Likert») como etiqueta: en lienzo, vista previa y respuestas debe verse
+  // con el nombre actual del LanguageContext, nunca el texto viejo crudo.
+  assert.equal(localizedStoredLabel("Likert Matrix", "likert_matrix", t), "Matriz de opciones");
+  assert.equal(localizedStoredLabel("Matriz Likert", "likert_matrix", t), "Matriz de opciones");
+  assert.equal(localizedStoredLabel("Matriz de opciones", "likert_matrix", t), "Matriz de opciones");
+  // Una etiqueta escrita por la persona no se toca nunca.
+  assert.equal(localizedStoredLabel("Valora el servicio", "likert_matrix", t), "Valora el servicio");
+});
+
+test("elLienzoYLaVistaPreviaResuelvenLaEtiquetaHeredada", () => {
+  const renderer = read("src/components/public/FieldRenderer.jsx");
+  assert.match(renderer, /LEGACY_DEFAULT_LABELS/, "el renderer reconoce las etiquetas por defecto anteriores al renombre");
+  assert.match(renderer, /likert_matrix: \["Likert Matrix", "Matriz Likert"\]/);
+
+  const sortable = read("src/components/builder/SortableField.jsx");
+  assert.match(
+    sortable,
+    /localizedStoredLabel\(translateText\(field\.label\), field\.type, t\)/,
+    "el título de la tarjeta del lienzo resuelve la etiqueta guardada vía LanguageContext",
+  );
+
+  const settings = read("src/components/builder/FieldSettings.jsx");
+  assert.match(
+    settings,
+    /const labelValue = rawLabel \? localizedStoredLabel\(rawLabel, field\.type, t\) : rawLabel;/,
+    "el panel muestra en el título el nombre actual cuando el texto guardado es el por defecto",
+  );
+  assert.match(settings, /value=\{labelValue\}/);
+});
+
+test("addOption_creaLaOpcionConEtiquetaDeTextoYNoUnObjetoI18n", () => {
+  // «Añadir opción» (afirmaciones) guardaba `label: { [activeLang]: "Option N" }`:
+  // un objeto en vez del texto de siempre. Al pintarse la fila en el lienzo,
+  // React reventaba con «Objects are not valid as a React child (found: object
+  // with keys {es})». La forma correcta es la del resto de opciones: `label`
+  // como string y el idioma activo en `label_i18n`.
+  const settings = read("src/components/builder/FieldSettings.jsx");
+  assert.doesNotMatch(
+    settings,
+    /label: \{ \[activeLang\]:/,
+    "ningún alta guarda la etiqueta como objeto {es}",
+  );
+  assert.match(
+    settings,
+    /label: text,\s*label_i18n: \{ \[activeLang\]: text \}/,
+    "la opción nueva nace con label de texto y su label_i18n",
+  );
+  assert.match(
+    settings,
+    /label: otherText,\s*label_i18n: \{ \[activeLang\]: otherText \}/,
+    "el alta de «Otros» (gemela) usa la misma forma",
+  );
+});
+
+test("renderSSR_unaOpcionGuardadaComoObjetoNoRompeLaMatriz", async () => {
+  // Defensa ante datos ya guardados con la forma corrupta (`label: {es}`):
+  // el campo debe pintarse mostrando el texto, nunca reventar React.
+  const vite = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    configFile: fileURLToPath(new URL("../vite.config.js", import.meta.url)),
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+    logLevel: "silent",
+  });
+
+  try {
+    const [{ FieldRenderer }, { LanguageProvider }] = await Promise.all([
+      vite.ssrLoadModule("/src/components/public/FieldRenderer.jsx"),
+      vite.ssrLoadModule("/src/contexts/LanguageContext.jsx"),
+    ]);
+    const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: { getItem: (key) => (key === "formly_language" ? "es" : null) },
+    });
+    let html;
+    try {
+      html = renderToStaticMarkup(
+        React.createElement(
+          LanguageProvider,
+          null,
+          React.createElement(FieldRenderer, {
+            field: {
+              ...field(),
+              options: [
+                ...field().options,
+                { id: "row-c", label: { es: "Option 3" }, value: "" },
+              ],
+            },
+            value: {},
+            onChange: () => {},
+            language: "es",
+            disabled: true,
+          }),
+        ),
+      );
+    } finally {
+      if (previousStorage) {
+        Object.defineProperty(globalThis, "localStorage", previousStorage);
+      } else {
+        delete globalThis.localStorage;
+      }
+    }
+    assert.ok(html.includes("Option 3"), "la fila guardada como objeto se pinta con su texto");
+    assert.ok(html.includes("La atención fue clara"), "el resto de filas se pinta igual");
+  } finally {
+    await vite.close();
+  }
 });
 
 test("blankLikertColumns_naceSinTextosConLosValoresEnOrden", () => {

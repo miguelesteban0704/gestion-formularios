@@ -7,6 +7,7 @@ import { FieldRenderer } from "../public/FieldRenderer.jsx";
 import { FieldSettings } from "./FieldSettings.jsx";
 import { Button } from "../ui/Button.jsx";
 import { cn } from "../../lib/utils.js";
+import { localizedStoredLabel } from "../../lib/i18n.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 
 // Diccionario exhaustivo de títulos, etiquetas y placeholders para la construcción del formulario
@@ -166,11 +167,14 @@ function SortableFieldBase({
     zIndex: isDragging ? 50 : undefined,
   };
 
-  // Objeto de campo adaptado con la traducción activa para la vista previa interna
+  // Objeto de campo adaptado con la traducción activa para la vista previa interna.
+  // La etiqueta guardada pasa por `localizedStoredLabel` (LanguageContext):
+  // una etiqueta por defecto anterior a un renombre («Likert Matrix») se
+  // muestra con el nombre vigente («Matriz de opciones») también en el lienzo.
   const translatedField = {
     ...field,
     language,
-    label: translateText(field.label),
+    label: localizedStoredLabel(translateText(field.label), field.type, t),
     placeholder: translateText(field.placeholder),
   };
 
@@ -222,7 +226,7 @@ function SortableFieldBase({
         {def?.icon && <def.icon className="h-4 w-4" strokeWidth={1.8} />}
       </span>
       <span className="flex-1 truncate text-sm font-semibold text-fg dark:text-slate-100">
-        {translateText(field.label)}
+        {localizedStoredLabel(translateText(field.label), field.type, t)}
         {field.required && <span className="ml-1 text-red-500">*</span>}
       </span>
       <span className="hidden rounded-full bg-surface-2 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted dark:text-slate-400 sm:block">

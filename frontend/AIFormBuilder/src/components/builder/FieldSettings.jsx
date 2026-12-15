@@ -12,16 +12,24 @@ import { BuilderSelect } from "./BuilderSelect.jsx";
 import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCALE, MIN_SCALE_STEPS, MAX_SCALE_STEPS, isStatic, optionAnswerValue, RATING_TYPES, RATING_RANGE_LABEL_KEYS } from "../../lib/fieldTypes.js";
 import { defaultLikertColumns, blankLikertColumns, MAX_LIKERT_COLUMNS } from "../../lib/likertScale.js";
 import { specialOptionsFor } from "../../lib/specialOptions.js";
+import { localizedStoredLabel } from "../../lib/i18n.js";
 import { aiApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { ValidationSettings } from "./ValidationSettings.jsx";
 
 // Helper to get localized value from an i18n object or plain string
 function getI18nValue(obj, lang, fallback = "") {
-  if (obj == null) return fallback;
+  // Defensa: un alta antigua guardó la etiqueta como objeto `{es: "…"}` en
+  // `label` (en vez de texto). Si el respaldo es ese objeto, se resuelve a su
+  // texto en vez de devolver el objeto (que React no sabe pintar).
+  const safeFallback =
+    fallback && typeof fallback === "object"
+      ? (fallback[lang] ?? fallback.es ?? fallback.en ?? "")
+      : fallback;
+  if (obj == null) return safeFallback;
   if (typeof obj === "string") return obj;
-  if (typeof obj === "object") return obj[lang] ?? obj.es ?? obj.en ?? fallback;
-  return fallback;
+  if (typeof obj === "object") return obj[lang] ?? obj.es ?? obj.en ?? safeFallback;
+  return safeFallback;
 }
 
 // Helper to set localized value in an i18n object
@@ -53,25 +61,32 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
           : o
       ),
     });
-  const addOption = () =>
+  // La opción nueva nace con `label` de texto (como las de `createField`) y el
+  // idioma activo en `label_i18n`. Guardar el objeto `{es: …}` en `label`
+  // rompía el lienzo: la fila se pintaba como hijo de React y este reventaba
+  // («Objects are not valid as a React child … keys {es}»).
+  const addOption = () => {
+    const text = `Option ${field.options.length + 1}`;
     set({
       options: [
         ...field.options,
         {
           id: uid("opt"),
-          label: { [activeLang]: `Option ${field.options.length + 1}` },
+          label: text,
+          label_i18n: { [activeLang]: text },
           value: "",
         },
       ],
     });
+  };
   const addOtherOption = (afterId) => {
     const afterIndex = field.options.findIndex((o) => o.id === afterId);
     if (afterIndex === -1) return;
+    const otherText = `${t("classificationScaleOtherDefaultLabel") || "Otro"} ${field.options.filter(o => o.isOther).length + 1}`;
     const newOption = {
       id: uid("opt"),
-      label: {
-        [activeLang]: `${t("classificationScaleOtherDefaultLabel") || "Otro"} ${field.options.filter(o => o.isOther).length + 1}`,
-      },
+      label: otherText,
+      label_i18n: { [activeLang]: otherText },
       value: "",
       isOther: true,
     };
@@ -219,6 +234,12 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
     );
   }
 
+  // La etiqueta visible se resuelve vía LanguageContext: si el texto guardado
+  // es el por defecto anterior a un renombre («Likert Matrix»), el input
+  // muestra el nombre vigente («Matriz de opciones») en vez del texto viejo.
+  const rawLabel = getI18nValue(field.label_i18n, activeLang, field.label);
+  const labelValue = rawLabel ? localizedStoredLabel(rawLabel, field.type, t) : rawLabel;
+
   return (
     <div className="space-y-4">
       <div>
@@ -226,7 +247,7 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
           <Label>{t("questionLabel")}</Label>
         </div>
         <Input
-          value={getI18nValue(field.label_i18n, activeLang, field.label)}
+          value={labelValue}
           onChange={(e) => {
             const val = e.target.value;
             const newLabelI18n = setI18nValue(field.label_i18n, activeLang, val);

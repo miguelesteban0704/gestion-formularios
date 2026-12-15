@@ -56,7 +56,7 @@ const FIELD_LABELS_DICTIONARY = {
     casillas: "Casillas",
     yes_no: "Sí / No",
     importancia: "Clasificación por Escala",
-    likert_matrix: "Matriz Likert",
+    likert_matrix: "Matriz de opciones",
 
     date: "Selector de fecha",
     rating: "Valoración",
@@ -98,7 +98,7 @@ const FIELD_LABELS_DICTIONARY = {
     casillas: "Checkboxes",
     yes_no: "Yes / No",
     importancia: "Classification by scale",
-    likert_matrix: "Likert Matrix",
+    likert_matrix: "Options Matrix",
 
     // Advanced
     date: "Date picker",

@@ -1,5 +1,72 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-15 — «Añadir opción» en Matriz de opciones reventaba el lienzo (etiqueta como objeto `{es}`)
+
+**Reporte del usuario:** en la configuración del campo Matriz de opciones, sección Afirmaciones, al hacer clic en «Añadir opción» la consola mostraba `Uncaught Error: Objects are not valid as a React child (found: object with keys {es})`.
+
+**Causa raíz:** `addOption` en `FieldSettings.jsx` creaba la opción con `label: { [activeLang]: "Option N" }` —un objeto i18n en el campo que en todo el sistema es el texto plano de la opción (así nacen en `createField` y así lo escribe el propio editor: `label` string + `label_i18n`). Al repintarse el lienzo, `FieldRenderer` resolvía la fila a ese objeto y `LikertMatrix` lo renderizaba como hijo (`{row.label}`), y React revienta ante un objeto. El alta gemela `addOtherOption` (importancia) tenía el mismo defecto. La regresión SSR reproduce el error exacto de consola, `keys {es}` incluido.
+
+**Cambio (solo frontend, 3 archivos + pruebas):**
+- `FieldSettings.jsx` — `addOption` y `addOtherOption` nacen con `label` de texto y `label_i18n: { [activeLang]: texto }` (misma forma que las columnas Likert). `getI18nValue` además resuelve un respaldo con forma de objeto a su texto, para que el input nunca reciba un objeto.
+- `FieldRenderer.jsx` — `pickI18n` resuelve un `fallback` con forma `{es}` a su texto: una opción ya guardada con la forma corrupta se pinta con su texto en lienzo, vista previa y publicado, en vez de reventar.
+- `classificationScale.js` — nuevo `optionLabelText` (texto o subtexto `es`/`en` del objeto) para los items de importancia y su opción condicional.
+- Regresiones: `qa/likert-matrix.test.js` (+2: contrato de forma del alta en ambos creadores y SSR real de `FieldRenderer` con una opción corrupta que se pinta con su texto) y `qa/classification-scale.test.js` (+1: `getClassificationScaleItems` resuelve la etiqueta-objeto).
+
+**Verificación:** rojo antes (3 fallos nuevos, con el mensaje exacto «Objects are not valid as a React child … keys {es}») · focalizado 40/40 en secuencial (`--test-concurrency=1`: los arneses SSR en paralelo agotan la memoria de este equipo; el archivo likert solo pasa 14/14) · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### 2026-12-15 — Panel del gestor: carga en paralelo (precarga + snapshot + carcasa) y hover del bento ≤300 ms
+
+**Reporte del usuario:** «necesito que optimices la carga del panel de gestión del gestor de formularios» y, sobre las cinco tarjetas del bento, «mejora la transición del hover, se siente demasiado lenta al entrar y salir».
+
+**Diagnóstico (sonda CDP temporal con sesión de gestor desechable —entidad/usuario/sesión creados y borrados tras verificar—, retirada):**
+- La restauración de sesión corría dos veces (doble montaje): `/me` dos veces seguidas y chequeos de sesión duplicados.
+- Cadena en serie: `/me` → montar el panel → recién ahí pedir la lista. Mientras tanto, `ProtectedRoute` tapaba todo con una pantalla de carga a pantalla completa.
+- `SessionAlert.checkSessions` pedía `/auth/sessions` dos veces al arrancar.
+- Hover del bento (`dashboard-nav-card`, «Aperture»): 340–820 ms por transición (tarjeta 420, haz 600, ticks 520, icono 480, título 620, dial 820, flecha 520…).
+
+**Cambio (solo frontend, 8 archivos + 2 pruebas):**
+- `src/lib/formsPrefetch.js` (nuevo) — precarga de la lista completa (`includeArchived`) EN PARALELO a `/me`, lanzada desde la restauración (`AuthContext`, camino F5 y `restoreWithToken` tras login). Lleva `__noLogout` (un token caducado en prueba no dispara el modal de expiración), se consume una sola vez (`consumePrefetchedForms`) y se descarta si el token cambia; al cerrar sesión/salir se limpia (`clearPrefetchedForms`).
+- `src/contexts/AuthContext.jsx` — guarda `restoreStartedRef`: la restauración corre una sola vez aunque haya doble montaje.
+- `src/hooks/useForms.js` — snapshot de la última lista buena por usuario+parámetros en `sessionStorage` (`formly_forms_cache_<userId>:…`): al montar pinta conteos/tarjetas al instante y la petición real (la precarga, si sigue viva) lo corrige. Cada carga buena reescribe el snapshot; sin snapshot, skeleton como antes. `formApi.list` admite `config` para pasar `__noLogout`.
+- `src/layouts/ProtectedRoute.jsx` — mientras la sesión se restaura devuelve `children`: se pinta la carcasa del layout en el primer frame y la espera queda dentro del contenido (`RoleRoute` sigue mostrando su `PageLoader` y las decisiones de redirección/rol esperan a la sesión igual que antes).
+- `src/components/auth/SessionAlert.jsx` — `inFlightRef`: las peticiones de sesiones concurrentes se comparten.
+- Hover (`src/index.css` bloque Aperture + `NavCard.jsx`): mismas curvas (`--ease-premium`/`--ease-spring`) y mismo diseño, duraciones cortadas — tarjeta e icono 240–260 ms, haz `--nc-beam` 260, ticks/aristas 260, satélite 240, título 220–280, dial `stroke-dashoffset` 300, flecha 260, decoración 200. La capa `.nc-layer-decor` quedó acotada con `.dashboard-nav-card .nc-layer-decor { transition-duration: 200ms }` porque la regla global de cards (`[class*="group-hover:scale"]`, 350 ms, sin capa) ganaba a la utilidad `duration-200`.
+- El script temporal de sonda `backend/qa/_panel-probe-setup.mjs` quedó versionado por accidente en `c00f2bf`; se retira del repo (el fixture de BD ya se limpió).
+
+**Verificación:** rojo antes (7 fallos) · focalizado 10/10 (`navcard-hover-speed` + `panel-load-fast` + `theme-switch-smooth`) y 7/7 en las dos primeras tras acotar la decorativa · sonda CDP con clics reales: `/me` y `/forms?includeArchived=true` UNA vez y en paralelo (mismo `responseEnd`, antes `/me` ×2 y lista en serie), `/auth/sessions` sin duplicar; duraciones de hover computadas ≤0,30 s en toda la tarjeta y gesto de salida asentado en 239 ms · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). `qa/dashboard-single-load.test.js` sigue 3/5 igual que en HEAD (espera `f.status === "published"` donde el código usa `isPublishedStatus`; ajeno). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### 2026-12-15 — La etiqueta heredada «Likert Matrix» ya no se ve: se resuelve al nombre del LanguageContext
+
+**Reporte del usuario:** «en el canvas del builder y en la etiqueta de pregunta sigue apareciendo el texto: Likert Matrix, corrigelo con el nuevo nombre integrado al LanguageContext».
+
+**Causa raíz:** el renombre anterior cambió el nombre visible para campos nuevos, pero los campos ya creados guardan `label: "Likert Matrix"` (la etiqueta por defecto con la que nacieron). Las detecciones de «etiqueta por defecto» comparan contra el nombre nuevo («Options Matrix» / «Matriz de opciones»), así que el texto viejo ya no casaba y salía crudo en el título de la tarjeta del lienzo, en la vista previa del canvas (`SortableField` → `FieldRenderer`), en el formulario publicado y en el input «Etiqueta de la pregunta» del panel.
+
+**Cambio (solo frontend, 4 archivos + prueba):**
+- `lib/i18n.js` — `KNOWN_LABEL_KEYS` gana `"likert matrix"` y `"matriz likert"` → `field_likert_matrix`: `localizedStoredLabel` resuelve ambos textos guardados al nombre vigente del LanguageContext en el idioma activo (y una etiqueta escrita por la persona nunca se toca, como hasta ahora).
+- `FieldRenderer.jsx` — nuevo `LEGACY_DEFAULT_LABELS = { likert_matrix: ["Likert Matrix", "Matriz Likert"] }`: `isSpecialDefault` también casa esas etiquetas y pinta `t("field_likert_matrix")`, así que vista previa, lienzo y publicado muestran «Matriz de opciones» / «Options Matrix».
+- `SortableField.jsx` — el título de la tarjeta y el `translatedField` de la vista previa pasan por `localizedStoredLabel(translateText(field.label), field.type, t)`.
+- `FieldSettings.jsx` — el input de la pregunta usa `labelValue` (la etiqueta resuelta vía `localizedStoredLabel`), así «Etiqueta de la pregunta» muestra el nombre actual; al editar, el texto nuevo se guarda como siempre.
+- Regresión `qa/likert-matrix.test.js` (+2): `localizedStoredLabel` resuelve «Likert Matrix»/«Matriz Likert» al diccionario sin tocar etiquetas de autor, y contrato fuente de renderer/lienzo/panel.
+
+**Alcance:** solo presentación. No se reescribe la etiqueta guardada en los formularios existentes (se resuelve al mostrarla); sin migración ni backend.
+
+**Verificación:** rojo antes (2 fallos) · focalizado 37/37 (`likert-matrix` + `classification-scale` + `conditional-fields` + `field-settings-editing-language`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### 2026-12-15 — La matriz Likert se llama «Matriz de opciones» (nombre en el LanguageContext)
+
+**Reporte del usuario:** «quiero que le cambies el nombre de Matriz Linkert a Matriz de opciones, integralo al LanguageContext».
+
+**Cambio (solo frontend, 4 archivos + prueba):** el nombre visible del campo pasa a **«Matriz de opciones»** / **«Options Matrix»**:
+- `LanguageContext.jsx` — las claves `likert_matrix` y `field_likert_matrix` llevan el nombre nuevo en ambos idiomas (es/en). De ahí lo leen el chip de tipo de las respuestas y la localización de la etiqueta por defecto (`localizedStoredLabel` compara contra `FIELD_DEFS[type].label` y traduce con `field_<type>`, sin tocar `lib/i18n.js`).
+- `FieldPalette.jsx` — sus diccionarios locales por tipo muestran el mismo nombre nuevo en es/en.
+- `fieldTypes.js` — la etiqueta por defecto del campo nuevo (`FIELD_DEFS.likert_matrix.label`) nace como «Matriz de opciones», mismo criterio que `importancia`.
+- `FieldRenderer.jsx` — el respaldo en inglés `DEFAULT_SPECIAL_LABELS` pasa a «Options Matrix».
+- Regresión `qa/likert-matrix.test.js` (+1): el diccionario y la paleta usan el nombre nuevo y ya no contienen «Matriz Likert»/«Likert Matrix» como texto visible.
+
+**Alcance:** solo el nombre visible. El tipo sigue siendo `likert_matrix`, el componente `LikertMatrix` y los comentarios internos hablan de la matriz Likert como técnica; sin migración ni backend (ningún formulario guardado cambia).
+
+**Verificación:** rojo antes (1 fallo, la aserción nueva) · focalizado 35/35 (`likert-matrix` + `classification-scale` + `conditional-fields` + `field-settings-editing-language`) · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
 ### 2026-12-15 — Fuera la sección «Idioma de edición» de la configuración de cada campo
 
 **Reporte del usuario:** «necesito que me quites de la configuracion de cada campo la seccion de Idioma de edición del builder».

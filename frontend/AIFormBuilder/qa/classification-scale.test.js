@@ -28,6 +28,22 @@ const field = {
   },
 };
 
+test("getClassificationScaleItems_resuelveUnaEtiquetaGuardadaComoObjeto", () => {
+  // Un alta antigua guardó `label: {es: "Otros 1"}` (objeto) en vez del texto:
+  // el item debe exponer el texto, o React revienta al pintarlo como hijo.
+  const items = getClassificationScaleItems(
+    {
+      ...field,
+      options: [
+        { id: "appointments", label: "Servicio de citas" },
+        { id: "other", label: { es: "Otros 1" }, isOther: true },
+      ],
+    },
+    {},
+  );
+  assert.equal(items.find((item) => item.id === "other").label, "Otros 1");
+});
+
 test("getClassificationScaleItems_showsConditionalOnlyWhenOtherSelected", () => {
   const hidden = getClassificationScaleItems(field, {});
   const visible = getClassificationScaleItems(field, { other: 2 });

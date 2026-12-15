@@ -91,7 +91,7 @@ export const FIELD_DEFS = {
   /* Matriz Likert: varias afirmaciones (las `options` de siempre, como filas)
      contra una misma escala de columnas (`likertColumns`). Una respuesta por
      fila: `{ [rowId]: columnValue }`. */
-  likert_matrix: { label: "Likert Matrix", icon: Rows3, group: "choice", hasOptions: true },
+  likert_matrix: { label: "Matriz de opciones", icon: Rows3, group: "choice", hasOptions: true },
 };
 
 export const FIELD_GROUPS = [

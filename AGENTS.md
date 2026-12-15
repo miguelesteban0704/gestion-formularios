@@ -4,6 +4,44 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### «Añadir opción» en Matriz de opciones ya no revienta el lienzo
+
+**Reporte:** al hacer clic en «Añadir opción» en Afirmaciones (Matriz de opciones), la consola mostraba `Objects are not valid as a React child (found: object with keys {es})`.
+
+**Causa raíz:** `addOption` (`FieldSettings.jsx`) creaba la opción con `label: { [activeLang]: "Option N" }`, un objeto en el campo que todo el sistema trata como texto; al pintar la fila en el lienzo, `LikertMatrix` lo renderizaba como hijo y React reventaba. El alta gemela `addOtherOption` (importancia) tenía el mismo defecto.
+
+**Cambio (solo frontend):** ambas altas nacen con `label` de texto + `label_i18n: { [activeLang]: texto }`; defensas ante datos ya guardados con la forma corrupta — `getI18nValue` (input del editor), `pickI18n` de `FieldRenderer` (lienzo/vista previa/publicado) y `optionLabelText` de `classificationScale.js` resuelven un respaldo `{es}` a su texto en vez de devolver el objeto. Regresiones: `qa/likert-matrix.test.js` (+2) y `qa/classification-scale.test.js` (+1).
+
+**Verificación:** rojo antes (reproduce el error exacto de consola) · focalizado 40/40 en secuencial (`--test-concurrency=1`; en paralelo los arneses SSR agotan memoria en este equipo) · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### Panel del gestor: carga en paralelo y hover del bento sin cámara lenta
+
+**Reporte:** el panel de gestión del gestor de formularios tarda en cargar, y la entrada/salida del hover de sus cinco tarjetas (Crear formulario, Plantillas, Todos los formularios, Borradores, Publicados) se siente demasiado lenta.
+
+**Diagnóstico (sonda CDP con sesión de gestor desechable, retirada tras verificar; el fixture de BD quedó limpio):** la restauración de sesión corría dos veces y pedía `/me` dos veces; la lista de formularios no empezaba hasta que `/me` terminaba (cadena en serie tras una pantalla de carga a pantalla completa); `SessionAlert` duplicaba `/auth/sessions`. En el hover, las transiciones del bento duraban 340–820 ms (tarjeta 420, haz 600, dial 820…).
+
+**Cambio (solo frontend):** precarga de la lista EN PARALELO a `/me` (`lib/formsPrefetch.js`: `__noLogout`, se consume una sola vez y se descarta si cambia el token); guarda `restoreStartedRef` contra la doble restauración; snapshot por usuario en `sessionStorage` (`formly_forms_cache_<userId>`) para pintar conteos y tarjetas al instante y corregir con la petición real; `ProtectedRoute` pinta la carcasa mientras la sesión se restaura (`RoleRoute` sigue esperando dentro del contenido); `SessionAlert` comparte la petición de sesiones en vuelo. Hover: todas las transiciones del bento ≤300 ms con la misma curva premium (tarjeta 240, haz 260, dial 300; la capa decorativa acotada a 200 ms frente a la regla global de cards que le imponía 350 ms). El script temporal `backend/qa/_panel-probe-setup.mjs` (versionado por accidente en `c00f2bf`) se retira del repo.
+
+**Verificación:** rojo antes (7) · focalizado 10/10 (`navcard-hover-speed` + `panel-load-fast` + `theme-switch-smooth`) y 7/7 tras acotar la decorativa · sonda CDP tras el cambio: `/me` y la lista UNA vez y en paralelo (mismo `responseEnd`), sesiones sin duplicar; hover computado ≤0,30 s y gesto de salida asentado en 239 ms · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). `dashboard-single-load` sigue 3/5 igual que en HEAD (espera `f.status === "published"`; ajeno a este cambio). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### La etiqueta heredada «Likert Matrix» ya no se ve en lienzo ni en la pregunta
+
+**Reporte:** en el canvas del builder y en la etiqueta de pregunta seguía apareciendo «Likert Matrix»; corregirlo con el nombre nuevo del LanguageContext.
+
+**Causa raíz:** los campos creados antes del renombre guardan `label: "Likert Matrix"`; al comparar contra el nombre nuevo («Options Matrix») ya no casaba como etiqueta por defecto y salía crudo.
+
+**Cambio (solo frontend):** `localizedStoredLabel` (`lib/i18n.js`) resuelve «Likert Matrix»/«Matriz Likert» a `field_likert_matrix` vía `KNOWN_LABEL_KEYS`; `FieldRenderer.jsx` suma `LEGACY_DEFAULT_LABELS` a la detección de etiqueta por defecto (vista previa, lienzo y publicado pintan `t("field_likert_matrix")`); `SortableField.jsx` resuelve el título de la tarjeta y el campo de vista previa con `localizedStoredLabel`; `FieldSettings.jsx` muestra en «Etiqueta de la pregunta» el valor ya resuelto (`labelValue`). Una etiqueta escrita por la persona no se toca. Sin reescribir lo guardado ni backend. Regresión en `qa/likert-matrix.test.js` (+2).
+
+**Verificación:** rojo antes · focalizado 37/37 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### La matriz Likert se llama «Matriz de opciones» (nombre en el LanguageContext)
+
+**Reporte:** cambiar el nombre de «Matriz Likert» a «Matriz de opciones», integrado en el LanguageContext.
+
+**Cambio (solo frontend):** el nombre visible del campo pasa a «Matriz de opciones» / «Options Matrix» — claves `likert_matrix` y `field_likert_matrix` del `LanguageContext.jsx` en ambos idiomas (de ahí lo leen el chip de tipo y la localización de la etiqueta por defecto), diccionarios de la paleta (`FieldPalette.jsx`), etiqueta por defecto del campo nuevo (`FIELD_DEFS.likert_matrix.label`, criterio `importancia`) y respaldo en inglés de `FieldRenderer.jsx`. Regresión en `qa/likert-matrix.test.js` (+1). Solo cambia el nombre visible: el tipo sigue `likert_matrix`, el componente `LikertMatrix`, sin migración ni backend.
+
+**Verificación:** rojo antes · focalizado 35/35 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:export` 126/126 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
 ### Fuera la sección «Idioma de edición» de la configuración de cada campo
 
 **Reporte:** quitar de la configuración de cada campo la sección «Idioma de edición» del builder.
