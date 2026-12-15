@@ -217,8 +217,8 @@ test("responseSectionHasNoFixedUiTextsOutsideLanguageContext", () => {
   assert.doesNotMatch(respDisplay, /return value \? "Yes"/, "responseDisplay localiza Sí/No con t(yes/no)");
   assert.doesNotMatch(sharedAnswerItem, /return value \? "Yes"/, "AnswerItem compartido tampoco fija el Sí/No");
   assert.doesNotMatch(src, /return value \? "Yes"/, "el answerDisplay integrado localiza Sí/No");
-  assert.match(src, /answerDisplay\(answer, t\)/, "el detalle pasa t al formatear la respuesta");
-  assert.match(sharedAnswerItem, /answerDisplay\(answer, t\)/, "el detalle por formulario pasa t al formatear");
+  assert.match(src, /answerDisplay\(answer, t, question, language\)/, "el detalle pasa t, la pregunta y el idioma al formatear la respuesta");
+  assert.match(sharedAnswerItem, /answerDisplay\(answer, t, question, language\)/, "el detalle por formulario pasa t, la pregunta y el idioma al formatear");
   assert.doesNotMatch(src, /Foto de /, "el Avatar integrado no fija el alt en español");
   assert.doesNotMatch(sharedAvatar, /Foto de /, "el Avatar compartido no fija el alt en español");
   assert.match(sharedAvatar, /t\("photoOf", \{ name \}\)/, "el alt usa la clave photoOf localizada");

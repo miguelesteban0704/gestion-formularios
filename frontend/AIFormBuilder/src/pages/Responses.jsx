@@ -269,7 +269,7 @@ export default function Responses() {
                         </td>
                         {extraCols.map((c) => (
                           <td key={c.id} className="hidden max-w-[12rem] truncate px-4 py-3 text-muted lg:table-cell">
-                            {formatValue(byId.get(c.id), t) || "—"}
+                            {formatValue(byId.get(c.id), t, c, language) || "—"}
                           </td>
                         ))}
                         <td className="hidden whitespace-nowrap px-4 py-3 text-muted sm:table-cell">
@@ -394,6 +394,6 @@ function shortUA(ua, t) {
   return [m?.[1], os].filter(Boolean).join(" · ") || (t ? t("unknownBrowser") : "Unknown");
 }
 
-function formatValue(a, t) {
-  return answerDisplay(a, t);
+function formatValue(a, t, question = null, language = null) {
+  return answerDisplay(a, t, question, language);
 }

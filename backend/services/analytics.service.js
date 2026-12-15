@@ -242,6 +242,33 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
         .map((a) => a.value)
         .filter((v) => v !== undefined && v !== null && v !== "");
 
+      /* Texto visible de una opción/fila en el idioma pedido, del dato más
+         específico al más general: traducción del formulario (`questions_i18n`
+         por id) → `label_i18n` de la propia opción → `label` como texto → el
+         respaldo heredado con forma de objeto (`{ es: … }`, que nunca debe
+         llegar a la pantalla como objeto) → `value` → id. Solo cuentan textos
+         no vacíos: un hueco en el idioma no tapa el respaldo en el otro. */
+      const textoLocalizado = (mapa) => {
+        if (!mapa || typeof mapa !== "object") return "";
+        for (const lang of [language, "es", "en"]) {
+          const texto = mapa[lang];
+          if (typeof texto === "string" && texto.trim()) return texto;
+        }
+        return "";
+      };
+      const textoOpcion = (opcion) => {
+        if (!opcion || typeof opcion !== "object") return "";
+        const porId = textoLocalizado(formI18n?.[q.id]?.options?.[opcion.id]?.label);
+        if (porId) return porId;
+        const propio = textoLocalizado(opcion.label_i18n);
+        if (propio) return propio;
+        if (typeof opcion.label === "string" && opcion.label.trim()) return opcion.label;
+        const comoObjeto = textoLocalizado(opcion.label);
+        if (comoObjeto) return comoObjeto;
+        if (typeof opcion.value === "string" && opcion.value.trim()) return opcion.value;
+        return "";
+      };
+
       const answered = values.length;
       /* Saltadas = envíos que VIERON la pregunta y no la contestaron. Sin
          snapshot en ningún envío, visibleCount queda en 0 y se cae al total
@@ -332,7 +359,7 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
           for (const [id, entrada] of Object.entries(valor)) {
             if (entrada === undefined || entrada === null || entrada === "") continue;
             const opcion = opciones.find((o) => o.id === id);
-            let etiqueta = opcion?.label ?? id;
+            let etiqueta = textoOpcion(opcion) || id;
             const textoAnidado =
               entrada !== null && typeof entrada === "object" && typeof entrada.otherText === "string"
                 ? entrada.otherText.trim()
@@ -382,8 +409,18 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
          media sobre la escala y el reparto por columna. Las columnas viajan
          ya en el idioma pedido para que pantalla y documento coincidan. */
       if (q.type === "likert_matrix") {
-        const textoColumna = (c) =>
-          c?.label_i18n?.[language] ?? c?.label_i18n?.es ?? c?.label_i18n?.en ?? c?.label ?? String(c?.value);
+        /* Texto de columna en el idioma: `label_i18n` no vacío → `label` de
+           texto (o su forma objeto heredada) → el número. Una columna en
+           blanco («Personalizada» sin escribir) se lee por su valor, como en
+           el formulario público, nunca como etiqueta vacía. */
+        const textoColumna = (c) => {
+          const localizado = textoLocalizado(c?.label_i18n);
+          if (localizado) return localizado;
+          if (typeof c?.label === "string" && c.label.trim()) return c.label;
+          const comoObjeto = textoLocalizado(c?.label);
+          if (comoObjeto) return comoObjeto;
+          return String(c?.value);
+        };
         let columns = (Array.isArray(q.likertColumns) ? q.likertColumns : [])
           .map((c) => ({ value: Number(c?.value), label: textoColumna(c) }))
           .filter((c) => Number.isFinite(c.value));
@@ -404,11 +441,11 @@ export function buildQuestionAnalytics(form, responses, language = "es") {
         let sumaTotal = 0;
         let puntuadasTotal = 0;
         const breakdown = (q.options || []).map((opcion) => {
-          let label = opcion?.label ?? opcion?.id ?? "";
-          const traducida =
-            formI18n?.[q.id]?.options?.[opcion?.id]?.label?.[language] ??
-            formI18n?.[q.id]?.options?.[opcion?.id]?.label?.es;
-          if (traducida) label = traducida;
+          /* La afirmación se nombra por su texto localizado (ver `textoOpcion`):
+             el id interno solo queda si la fila no trae ningún texto, y una
+             etiqueta guardada como objeto `{ es: … }` se resuelve a su texto
+             en vez de viajar como objeto a la pantalla. */
+          const label = textoOpcion(opcion) || opcion?.id || "";
           const tally = new Map(columns.map((c) => [c.value, 0]));
           let count = 0;
           let suma = 0;

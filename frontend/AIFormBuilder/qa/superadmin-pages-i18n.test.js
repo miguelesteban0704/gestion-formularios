@@ -234,7 +234,7 @@ test("inbox and response details localize fixed text while retaining submitted d
   assert.match(inboxPage, /t\("unknownBrowser"\)/);
 
   assert.match(answerItem, /localizedStoredLabel\(question\.label, question\.type, t\)/);
-  assert.match(answerItem, /answerDisplay\(answer, t\)/);
+  assert.match(answerItem, /answerDisplay\(answer, t, question, language\)/);
   assert.match(answerItem, /aria-label=\{t\("copyAnswer"\)\}/);
   assert.match(answerItem, /title=\{t\("copyAnswer"\)\}/);
   assert.doesNotMatch(answerItem, /No se pudo copiar/);

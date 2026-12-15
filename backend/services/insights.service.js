@@ -193,9 +193,35 @@ export function mergeInboxAnswers(stored = [], questions = []) {
   const asked = (Array.isArray(questions) ? questions : []).filter(
     (q) => q && q.id && !STATIC_FIELD_TYPES.includes(q.type),
   );
+  /* La Matriz de opciones y la Clasificación por escala guardan su respuesta
+     como un mapa `{ [idDeFila]: valor }`: hacen falta las filas (`options`) y,
+     en la matriz, las columnas (`likertColumns`) del formulario ACTUAL para
+     nombrar cada valor («afirmación: texto de la columna»). Sin adjuntarlas,
+     la bandeja solo puede mostrar la clave interna («opt_…: 3»). Los demás
+     tipos viajan tal cual están guardados, sin tocar la referencia. */
+  const withDefinition = (answer, q) => {
+    if (q.type === "likert_matrix") {
+      return {
+        ...answer,
+        options: Array.isArray(q.options) ? q.options : [],
+        likertColumns: Array.isArray(q.likertColumns) ? q.likertColumns : [],
+      };
+    }
+    if (q.type === "importancia") {
+      return {
+        ...answer,
+        options: Array.isArray(q.options) ? q.options : [],
+        ...(q.conditionalOption ? { conditionalOption: q.conditionalOption } : {}),
+      };
+    }
+    return answer;
+  };
   const merged = asked.map(
     (q) =>
-      byId.get(q.id) || { questionId: q.id, label: q.label, type: q.type, value: null },
+      withDefinition(
+        byId.get(q.id) || { questionId: q.id, label: q.label, type: q.type, value: null },
+        q,
+      ),
   );
   const askedIds = new Set(asked.map((q) => q.id));
   const orphans = list.filter((a) => a && !askedIds.has(a.questionId));
@@ -247,8 +273,13 @@ export async function getInbox(actorOrId, { search = "" } = {}) {
         if (Array.isArray(a.value)) {
           texts.push(...a.value.map(String));
         } else if (a.value !== null && a.value !== undefined) {
-          if (a.type === "importancia" && typeof a.value === "object" && !Array.isArray(a.value)) {
-            // Clasificación por escala: buscar en scores y en los textos «Otros» anidados
+          if (
+            (a.type === "importancia" || a.type === "likert_matrix") &&
+            typeof a.value === "object" &&
+            !Array.isArray(a.value)
+          ) {
+            // Mapas por fila: buscar en los valores (scores/columnas) y en los
+            // textos «Otros» anidados; String(objeto) sería «[object Object]».
             for (const row of Object.values(a.value)) {
               if (row !== null && typeof row === "object") {
                 if (row.otherText) texts.push(String(row.otherText));
