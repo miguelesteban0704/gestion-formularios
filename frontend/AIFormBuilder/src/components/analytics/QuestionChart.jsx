@@ -47,6 +47,30 @@ export function QuestionChart({ question, className }) {
      realmente esta pregunta, excluyendo a las que la dejaron en blanco. */
   const surveyTotal = Number(question.total) || 0;
 
+  /* Dato de la estrella del encabezado (presente en TODAS las tarjetas):
+     la puntuación media cuando la pregunta es numérica —`average` del
+     backend en ratings/número/Matriz; en Clasificación por escala se
+     pondera desde el desglose porque su payload no trae media global— y,
+     en el resto de tipos, el total de personas que respondieron la
+     pregunta. El tooltip explica cuál de los dos es en cada caso. */
+  const weightedAverage =
+    question.type === "importancia"
+      ? (() => {
+          const rows = (question.breakdown || []).filter(
+            (d) => Number(d.count) > 0 && d.averageScore != null,
+          );
+          const n = rows.reduce((s, d) => s + Number(d.count), 0);
+          if (!n) return null;
+          const sum = rows.reduce(
+            (s, d) => s + Number(d.averageScore) * Number(d.count),
+            0,
+          );
+          return Number((sum / n).toFixed(2));
+        })()
+      : null;
+  const starAverage = question.average != null ? question.average : weightedAverage;
+  const starValue = starAverage != null ? starAverage : surveyTotal;
+
   return (
     <ChartCard
       className={className}
@@ -54,12 +78,31 @@ export function QuestionChart({ question, className }) {
       title={title}
       subtitle={`${surveyTotal} ${(surveyTotal === 1 ? t("response") : t("responses")).toLowerCase()} · ${typeLabel}`}
       right={
-        question.average != null ? (
-          <div className="flex items-center gap-1.5 rounded-xl border border-amber-200/70 bg-amber-50 px-2.5 py-1.5 text-sm font-bold text-amber-600 shadow-sm dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300">
+        <Tooltip
+          side="top"
+          align="end"
+          maxWidth={240}
+          content={
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider opacity-60">
+                {t("scaleInfoTitle")}
+              </p>
+              <div className="flex gap-2 text-xs leading-snug">
+                <span className="w-8 shrink-0 text-right font-bold tabular-nums">
+                  {starValue}
+                </span>
+                <span className="opacity-90">
+                  {starAverage != null ? t("starAvgInfo") : t("starTotalInfo")}
+                </span>
+              </div>
+            </div>
+          }
+        >
+          <div className="flex cursor-help items-center gap-1.5 rounded-xl border border-amber-200/70 bg-amber-50 px-2.5 py-1.5 text-sm font-bold text-amber-600 shadow-sm dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-300">
             <Star className="h-3.5 w-3.5 fill-current" />
-            {question.average}
+            {starValue}
           </div>
-        ) : null
+        </Tooltip>
       }
     >
       <QuestionBody question={question} />
@@ -307,6 +350,7 @@ function LikertBreakdown({ question, skipped = 0 }) {
   const rows = (question.breakdown || []).filter((d) => Number(d.count) > 0);
   const columns = question.columns || [];
   const maxValue = columns.length ? Number(columns[columns.length - 1].value) || 5 : 5;
+  const minValue = columns.length ? Number(columns[0].value) || 1 : 1;
 
   const items = [...rows];
   if (skipped > 0) {
@@ -347,11 +391,61 @@ function LikertBreakdown({ question, skipped = 0 }) {
                   {d.label}
                 </span>
                 {!isSkipped && score != null && (
-                  <span className="pb-pill fn-pill">
-                    {score} / {maxValue}
-                  </span>
+                  <Tooltip
+                    side="top"
+                    align="end"
+                    maxWidth={240}
+                    className="shrink-0"
+                    content={
+                      <div className="space-y-1.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider opacity-60">
+                          {t("scaleInfoTitle")}
+                        </p>
+                        <div className="space-y-1 text-xs leading-snug">
+                          <div className="flex gap-2">
+                            <span className="w-8 shrink-0 text-right font-bold tabular-nums">
+                              {score}
+                            </span>
+                            <span className="opacity-90">{t("likertInfoAvg")}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <span className="w-8 shrink-0 text-right font-bold tabular-nums">
+                              / {maxValue}
+                            </span>
+                            <span className="opacity-90">{t("scaleInfoMax")}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <span className="w-8 shrink-0 text-right font-bold tabular-nums">
+                              {d.count}
+                            </span>
+                            <span className="opacity-90">{t("likertInfoCount")}</span>
+                          </div>
+                        </div>
+                        <p className="border-t border-slate-200/70 pt-1 text-[10px] opacity-60 dark:border-slate-600/50">
+                          {t("scaleInfoRange")}: {minValue}–{maxValue}
+                        </p>
+                      </div>
+                    }
+                  >
+                    <span className="pb-pill fn-pill cursor-help">
+                      {score} / {maxValue}
+                    </span>
+                  </Tooltip>
                 )}
-                <span className="pb-count">{d.count}</span>
+                <Tooltip
+                  side="top"
+                  align="end"
+                  maxWidth={200}
+                  className="shrink-0"
+                  content={
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold leading-none tabular-nums">{d.count}</p>
+                      <p className="text-xs leading-snug">{t("likertInfoCount")}</p>
+                    </div>
+                  }
+                >
+                  <span className="pb-count cursor-help">{d.count}</span>
+                </Tooltip>
               </div>
               <FluidTube segments={segments} index={i} />
             </div>

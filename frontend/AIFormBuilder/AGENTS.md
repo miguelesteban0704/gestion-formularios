@@ -1,5 +1,25 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-15 — Desglose de preguntas: radio de cápsula en filas de dos líneas, tooltips en la Matriz y estrella con tooltip en todas las tarjetas
+
+**Reporte del usuario:** tres no conformidades en el desglose de preguntas: (1) las respuestas de la pregunta Matriz de opciones se muestran en hover con forma rectangular —aplicar el border radius de las demás—; (2) aplicar a los datos de la Matriz los tooltips modernos de Clasificación por escala, con el significado de cada dato; (3) la estrella con número de la Matriz lleva tooltip con su significado, y ese diseño de estrella se aplica a todas las preguntas con el dato correcto de cada una.
+
+**Causas raíz:**
+1. **Rectangular en hover:** las filas de dos líneas (`ImportanciaBreakdown`/`LikertBreakdown`) llevan `className="fn-row qb-row2"` —sin `pb-row`—, y `.qb-row2` solo definía `padding`: el radio quedaba en 0 mientras `.pb-row` da 14px a las demás cápsulas (PrismBars, Funnel, destacados). En reposo el vidrio lo disimula; en hover, la inclinación 3D (`rotateX/rotateY`), el anillo de resplandor y el `::before` radial (que hereda el radio) hacen evidentes las esquinas rectas.
+2. **Sin tooltips en la Matriz:** `LikertBreakdown` pintaba la píldora «media / máximo» y el conteo como spans mudos; `ImportanciaBreakdown` ya los envuelve en el `Tooltip` de cristal con el significado (media, máximo, personas, rango).
+3. **Estrella muda y opcional:** el badge del encabezado (`question.average`) solo se renderizaba en ratings/número/Matriz (únicos tipos cuyo payload trae `average`; Clasificación por escala no la trae a nivel de pregunta) y sin tooltip.
+
+**Cambio (solo frontend):**
+- `src/components/analytics/PrismBars.css` — `.qb-row2` gana `border-radius: 14px` (el de `.pb-row`), con comentario del porqué. Corrige también las filas de Clasificación por escala, mismo defecto sin reportar.
+- `src/components/analytics/QuestionChart.jsx` — `LikertBreakdown` espeja los tooltips de `ImportanciaBreakdown`: píldora con descriptivo completo (media `likertInfoAvg`, máximo `scaleInfoMax`, personas `likertInfoCount`, rango `minValue–maxValue` desde `columns[0]`/última) y conteo con el tooltip compacto; disparadores con `cursor-help`.
+- `src/components/analytics/QuestionChart.jsx` — la estrella del encabezado se pinta SIEMPRE, envuelta en `Tooltip` (título `scaleInfoTitle` + número + significado). Dato por tipo: `question.average` si el backend lo manda (ratings/número/Matriz); en `importancia`, media ponderada desde el desglose (`Σ averageScore·count / Σ count`, 2 decimales —su payload no trae media global—); en el resto, `surveyTotal` (personas que respondieron la pregunta). Significado según el caso: `starAvgInfo`/`starTotalInfo`.
+- `src/contexts/LanguageContext.jsx` — claves nuevas es/en: `likertInfoAvg`, `likertInfoCount`, `starAvgInfo`, `starTotalInfo` (el resto reutiliza `scaleInfo*`).
+- Regresiones: +3 en `qa/question-breakdown-funnel-design.test.js` (radio 14px en ambas reglas, tooltips de la Matriz con rango desde columnas, estrella siempre visible —sin la puerta `question.average != null`— con tooltip y las 8 claves en ambos idiomas).
+
+**Alcance:** solo presentación en pantalla del desglose. Sin backend, sin datos nuevos (la media ponderada se calcula de lo que el desglose ya muestra), sin tocar exportaciones.
+
+**Verificación:** focalizado 45/45 secuencial (`question-breakdown-funnel-design` + `classification-scale` + `likert-matrix`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes: claves duplicadas históricas de LanguageContext) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin reinicio (basta recargar el frontend).
+
 ### 2026-12-15 — Matriz de opciones: las respuestas se leen como «afirmación: columna» en Bandeja, Estadísticas, Respuestas y CSV
 
 **Reporte del usuario:** en las estadísticas de un formulario, en la Bandeja de entrada (tarjetas y detalle) y en las respuestas por formulario, las respuestas de Matriz de opciones (`likert_matrix`) salían como claves internas crudas (`opt_mxoqwyt0_5: 3`, `opt_mxoqwyt0_6: 4`, `opt_mxot5ba6_1: 4`) en vez de mostrar el texto de la afirmación y de la columna en el idioma activo y en el orden del formulario. El CSV escribía `[object Object]`. Mismo defecto en Clasificación por escala (`importancia`: `o1: 4`).

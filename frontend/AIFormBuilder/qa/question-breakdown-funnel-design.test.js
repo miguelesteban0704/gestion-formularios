@@ -116,3 +116,46 @@ test("fluidTube_renderizaElAnchoExacto_porcentajeYSegmentos", async () => {
     await vite.close();
   }
 });
+
+test("filasDeDosLineas_tienenElRadioDeCapsulaDeLasDemas", () => {
+  // Las filas de Clasificación por escala y Matriz usan `fn-row qb-row2`
+  // sin la clase `pb-row`: nacían rectangulares (radio 0), apenas visible
+  // en reposo pero claro en hover con la inclinación 3D y el resplandor.
+  // `.qb-row2` lleva ahora el mismo radio que `.pb-row` (14px).
+  assert.match(prismBarsCss, /\.qb-row2 \{[^}]*border-radius: 14px/);
+  assert.match(prismBarsCss, /\.pb-row \{[^}]*border-radius: 14px/);
+});
+
+test("matriz_tooltipsComoClasificacionPorEscala", () => {
+  // La píldora (media/máximo) y el conteo de la Matriz llevan el mismo
+  // Tooltip moderno que Clasificación por escala, con el significado de
+  // cada dato de la fila (claves likertInfo* para la afirmación).
+  assert.match(questionChart, /t\("likertInfoAvg"\)/);
+  assert.match(questionChart, /t\("likertInfoCount"\)/);
+  assert.match(questionChart, /pb-pill fn-pill cursor-help/);
+  assert.match(questionChart, /pb-count cursor-help/);
+  // El rango del tooltip sale de las columnas de la matriz (primera y última).
+  assert.match(questionChart, /const minValue = columns\.length \? Number\(columns\[0\]\.value\)/);
+});
+
+test("estrellaDelEncabezado_siempreVisible_conTooltipYElDatoCorrecto", () => {
+  // Antes la estrella solo aparecía si el backend mandaba `average`
+  // (ratings/número/Matriz). Ahora aparece en todas las preguntas: media
+  // en las numéricas (ponderada en Clasificación por escala, cuyo payload
+  // no trae media global) y total de respuestas en el resto, siempre con
+  // el tooltip que explica el número.
+  assert.doesNotMatch(questionChart, /question\.average != null \? \(?\s*<div className="flex items-center gap-1\.5/);
+  assert.match(questionChart, /const starValue = starAverage != null \? starAverage : surveyTotal/);
+  assert.match(questionChart, /t\("starAvgInfo"\)/);
+  assert.match(questionChart, /t\("starTotalInfo"\)/);
+  assert.match(questionChart, /weightedAverage/);
+  const lang = read("src/contexts/LanguageContext.jsx");
+  assert.match(lang, /likertInfoAvg: "puntuación media de esta afirmación"/);
+  assert.match(lang, /likertInfoAvg: "average score of this statement"/);
+  assert.match(lang, /likertInfoCount: "personas valoraron esta afirmación"/);
+  assert.match(lang, /likertInfoCount: "respondents rated this statement"/);
+  assert.match(lang, /starAvgInfo: "puntuación media de todas las respuestas a esta pregunta"/);
+  assert.match(lang, /starAvgInfo: "average score of all the answers to this question"/);
+  assert.match(lang, /starTotalInfo: "personas que respondieron esta pregunta"/);
+  assert.match(lang, /starTotalInfo: "people who answered this question"/);
+});

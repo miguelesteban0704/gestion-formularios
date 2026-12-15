@@ -620,6 +620,11 @@
    a todo ancho — la afirmación/opción larga no se trunca a una columna. */
 .qb-row2 {
   padding: 10px 12px;
+  /* Mismo radio de cápsula que `.pb-row` (14px): estas filas no llevan la
+     clase `pb-row`, así que sin esta regla nacían rectangulares —visible
+     sobre todo en hover, con la inclinación 3D y el resplandor del borde—.
+     El `::before` de `.fn-row` hereda este radio para su brillo. */
+  border-radius: 14px;
 }
 .qb-row2 .qb-top {
   display: flex;

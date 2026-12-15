@@ -4,6 +4,20 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-15
 
+### Desglose de preguntas: radio de cápsula, tooltips en la Matriz y estrella en todas las tarjetas
+
+**Reporte:** tres no conformidades en el desglose de preguntas de las estadísticas de un formulario: (1) las filas de la Matriz de opciones se veían rectangulares en hover; (2) faltaban en la Matriz los tooltips modernos que Clasificación por escala ya tenía sobre sus datos; (3) la estrella con número del encabezado no llevaba tooltip y solo aparecía en algunas preguntas.
+
+**Causas raíz:** (1) las filas de dos líneas usan `fn-row qb-row2` sin la clase `pb-row`, y `.qb-row2` no definía `border-radius`: nacían con radio 0 (el resto de filas lo hereda de `.pb-row`, 14px); en reposo se disimula, en hover la inclinación 3D y el resplandor lo hacen evidente. (2) `LikertBreakdown` pintaba píldora y conteo sin `Tooltip`. (3) el badge solo se renderizaba con `question.average != null` (ratings/número/Matriz) y sin tooltip.
+
+**Cambio (solo frontend):**
+- `PrismBars.css` — `.qb-row2` gana `border-radius: 14px`, el mismo de `.pb-row`; el brillo `::before` de la fila hereda el radio. Aplica también a Clasificación por escala, que comparte la fila de dos líneas y tenía el mismo defecto sin reportar.
+- `QuestionChart.jsx` — `LikertBreakdown`: píldora «media / máximo» y conteo envueltos en el mismo `Tooltip` de `ImportanciaBreakdown` (título, media, máximo, personas, rango de las columnas), con claves nuevas `likertInfoAvg`/`likertInfoCount` es/en; el resto reutiliza `scaleInfo*`.
+- `QuestionChart.jsx` — la estrella del encabezado aparece en TODAS las tarjetas con su tooltip (título + número + significado, claves nuevas `starAvgInfo`/`starTotalInfo` es/en): puntuación media en numéricas (`average` del backend; ponderada desde el desglose en Clasificación por escala, cuyo payload no trae media global) y total de respuestas de la pregunta en el resto de tipos.
+- Regresiones: +3 en `qa/question-breakdown-funnel-design.test.js`.
+
+**Verificación:** focalizado 45/45 (`question-breakdown-funnel-design` + `classification-scale` + `likert-matrix`), secuencial · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
 ### Matriz de opciones: las respuestas ya se leen como texto en Bandeja, Estadísticas, Respuestas y CSV
 
 **Reporte:** en las estadísticas de un formulario, en la Bandeja de entrada (tarjetas y detalle) y en las respuestas por formulario, las respuestas de Matriz de opciones (`likert_matrix`) salían como claves internas crudas (`opt_mxoqwyt0_5: 3`, `opt_mxot5ba6_1: 4`) en vez de «afirmación: texto de columna»; el CSV escribía `[object Object]`.
