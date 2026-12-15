@@ -281,7 +281,7 @@ function RutaVieja() {
 }
 
 function DocumentTitle() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { t } = useLanguage();
   const { transition } = useAuth();
 
@@ -301,6 +301,7 @@ function DocumentTitle() {
     // traspaso con el IDP (overlay de login/logout y callback).
     applyDocumentTitle({
       pathname,
+      search,
       t,
       authPhase: transition.active
         ? transition.type
@@ -308,7 +309,7 @@ function DocumentTitle() {
           ? "callback"
           : null,
     });
-  }, [pathname, t, transition.active, transition.type]);
+  }, [pathname, search, t, transition.active, transition.type]);
 
   return null;
 }

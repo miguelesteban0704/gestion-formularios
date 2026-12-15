@@ -6,6 +6,7 @@ import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { Button } from "../ui/Button.jsx";
 import { SaField } from "./SuperAdminStage.jsx";
+import { AuthField } from "./AuthCard.jsx";
 
 const BTN_PREMIUM =
   "w-full justify-center shadow-glow transform-gpu transition-transform hover:scale-[1.02] active:scale-[0.98]";
@@ -24,15 +25,20 @@ const BTN_PREMIUM =
  * - `requireCode`: flujo «¿Olvidaste tu contraseña?», donde el usuario sí tiene
  *   que teclear el código que recibió.
  * - `initialCode`: código a rellenar, para el atajo de desarrollo.
+ * - `variant`: escenario que lo rodea. `"sa"` (defecto) usa los campos del
+ *   portal del super_admin (`SaField`); `"ac"` usa los de la puerta del gestor
+ *   (`AuthField`), los mismos que el login de entidad/formularios.
  */
 export default function SetPasswordForm({
   token,
+  variant = "sa",
   requireCode = false,
   initialCode = "",
   onSuccess,
   fallbackLabel,
   fallbackAction,
 }) {
+  const Field = variant === "ac" ? AuthField : SaField;
   const rt = useRoleT();
   const { language, t } = useLanguage();
   const es = language === "es";
@@ -40,12 +46,22 @@ export default function SetPasswordForm({
   const [code, setCode] = useState(initialCode || token || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  /* La validación de «Confirmar nueva contraseña» solo se activa cuando se
+     escribe (o pega) en ESE campo. Antes dependía de que hubiera texto en el
+     primero, así que el aviso saltaba en cuanto se tecleaba la contraseña. */
+  const [confirmTouched, setConfirmTouched] = useState(false);
   const [codeError, setCodeError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const codeOk = !requireCode || /^\d{6}$/.test(code.trim());
-  const passwordsMatch = password.length >= 8 && password === confirmPassword;
-  const ready = codeOk && passwordsMatch;
+  /* «Coinciden» es igualdad pura. La longitud mínima es otra comprobación —
+     la que habilita el botón — y no debe entrar en el emparejamiento: con
+     ella dentro, dos contraseñas idénticas pero cortas enseñaban el aviso de
+     «no coinciden» aunque sí coincidían. */
+  const passwordsMatch = password === confirmPassword;
+  const passwordsLongEnough = password.length >= 8;
+  const ready = codeOk && passwordsLongEnough && passwordsMatch;
+  const showMismatch = confirmTouched && confirmPassword.length > 0 && !passwordsMatch;
 
   /* Sanitiza el código a dígitos puros (el correo puede traer "123 456" o
      "123-456") y limita a 6. */
@@ -63,6 +79,13 @@ export default function SetPasswordForm({
     setCode(value);
     validateCode(value);
   };
+
+  const handleConfirmChange = (event) => {
+    setConfirmPassword(event.target.value);
+    setConfirmTouched(true);
+  };
+
+  const handleConfirmPaste = () => setConfirmTouched(true);
 
   const handleCodePaste = (event) => {
     event.preventDefault();
@@ -88,6 +111,7 @@ export default function SetPasswordForm({
       toast.success(t("accessPasswordSaved"));
       setPassword("");
       setConfirmPassword("");
+      setConfirmTouched(false);
       setCode("");
       setCodeError("");
       /* `localReset` devuelve la puerta vigente del usuario: se le lleva allí a
@@ -108,7 +132,7 @@ export default function SetPasswordForm({
   return (
     <form noValidate onSubmit={submit} className="space-y-3">
       {requireCode && (
-        <SaField
+        <Field
           label={t("authRecoveryCodeLabel")}
           icon={codeOk && code.trim().length === 6 ? Check : Hash}
           valid={codeOk && code.trim().length === 6 && !codeError}
@@ -123,7 +147,7 @@ export default function SetPasswordForm({
           error={codeError}
         />
       )}
-      <SaField
+      <Field
         label={rt("password")}
         icon={KeyRound}
         type="password"
@@ -134,17 +158,18 @@ export default function SetPasswordForm({
         autoComplete="new-password"
         placeholder="••••••••"
       />
-      <SaField
+      <Field
         label={t("confirmPassword")}
         icon={KeyRound}
         type="password"
         value={confirmPassword}
-        onChange={(event) => setConfirmPassword(event.target.value)}
+        onChange={handleConfirmChange}
+        onPaste={handleConfirmPaste}
         required
         minLength={8}
         autoComplete="new-password"
         placeholder="••••••••"
-        error={password.length > 0 && !passwordsMatch ? t("passwordsDontMatch") : undefined}
+        error={showMismatch ? t("passwordsDontMatch") : undefined}
       />
       <Button type="submit" loading={busy} disabled={!ready} className={BTN_PREMIUM}>
         <KeyRound className="h-4 w-4" strokeWidth={1.5} />

@@ -1,4 +1,5 @@
 import { query } from "../config/db.js";
+import { deriveUsernameBase, uniqueUsernameCandidate } from "../utils/username.js";
 
 function mapUser(row) {
   if (!row) return null;
@@ -51,6 +52,16 @@ export async function findUserByAccessUrlId(accessUrlId) {
   return mapUser(rows[0]);
 }
 
+/** Todas las cuentas vinculadas a una URL (la unicidad URL ↔ usuario se valida sin atajos). */
+export async function findUsersByAccessUrlId(accessUrlId) {
+  if (!accessUrlId) return [];
+  const { rows } = await query(
+    `SELECT * FROM users WHERE access_url_id = $1 ORDER BY name`,
+    [accessUrlId],
+  );
+  return rows.map(mapUser);
+}
+
 /**
  * Contexto de identidad de una cuenta para `/auth/me`: la entidad vinculada
  * (id/code/name) y el slug de su URL de acceso. `mapUser` no los trae porque
@@ -60,7 +71,7 @@ export async function findUserByAccessUrlId(accessUrlId) {
 export async function findUserEntityContext(userId) {
   const { rows } = await query(
     `SELECT e.id AS entity_id, e.code AS entity_code, e.name AS entity_name,
-            au.slug AS access_slug
+            au.slug AS access_slug, u.role AS role, u.username AS username
      FROM users u
      LEFT JOIN entities e ON e.id = u.entity_id
      LEFT JOIN access_urls au ON au.id = u.access_url_id
@@ -68,12 +79,14 @@ export async function findUserEntityContext(userId) {
     [userId],
   );
   const row = rows[0];
-  if (!row) return { entity: null, accessUrlSlug: null };
+  if (!row) return { entity: null, accessUrlSlug: null, role: null };
   return {
     entity: row.entity_id
       ? { _id: row.entity_id, code: row.entity_code, name: row.entity_name }
       : null,
     accessUrlSlug: row.access_slug || null,
+    role: row.role || null,
+    username: row.username || null,
   };
 }
 
@@ -202,14 +215,34 @@ export async function findEntityAdminByEntity(entityId, excludeUserId = null) {
   return mapUser(rows[0]);
 }
 
+export async function findUserByUsername(username) {
+  const value = String(username || "").trim();
+  if (!value) return null;
+  const { rows } = await query(
+    `SELECT * FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+    [value],
+  );
+  return mapUser(rows[0]);
+}
+
 export async function createLocalUser({ name, email, username, passwordHash, role, entityId, accessUrlId, mustChangePassword = false, tempPasswordExpiresAt = null }) {
+  // Toda cuenta local nace CON usuario: el explícito del alta o, si no viene,
+  // uno derivado del correo (único). Sin esto, el acceso «Correo o usuario»
+  // solo admitía el correo en las cuentas sin username.
+  let resolvedUsername = username ? String(username).toLowerCase() : null;
+  if (!resolvedUsername) {
+    resolvedUsername = await uniqueUsernameCandidate(
+      deriveUsernameBase(email),
+      async (candidate) => !!(await findUserByUsername(candidate)),
+    );
+  }
   const { rows } = await query(
     `INSERT INTO users (name, email, username, password_hash, password_set_at, role, entity_id, access_url_id, avatar_color, must_change_password, temp_password_expires_at)
      VALUES ($1, $2, $3, $4, now(), $5, $6, $7, '#0c8b7c', $8, $9) RETURNING *`,
     [
       name,
       String(email).toLowerCase(),
-      username ? String(username).toLowerCase() : null,
+      resolvedUsername,
       passwordHash,
       role,
       entityId || null,

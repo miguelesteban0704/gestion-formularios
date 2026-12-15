@@ -1,5 +1,54 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-15 — NotificationBell: el menú de notificaciones ya es opaco (detrás no se ve nada)
+
+**Reporte del usuario:** «necesito que revises el nuevo diseño del NotificationBell, actualmente se ve muy transparente, quiero que elimines esa transparencia, quiero que detras del menu de notificaciones no se vea nada detras».
+
+**Causa raíz:** el panel `.nb-panel` se pintaba con `--nb-glass: rgba(255,255,255,0.8)` en claro / `rgba(18,22,33,0.82)` en oscuro más `backdrop-filter: blur(28px) saturate(1.6)` — el efecto cristal dejaba ver (desenfocada) la página detrás. La cabecera pegajosa de grupo (`.nb-group`) agravaba el scroll: su degradado a `transparent` dejaba traslucir las notificaciones que pasaban por debajo al desplazar la lista.
+
+**Cambio (solo frontend, las DOS copias de estilos + comentario del JSX):** el bloque `nb-*` vive duplicado en `src/components/notifications/NotificationBell.css` (el que importa el componente) y en `src/index.css` (el global de `main.jsx`), así que el arreglo va en ambas o una seguiría transparentando según el orden de carga.
+- `--nb-glass` y `--nb-glass-solid` pasan a `var(--color-surface, #ffffff)` en claro y `var(--color-surface, #12151d)` en oscuro: la superficie sólida del sistema, alfa 1 en ambos temas. `--color-surface` ya era el token del anillo del badge, así que el panel queda alineado con el resto de superficies.
+- `.nb-panel` pierde el `backdrop-filter` (con fondo opaco no aporta nada y era el efecto cristal) y conserva su sombra/borde/animación de entrada intactos.
+- `.nb-group` pasa de `linear-gradient(180deg, var(--nb-glass-solid) 65%, transparent)` a `background: var(--nb-glass-solid)`: fondo sólido, las notificaciones ya no se traslucen al hacer scroll bajo la cabecera del día.
+- La aurora de marca (`.nb-aurora`) y el resto de tintes internos (`color-mix … transparent` de hover/segmentado) no se tocan: van *sobre* el panel ya opaco, no dejan ver la página. La campana (`.nb-btn`) tampoco cambia: el reporte es del menú, no del botón.
+- Regresión: `qa/notification-bell-opaque.test.js` (2) — en ambas hojas, los 4 tokens `--nb-glass`/`--nb-glass-solid` (claro+oscuro) sin `rgba` y saliendo de `--color-surface`, `.nb-panel` con `background: var(--nb-glass)` y sin `backdrop-filter`, y `.nb-group` sólido sin `transparent`.
+
+**Verificación:** rojo antes (2 fallos: «rgba(255, 255, 255, 0.8) no debe ser translúcido» en ambas hojas) · focalizado 2/2 · `tsc` 0 · `oxlint` 0 errores en el tocado (2 warnings preexistentes de efectos en `NotificationBell.jsx`) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### 2026-12-15 — PremiumDatePicker: «Confirmar» se habilita al completar fecha y hora
+
+**Reporte del usuario:** «una vez se termine de seleccionar la fecha y la hora el botón de Confirmar se habilite y al dar click en el campo se vea reflejado tanto la fecha como la hora, modifica esto en el nuevo diseño y actualización en PremiumDatePicker.jsx».
+
+**Diagnóstico (sonda CDP temporal con clics reales de ratón, retirada tras verificar):** sobre `PremiumDateField`, `FormView` real y la vista previa dentro del `Modal` (escritorio y viewport estrecho ≤700 px), el flujo normal —clic en un día del mes en curso → Confirmar habilitado → ruedas de hora → confirmar → el trigger muestra fecha larga + pastilla— ya funcionaba. Las trampas reales del diseño eran otras dos:
+1. **Días del mes vecino muertos.** Se pintaban `disabled={!currentMonth}`: clicarlos no fijaba `selected`, así que «Confirmar» (`disabled={!selected}`) nunca se habilitaba aunque visualmente pareciera elegido.
+2. **La sincronización con el padre pisaba la elección en curso.** Dos `useEffect` copiaban `valueDate`/`parsed.time` a `selected`/`time` sin mirar si el diálogo estaba abierto; un re-render del padre a mitad de elección (típico de la vista previa del builder) borraba lo recién elegido y Confirmar volvía a deshabilitarse.
+
+**Cambio (solo frontend, `src/components/ui/PremiumDatePicker.jsx`):**
+- Nuevo `canConfirm` (línea ~421): `!!selected && (!withTime || (!!time && !isNaN(time.h) && !isNaN(time.m)))`. El pie usa `disabled={!canConfirm}` y `onClick={() => canConfirm && commit(selected)}`; `commit` ya emitía `formatDateTimeISO(d, t)` y el trigger ya pintaba fecha larga + pastilla de hora, así que al confirmar ambos valores se reflejan en el campo, también al reabrir con un valor guardado (la sincronización al cerrar siembra `selected`/`time` desde `parsed`).
+- `pickDay` concentra la elección: fija `selected`; sin hora confirma al instante como antes; con hora y día de otro mes, `goTo(d)` lleva la vista a ese mes.
+- Los días vecinos pierden el `disabled` (el atributo y el `currentMonth &&` del hover): son clicables, eligen su fecha y navegan. Su estilo atenuado (`pdp-day--out`) se conserva.
+- Guardas en los efectos de sincronización: fecha `if (open) return;` y hora `if (!open && pH != null)`, con `open` en las dependencias. Con el diálogo cerrado el comportamiento es idéntico al anterior.
+- Regresión: `qa/premium-datetime-with-time.test.js` gana `confirmarSeHabilitaConFechaElegidaYLosDiasVecinosNoSonClicMuerto` (contrato fuente de `canConfirm`, ausencia del `disabled` vecino y presencia de ambas guardas).
+
+**Verificación:** rojo antes (1 fallo, la prueba nueva) · sonda CDP tras el arreglo: clic en el día vecino «1 de enero de 2027» → vista pasa a enero y Confirmar habilitado → ruedas 9:45 → confirmar → el campo muestra «Viernes 1 de enero de 2027 · 09:45»; flujo normal (día 20, hora primero, scrolls después) intacto · focalizado 12/12 (`premium-datetime-with-time` + `time-field-retired` + `date-only`) y 22/22 (`conditional-fields` + `classification-scale`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### 2026-12-14 — PremiumDatePicker: la hora (`withTime`) queda conectada (alcance corregido el 2026-12-15)
+
+> **Corrección de alcance (2026-12-15):** la nota «el campo `date` no gana hora» de esta entrada quedó superseded: el usuario activó `withTime = true` por defecto en el picker y pidió la hora en el campo de fecha. El arreglo fue en el wrapper, no en `FieldRenderer` — detalle en la entrada 2026-12-15 del registro raíz y en `PremiumDateTime.jsx` (default `withTime = true`; solo `withTime={false}` apaga la hora; las respuestas nuevas emiten `"YYYY-MM-DDTHH:mm"` y los valores solo-fecha antiguos se siguen leyendo vía `parseValue`).
+
+**Reporte del usuario:** hizo modificaciones en `PremiumDatePicker.jsx` para incorporar la modificación de la hora y avisa de que, para activarla, se inserta `<PremiumDatePicker withTime value={v} onChange={setV} language="es" />`.
+
+**Estado encontrado:** la implementación ya estaba en el picker (sin commitear): prop `withTime = false` con pestañas «Fecha | Hora», ruedas de horas/minutos con imán, lectura digital con AM/PM en 12 h (en inglés; en español 24 h), atajos rápidos y emisión `"YYYY-MM-DDTHH:mm"` (hora local de pared, el formato de `<input type="datetime-local">`); un valor antiguo solo-fecha se sigue leyendo y la hora se completa al confirmar. Pero **nadie la activaba**: el wrapper `PremiumDateTime.jsx` ni aceptaba la prop, y el único `datetime-local` nativo seguía en `FormLifecycleSettings.tsx` (fecha de caducidad).
+
+**Cambio (solo frontend, 2 archivos + prueba):**
+- `src/components/ui/PremiumDateTime.jsx` — `PremiumDateField` acepta `withTime = false` y lo reenvía al picker (`withTime={showTime}`); `type="datetime"` también lo activa. Sin la prop, `type="date"` emite solo la fecha como siempre y `type="time"` sigue en el `PremiumTimePicker`.
+- `src/components/forms/FormLifecycleSettings.tsx` — la «Fecha de caducidad» deja el `<input type="datetime-local">` nativo y pasa a `<PremiumDatePicker withTime value={values.expiresAt ?? ""} onChange={(v) => setValues({ ...values, expiresAt: v })} language="es" />` (el snippet del usuario); el valor sigue viajando en `expiresAt` con el mismo formato. Nota: hoy ningún módulo de la app importa este componente (queda como pieza lista para montar); el `qa:brand` lo reporta como «sin alcanzar».
+- `qa/premium-datetime-with-time.test.js` (nuevo) — contrato del picker, reenvío del wrapper, caducidad sin `datetime-local`, el campo `date` de `FieldRenderer` intacto, y render SSR real: con `withTime` el trigger anuncia «Seleccionar fecha y hora» y muestra la pastilla `15:30`; sin él, ni título ni pastilla.
+
+**Alcance:** el campo `date` del builder/formulario público **no** gana hora (eso cambiaría el formato de todas las respuestas de fecha existentes a datetime); queda a un paso si se pide: `withTime` en su caso de `FieldRenderer` o `type="datetime"` en `PremiumDateField`. Sin cambios de backend: no requiere reinicio.
+
+**Verificación:** rojo antes del cambio (2 fallos: wrapper y lifecycle) · focalizado 11/11 (nueva + `time-field-retired` + `date-only`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline).
+
 ### 2026-12-14 — Auditoría: «Reconectar» recarga la Bitácora completa; el SSE ya trae el Actor
 
 **Reporte del usuario:** en la página de Auditoría del superadmin, al gestionar algún elemento la tabla se actualiza pero en la columna Actor sale «Usuario no identificado / Sistema» y solo se corrige recargando la página; el botón Reconectar no cambia nada. Pide que Reconectar recargue la tabla de Bitácora completa como si se cargara la página, pero cargando **solo la tabla**.

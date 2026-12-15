@@ -1,11 +1,23 @@
-import { useEffect, useState } from "react";
-import { Bell, CheckCheck, FilePlus2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Bell, CheckCheck, ChevronRight, Clock3, FilePlus2, Sparkles } from "lucide-react";
 import { notificationApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 import { cn } from "../../lib/utils.js";
 import { builderPath, siteBuilderPath } from "../../lib/routes.js";
 import { isGuest } from "../../lib/roles.js";
+import "./NotificationBell.css";
+
+/* ────────────────────────────────────────────────────────────────────────
+   NotificationBell — concepto «Aurora Glass».
+   Campana: cápsula de cristal que se ilumina cuando hay pendientes, con badge
+   de gradiente y halo, y un «campanazo» cuando llega una notificación nueva.
+   Panel: fondo sólido opaco (detrás no se ve nada) con aurora de marca, filtro Todas / Sin leer,
+   notificaciones agrupadas por día con tiempo relativo y estado vacío propio.
+   Estilos en `NotificationBell.css` (prefijo `nb-`): solo tokens de marca,
+   claro/oscuro y `prefers-reduced-motion`.
+   La lógica (polling cada 15 s, marcar leídas, destino según rol) no cambia.
+   ──────────────────────────────────────────────────────────────────────── */
 
 function formatNotificationDate(value, language) {
   return new Intl.DateTimeFormat(language === "es" ? "es-CU" : "en-US", {
@@ -14,21 +26,103 @@ function formatNotificationDate(value, language) {
   }).format(new Date(value));
 }
 
+/* «hace 5 min», «ayer»… (mismo criterio en es y en). Pasada una semana, fecha corta. */
+function relativeTime(value, language, nowLabel) {
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return "";
+  const s = Math.round((d.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(s);
+  if (abs < 45) return nowLabel;
+  const loc = language === "es" ? "es" : "en";
+  const rtf = new Intl.RelativeTimeFormat(loc, { numeric: "auto", style: "narrow" });
+  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (abs < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  if (abs < 604800) return rtf.format(Math.round(s / 86400), "day");
+  return new Intl.DateTimeFormat(loc, { day: "numeric", month: "short" }).format(d);
+}
+
+const isoOf = (value) => {
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? undefined : d.toISOString();
+};
+
+/* Día natural al que pertenece la notificación (hora local). */
+function bucketOf(value) {
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return "earlier";
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(new Date()) - startOf(d)) / 86400000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 7 ? "week" : "earlier";
+}
+
+/* Estado vacío: campana con ondas y destellos (decorativo, aria-hidden). */
+function EmptyArt() {
+  return (
+    <span className="nb-empty-art" aria-hidden="true">
+      <span className="nb-ripple" />
+      <span className="nb-ripple nb-ripple--2" />
+      <Bell className="nb-empty-bell" strokeWidth={1.6} />
+      <Sparkles className="nb-spark nb-spark--1" strokeWidth={2} />
+      <Sparkles className="nb-spark nb-spark--2" strokeWidth={2} />
+    </span>
+  );
+}
+
 export function NotificationBell() {
   const { isAuthenticated, user } = useAuth();
   const { t, language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("all"); // "all" | "unread"
+  const [ringing, setRinging] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const rootRef = useRef(null);
+  const btnRef = useRef(null);
+  const firstLoad = useRef(true);
+  const prevUnread = useRef(null);
 
   /* El invitado construye en el sitio: su notificación abre
      `/constructor/<id>`, nunca una URL del panel. */
   const enElSitio = !user || isGuest(user);
 
+  /* Textos propios de este componente con ternarios inline (como `NotFound`),
+     para no tocar el diccionario global. */
+  const es = String(language).startsWith("es");
+  const txt = es
+    ? {
+        all: "Todas",
+        unread: "Sin leer",
+        now: "ahora",
+        today: "Hoy",
+        yesterday: "Ayer",
+        week: "Esta semana",
+        earlier: "Anteriores",
+        allClear: "Todo al día",
+        emptyTitle: "Nada por aquí",
+        noUnread: "No tienes notificaciones sin leer.",
+      }
+    : {
+        all: "All",
+        unread: "Unread",
+        now: "now",
+        today: "Today",
+        yesterday: "Yesterday",
+        week: "This week",
+        earlier: "Earlier",
+        allClear: "All caught up",
+        emptyTitle: "Nothing here yet",
+        noUnread: "You have no unread notifications.",
+      };
+
   const load = async () => {
     if (!isAuthenticated) return;
     try {
       const data = await notificationApi.list();
+      /* La primera carga no «suena»: solo las notificaciones que llegan después. */
+      if (firstLoad.current) {
+        firstLoad.current = false;
+        prevUnread.current = data.unreadCount;
+      }
       setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
     } catch {
@@ -41,6 +135,36 @@ export function NotificationBell() {
     const timer = window.setInterval(load, 15000);
     return () => window.clearInterval(timer);
   }, [isAuthenticated]);
+
+  /* Campanazo cuando sube el número de no leídas. */
+  useEffect(() => {
+    const prev = prevUnread.current;
+    prevUnread.current = unreadCount;
+    if (prev == null || unreadCount <= prev) return undefined;
+    setRinging(true);
+    const timer = window.setTimeout(() => setRinging(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [unreadCount]);
+
+  /* Cierre con Escape y al pulsar fuera (el panel antes solo se cerraba con la campana). */
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const markAllRead = async () => {
     await notificationApi.markAllRead();
@@ -59,55 +183,138 @@ export function NotificationBell() {
     }
   };
 
+  const toggle = () => {
+    setTab("all");
+    setOpen((value) => !value);
+  };
+
+  const visible = useMemo(
+    () => (tab === "unread" ? notifications.filter((n) => !n.isRead) : notifications),
+    [notifications, tab],
+  );
+
+  /* Grupos por día, respetando el orden que manda el servidor. */
+  const groups = useMemo(() => {
+    const out = [];
+    visible.forEach((n) => {
+      const key = bucketOf(n.createdAt);
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.items.push(n);
+      else out.push({ key, items: [n] });
+    });
+    return out;
+  }, [visible]);
+
   if (!isAuthenticated) return null;
 
+  const label = unreadCount > 0 ? `${t("notifications")}, ${unreadCount} ${t("unreadNotifications")}` : t("notifications");
+  let rowIndex = 0;
+
   return (
-    <div className="relative">
+    <div ref={rootRef} className="nb-root">
       <button
-        onClick={() => setOpen((value) => !value)}
-        className="relative grid h-11 w-11 place-items-center rounded-2xl border border-transparent text-ink-muted transition-all hover:border-brand-300 hover:bg-surface-2 hover:text-ink"
-        aria-label={t("notifications")}
+        ref={btnRef}
+        type="button"
+        onClick={toggle}
+        className="nb-btn"
+        data-unread={unreadCount > 0 ? "true" : undefined}
+        data-ringing={ringing ? "true" : undefined}
+        aria-label={label}
+        aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className="nb-bell" strokeWidth={1.9} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-on-brand-500 ring-2 ring-surface">
+          <span className="nb-badge" key={unreadCount} aria-hidden="true">
+            <span className="nb-badge-ping" />
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-[4.5rem] z-[var(--z-dropdown)] origin-top overflow-hidden rounded-2xl border border-white/70 bg-white/85 shadow-pop backdrop-blur-2xl animate-scale-in dark:border-white/10 dark:bg-[#141821]/88 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(23rem,calc(100vw-2rem))]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/20" />
-          <div className="flex items-center justify-between border-b border-slate-900/5 px-4 py-3 dark:border-white/5">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">{t("notifications")}</h2>
-              <p className="text-xs text-ink-muted">{unreadCount} {t("unreadNotifications")}</p>
+        <div className="nb-panel" role="dialog" aria-label={t("notifications")}>
+          <div className="nb-aurora" aria-hidden="true" />
+
+          <div className="nb-head">
+            <div className="nb-head-txt">
+              <h2 className="nb-h">{t("notifications")}</h2>
+              <p className="nb-sub" aria-live="polite">
+                {unreadCount > 0 && <span className="nb-live" aria-hidden="true" />}
+                {unreadCount} {t("unreadNotifications")}
+              </p>
             </div>
-            <button onClick={markAllRead} className="flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline">
-              <CheckCheck className="h-3.5 w-3.5" /> {t("markAllRead")}
+            <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className="nb-mark">
+              <CheckCheck strokeWidth={2.2} aria-hidden="true" /> {t("markAllRead")}
             </button>
           </div>
-          <div className="max-h-[22rem] overflow-y-auto">
-            {notifications.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-ink-muted">{t("noNotifications")}</p>
-            ) : notifications.map((notification) => (
+
+          <div className="nb-seg" role="tablist" data-tab={tab}>
+            {[
+              { id: "all", text: txt.all, n: notifications.length },
+              { id: "unread", text: txt.unread, n: unreadCount },
+            ].map((item) => (
               <button
-                key={notification.id}
-                onClick={() => openNotification(notification)}
-                className={cn("flex w-full gap-3 border-b border-slate-900/5 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-slate-900/5 dark:border-white/5 dark:hover:bg-white/5", !notification.isRead && "bg-brand-50/60 dark:bg-brand-900/10")}
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                className="nb-seg-btn"
+                onClick={() => setTab(item.id)}
               >
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200">
-                  <FilePlus2 className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-ink">{notification.title}</span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">{notification.description}</span>
-                  <span className="mt-1 block text-[10px] text-ink-muted">{formatNotificationDate(notification.createdAt, language)}</span>
-                </span>
+                {item.text}
+                <span className="nb-seg-n">{item.n > 99 ? "99+" : item.n}</span>
               </button>
             ))}
+          </div>
+
+          <div className="nb-list">
+            {visible.length === 0 ? (
+              <div className="nb-empty">
+                <EmptyArt />
+                <h3 className="nb-empty-h">{notifications.length > 0 ? txt.allClear : txt.emptyTitle}</h3>
+                <p className="nb-empty-p">{notifications.length > 0 ? txt.noUnread : t("noNotifications")}</p>
+              </div>
+            ) : (
+              groups.map((group) => (
+                <section key={`${group.key}-${group.items[0].id}`} className="nb-group-wrap">
+                  <h3 className="nb-group">{txt[group.key]}</h3>
+                  <ul className="nb-ul">
+                    {group.items.map((notification) => {
+                      const i = rowIndex++;
+                      return (
+                        <li key={notification.id}>
+                          <button
+                            type="button"
+                            onClick={() => openNotification(notification)}
+                            className={cn("nb-item")}
+                            data-unread={!notification.isRead ? "true" : undefined}
+                            style={{ "--i": i }}
+                            title={notification.description}
+                          >
+                            <span className="nb-ico" aria-hidden="true">
+                              <FilePlus2 strokeWidth={2} />
+                            </span>
+                            <span className="nb-body">
+                              <span className="nb-title">{notification.title}</span>
+                              <span className="nb-desc">{notification.description}</span>
+                              <span className="nb-meta">
+                                <Clock3 strokeWidth={2.2} aria-hidden="true" />
+                                <time dateTime={isoOf(notification.createdAt)} title={isoOf(notification.createdAt) ? formatNotificationDate(notification.createdAt, language) : undefined}>
+                                  {relativeTime(notification.createdAt, language, txt.now)}
+                                </time>
+                              </span>
+                            </span>
+                            <ChevronRight className="nb-go" strokeWidth={2.2} aria-hidden="true" />
+                            {!notification.isRead && <span className="nb-dot" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))
+            )}
           </div>
         </div>
       )}

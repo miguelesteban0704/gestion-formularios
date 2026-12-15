@@ -17,7 +17,9 @@ import { auditNow } from "../middleware/rbac.js";
  *   `canSeeStats` lo mantienen fuera de ver/descargar/estadísticas puntuales.
  * - entity_admin: autoridad total sobre los formularios de SU entidad
  *   (públicos y privados), incluidas estadísticas.
- * - form_creator: sus propios formularios, sin estadísticas.
+ * - form_creator: ve y modifica TODOS los formularios de SU entidad (los de
+ *   cualquier compañero gestor) más los suyos propios, sin estadísticas.
+ *   Eliminar es solo del autor (`canDeleteForm`), para cualquier rol.
  * - legacy (role NULL, cuentas previas): conserva su comportamiento
  *   histórico (sus formularios + estadísticas).
  *
@@ -41,24 +43,43 @@ function sameId(a, b) {
   return String(a || "") === String(b || "");
 }
 
-function canWriteForm(actor, form) {
+function isOwn(actor, form) {
+  return !!actor._id && !!form.owner && sameId(form.owner, actor._id);
+}
+
+function sameEntity(actor, form) {
+  return !!actor.entityId && !!form.entityId && sameId(form.entityId, actor.entityId);
+}
+
+export function canWriteForm(actor, form) {
   if (actor.role === "super_admin") return false;
   if (!actor.role) return sameId(form.owner, actor._id);
-  if (actor.role === "entity_admin") {
-    return !!form.entityId && !!actor.entityId && sameId(form.entityId, actor.entityId);
-  }
-  if (actor.role === "form_creator") return sameId(form.owner, actor._id);
+  if (actor.role === "entity_admin") return sameEntity(actor, form);
+  // El gestor comparte entidad con sus compañeros: escribe en los formularios
+  // de su entidad (de cualquier autor) y siempre en los suyos propios.
+  if (actor.role === "form_creator") return isOwn(actor, form) || sameEntity(actor, form);
   return false;
 }
 
-function canViewForm(actor, form) {
+export function canViewForm(actor, form) {
   if (!actor.role) return form.visibility === "public";
   if (actor.role === "super_admin") return true;
-  if (actor.role === "entity_admin") {
-    return !!form.entityId && !!actor.entityId && sameId(form.entityId, actor.entityId);
-  }
-  if (actor.role === "form_creator") return sameId(form.owner, actor._id);
+  if (actor.role === "entity_admin") return sameEntity(actor, form);
+  if (actor.role === "form_creator") return isOwn(actor, form) || sameEntity(actor, form);
   return false;
+}
+
+/**
+ * Eliminar es SOLO del autor del formulario, para cualquier rol: ni el
+ * compañero de entidad que puede modificarlo ni el administrador de la
+ * entidad pueden borrar un formulario ajeno. El super_admin, además, nunca
+ * escribe. El autor conserva el derecho sobre lo suyo aunque el formulario
+ * no tenga entidad (huérfano creado antes de asignarle una).
+ */
+export function canDeleteForm(actorOrId, form) {
+  const actor = asActor(actorOrId);
+  if (actor.role === "super_admin") return false;
+  return isOwn(actor, form);
 }
 
 export function canSeeStats(actorOrId, form) {
@@ -520,7 +541,17 @@ export async function duplicateForm(formId, actorOrId) {
 }
 
 export async function deleteForm(formId, actorOrId) {
-  const current = await getWritableForm(formId, actorOrId);
+  const actor = asActor(actorOrId);
+  const current = await formRepo.findFormById(formId);
+  if (!current) throw ApiError.notFound("Form not found");
+  if (actor.role === "super_admin") {
+    throw ApiError.forbidden("El super_admin no gestiona formularios");
+  }
+  // Poder modificar (compañero de entidad, administrador de la entidad) NO
+  // es poder eliminar: solo el autor borra su formulario.
+  if (!canDeleteForm(actor, current)) {
+    throw ApiError.forbidden("Solo el autor del formulario puede eliminarlo");
+  }
   await formRepo.deleteForm(formId);
   emitFormStatsChanged(current);
 }

@@ -1,0 +1,584 @@
+/* ══════════════════════════════════════════════════════════════════════
+   NotificationBell — «Aurora Glass»  (components/layout/NotificationBell.jsx)
+   Campana de cristal + panel sólido opaco con aurora de marca (detrás del
+   menú no se ve nada de la página: sin alfa en el fondo ni backdrop-filter).
+   Reglas: solo tokens (`--color-brand-*`, `--color-ink*`, `--color-surface`),
+   claro/oscuro, `prefers-reduced-motion` (estado final visible, sin animación).
+   CSS plano, sin `@utility`. Lo decorativo es aria-hidden en el JSX.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.nb-root {
+  --nb-b3: var(--color-brand-300, #a5b4fc);
+  --nb-b4: var(--color-brand-400, #818cf8);
+  --nb-b5: var(--color-brand-500, #6366f1);
+  --nb-b6: var(--color-brand-600, #4f46e5);
+  --nb-b7: var(--color-brand-700, #4338ca);
+  --nb-on: var(--color-on-brand-500, #fff);
+  --nb-ink: var(--color-ink, #0f172a);
+  --nb-muted: var(--color-ink-muted, #64748b);
+  --nb-ring: var(--color-surface, #fff);
+  --nb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nb-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Fondo del panel: SÓLIDO y opaco en claro y oscuro (`--color-surface`);
+     detrás del menú no se ve nada de la página. */
+  --nb-glass: var(--color-surface, #ffffff);
+  --nb-glass-solid: var(--color-surface, #ffffff);
+  --nb-line: rgba(15, 23, 42, 0.09);
+  --nb-hl: rgba(255, 255, 255, 0.85);
+  --nb-thumb: rgba(255, 255, 255, 0.95);
+  --nb-shadow: rgba(2, 6, 23, 0.42);
+
+  position: relative;
+  isolation: isolate;
+}
+.dark .nb-root,
+[data-theme="dark"] .nb-root {
+  --nb-glass: var(--color-surface, #12151d);
+  --nb-glass-solid: var(--color-surface, #12151d);
+  --nb-line: rgba(255, 255, 255, 0.1);
+  --nb-hl: rgba(255, 255, 255, 0.14);
+  --nb-thumb: rgba(255, 255, 255, 0.11);
+  --nb-shadow: rgba(0, 0, 0, 0.7);
+}
+.nb-root *,
+.nb-root *::before,
+.nb-root *::after { box-sizing: border-box; }
+/* `:where()` deja el reset con especificidad 0: no pisa los tamaños de cada clase. */
+:where(.nb-root) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(.nb-root) button:disabled { cursor: default; }
+:where(.nb-root) ul { list-style: none; margin: 0; padding: 0; }
+:where(.nb-root) :is(h2, h3, p) { margin: 0; }
+/* Tamaño de iconos en CSS (no dependen de utilidades de Tailwind). */
+.nb-mark svg { width: 0.85rem; height: 0.85rem; }
+.nb-ico svg { width: 1.05rem; height: 1.05rem; }
+.nb-meta svg { width: 0.75rem; height: 0.75rem; }
+
+/* ── Campana ───────────────────────────────────────────────────────── */
+.nb-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 1rem;
+  color: var(--nb-muted);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--nb-ink) 5%, transparent),
+    color-mix(in oklab, var(--nb-ink) 1.5%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--nb-ink) 9%, transparent),
+    inset 0 1px 0 var(--nb-hl),
+    0 10px 20px -16px color-mix(in oklab, var(--nb-ink) 70%, transparent);
+  transition:
+    color 0.25s,
+    background-color 0.25s,
+    box-shadow 0.3s var(--nb-ease),
+    transform 0.3s var(--nb-spring);
+}
+.nb-btn:hover {
+  color: var(--nb-ink);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--nb-b5) 55%, transparent),
+    inset 0 1px 0 var(--nb-hl),
+    0 16px 28px -16px color-mix(in oklab, var(--nb-b6) 75%, transparent);
+}
+.nb-btn:active { transform: scale(0.94); }
+.nb-btn:focus-visible { outline: 2px solid var(--nb-b5); outline-offset: 3px; }
+.nb-btn[aria-expanded="true"] {
+  color: color-mix(in oklab, var(--nb-b6) 80%, var(--nb-ink));
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--nb-b5) 20%, transparent),
+    color-mix(in oklab, var(--nb-b5) 8%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklab, var(--nb-b5) 65%, transparent),
+    0 0 0 4px color-mix(in oklab, var(--nb-b5) 16%, transparent);
+}
+
+/* Con pendientes: el icono toma el color de marca y respira un halo detrás. */
+.nb-btn[data-unread] { color: color-mix(in oklab, var(--nb-b6) 75%, var(--nb-ink)); }
+.nb-btn::after {
+  content: "";
+  position: absolute;
+  inset: -0.45rem;
+  z-index: -1;
+  border-radius: 1.5rem;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--nb-b5) 34%, transparent), transparent);
+  transition: opacity 0.4s;
+}
+.nb-btn[data-unread]::after {
+  opacity: 1;
+  animation: nb-breathe 3.4s ease-in-out infinite;
+}
+
+.nb-bell {
+  width: 1.15rem;
+  height: 1.15rem;
+  transform-origin: 50% 12%;
+}
+.nb-btn:hover .nb-bell { animation: nb-swing 0.75s var(--nb-ease); }
+.nb-btn[data-ringing] .nb-bell { animation: nb-ring 1.25s var(--nb-ease); }
+
+/* Badge: gradiente + onda que se expande + «pop» al cambiar la cuenta. */
+.nb-badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.32rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--nb-on);
+  background: linear-gradient(145deg, var(--nb-b4), var(--nb-b6));
+  box-shadow:
+    0 0 0 2px var(--nb-ring),
+    0 6px 12px -4px color-mix(in oklab, var(--nb-b6) 85%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.4);
+  animation: nb-badge-pop 0.55s var(--nb-spring) both;
+}
+.nb-badge-ping {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nb-b5);
+  opacity: 0.5;
+  animation: nb-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────── */
+/* Móvil: hoja bajo la cabecera (como antes: inset-x-3, top 4.5rem). */
+.nb-panel {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 4.5rem;
+  z-index: var(--z-dropdown, 50);
+  display: flex;
+  flex-direction: column;
+  max-height: min(34rem, calc(100dvh - 5.5rem));
+  overflow: hidden;
+  border-radius: 1.6rem;
+  transform-origin: top right;
+  background: var(--nb-glass);
+  box-shadow:
+    0 0 0 1px var(--nb-line),
+    inset 0 1px 0 var(--nb-hl),
+    0 44px 90px -34px var(--nb-shadow),
+    0 14px 30px -18px color-mix(in oklab, var(--nb-b6) 38%, transparent);
+  animation: nb-pop 0.42s var(--nb-ease) both;
+}
+@media (min-width: 640px) {
+  .nb-panel {
+    position: absolute;
+    left: auto;
+    right: 0;
+    top: 100%;
+    margin-top: 0.65rem;
+    width: min(24rem, calc(100vw - 2rem));
+  }
+}
+
+/* Aurora de marca en la parte alta + hairline luminoso. */
+.nb-aurora {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 9.5rem;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 100% at 88% -10%, color-mix(in oklab, var(--nb-b5) 30%, transparent), transparent 72%),
+    radial-gradient(55% 90% at 6% -20%, color-mix(in oklab, var(--nb-b3) 24%, transparent), transparent 70%);
+}
+.nb-aurora::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--nb-hl), transparent);
+}
+
+/* Cabecera */
+.nb-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.05rem 1rem 0.55rem 1.2rem;
+}
+.nb-h {
+  font-family: var(--font-display, inherit);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  color: var(--nb-ink);
+}
+.nb-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--nb-muted);
+}
+.nb-live {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--nb-b5);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--nb-b5) 22%, transparent), 0 0 10px var(--nb-b5);
+  animation: nb-breathe 2.4s ease-in-out infinite;
+}
+.nb-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--nb-b6) 80%, var(--nb-ink));
+  background: color-mix(in oklab, var(--nb-b5) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--nb-b5) 26%, transparent);
+  transition: background-color 0.2s, transform 0.3s var(--nb-spring), opacity 0.2s;
+}
+.nb-mark:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--nb-b5) 22%, transparent);
+  transform: translateY(-1px);
+}
+.nb-mark:active:not(:disabled) { transform: scale(0.95); }
+.nb-mark:disabled { opacity: 0.45; }
+.nb-mark:focus-visible { outline: 2px solid var(--nb-b5); outline-offset: 2px; }
+
+/* Filtro Todas / Sin leer: segmentado con pulgar que desliza. */
+.nb-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0.3rem 1rem 0.5rem;
+  padding: 0.2rem;
+  border-radius: 0.95rem;
+  background: color-mix(in oklab, var(--nb-ink) 6%, transparent);
+}
+.nb-seg::before {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  left: 0.2rem;
+  width: calc(50% - 0.2rem);
+  border-radius: 0.75rem;
+  background: var(--nb-thumb);
+  box-shadow: 0 4px 10px -4px rgb(2 6 23 / 0.25), inset 0 1px 0 var(--nb-hl);
+  transition: transform 0.45s var(--nb-ease);
+}
+.nb-seg[data-tab="unread"]::before { transform: translateX(100%); }
+.nb-seg-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2rem;
+  border-radius: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--nb-muted);
+  transition: color 0.2s;
+}
+.nb-seg-btn[aria-selected="true"] { color: var(--nb-ink); }
+.nb-seg-btn:focus-visible { outline: 2px solid var(--nb-b5); outline-offset: -2px; }
+.nb-seg-n {
+  min-width: 1.3rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--nb-ink) 8%, transparent);
+  transition: background-color 0.2s, color 0.2s;
+}
+.nb-seg-btn[aria-selected="true"] .nb-seg-n {
+  color: var(--nb-on);
+  background: linear-gradient(145deg, var(--nb-b4), var(--nb-b6));
+}
+
+/* Lista */
+.nb-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.5rem 0.6rem;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--nb-ink) 22%, transparent) transparent;
+  border-top: 1px solid var(--nb-line);
+}
+.nb-group {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.7rem 0.6rem 0.35rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--nb-muted);
+  background: var(--nb-glass-solid);
+}
+
+.nb-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  margin-bottom: 0.15rem;
+  border-radius: 1.1rem;
+  text-align: left;
+  transition: background-color 0.2s, transform 0.3s var(--nb-spring), box-shadow 0.3s;
+  animation: nb-rise 0.5s var(--nb-ease) both;
+  animation-delay: calc(min(var(--i, 0), 9) * 45ms + 90ms);
+}
+.nb-item:hover { background: color-mix(in oklab, var(--nb-ink) 5%, transparent); }
+.nb-item:active { transform: scale(0.985); }
+.nb-item:focus-visible { outline: 2px solid var(--nb-b5); outline-offset: -2px; }
+.nb-item[data-unread] {
+  background: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--nb-b5) 12%, transparent),
+    color-mix(in oklab, var(--nb-b5) 3%, transparent) 75%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--nb-b5) 15%, transparent);
+}
+.nb-item[data-unread]:hover {
+  background: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--nb-b5) 18%, transparent),
+    color-mix(in oklab, var(--nb-b5) 6%, transparent) 75%
+  );
+}
+
+.nb-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.95rem;
+  color: color-mix(in oklab, var(--nb-b6) 80%, var(--nb-ink));
+  background: color-mix(in oklab, var(--nb-b5) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--nb-b5) 22%, transparent);
+  transition: transform 0.35s var(--nb-spring);
+}
+.nb-item[data-unread] .nb-ico {
+  color: var(--nb-on);
+  background: linear-gradient(145deg, var(--nb-b4), var(--nb-b7));
+  box-shadow:
+    0 10px 20px -10px color-mix(in oklab, var(--nb-b6) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.4);
+}
+.nb-item:hover .nb-ico { transform: scale(1.07) rotate(-4deg); }
+
+.nb-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  padding-right: 0.9rem;
+}
+.nb-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--nb-ink);
+}
+.nb-item:not([data-unread]) .nb-title { font-weight: 600; opacity: 0.85; }
+.nb-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--nb-muted);
+}
+.nb-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--nb-muted);
+}
+.nb-meta svg { opacity: 0.75; }
+
+.nb-go {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.5rem;
+  color: var(--nb-muted);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.2s, transform 0.3s var(--nb-ease);
+}
+.nb-item:hover .nb-go,
+.nb-item:focus-visible .nb-go { opacity: 0.9; transform: none; }
+.nb-dot {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.85rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--nb-b5);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--nb-b5) 22%, transparent), 0 0 12px var(--nb-b5);
+  transition: opacity 0.2s;
+}
+.nb-item:hover .nb-dot,
+.nb-item:focus-visible .nb-dot { opacity: 0; }
+
+/* Estado vacío */
+.nb-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 2.4rem 1.5rem 2.8rem;
+  text-align: center;
+}
+.nb-empty-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.6rem;
+  color: var(--nb-b5);
+}
+.nb-ripple {
+  position: absolute;
+  inset: 0.9rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--nb-b5) 38%, transparent);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--nb-b5) 14%, transparent), transparent);
+  animation: nb-ripple 3.4s ease-out infinite;
+}
+.nb-ripple--2 { animation-delay: 1.7s; }
+.nb-empty-bell {
+  position: relative;
+  width: 2.2rem;
+  height: 2.2rem;
+  filter: drop-shadow(0 8px 14px color-mix(in oklab, var(--nb-b6) 45%, transparent));
+  animation: nb-float 4.2s ease-in-out infinite;
+}
+.nb-spark { position: absolute; width: 0.9rem; height: 0.9rem; color: var(--nb-b4); animation: nb-twinkle 2.8s ease-in-out infinite; }
+.nb-spark--1 { top: 0.55rem; right: 0.7rem; }
+.nb-spark--2 { bottom: 0.8rem; left: 0.5rem; width: 0.7rem; height: 0.7rem; animation-delay: 1.3s; }
+.nb-empty-h {
+  font-family: var(--font-display, inherit);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--nb-ink);
+}
+.nb-empty-p { max-width: 30ch; font-size: 0.8rem; line-height: 1.5; color: var(--nb-muted); }
+
+/* ── Movimiento ────────────────────────────────────────────────────── */
+@keyframes nb-pop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nb-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nb-swing {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(14deg); }
+  50% { transform: rotate(-11deg); }
+  75% { transform: rotate(6deg); }
+}
+@keyframes nb-ring {
+  0%, 100% { transform: rotate(0); }
+  10% { transform: rotate(22deg); }
+  22% { transform: rotate(-20deg); }
+  34% { transform: rotate(16deg); }
+  46% { transform: rotate(-12deg); }
+  58% { transform: rotate(8deg); }
+  70% { transform: rotate(-4deg); }
+}
+@keyframes nb-badge-pop {
+  0% { transform: scale(0.3); }
+  60% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes nb-ping {
+  0% { transform: scale(1); opacity: 0.5; }
+  75%, 100% { transform: scale(2.1); opacity: 0; }
+}
+@keyframes nb-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+@keyframes nb-ripple {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes nb-float {
+  0%, 100% { transform: translateY(2px) rotate(-3deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+@keyframes nb-twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* Sin movimiento: estado final visible, sin animación ni transiciones largas. */
+@media (prefers-reduced-motion: reduce) {
+  .nb-root *,
+  .nb-root *::before,
+  .nb-root *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Alto contraste: bordes explícitos en lugar de sombras suaves. */
+@media (forced-colors: active) {
+  .nb-btn,
+  .nb-panel { border: 1px solid CanvasText; box-shadow: none; }
+  .nb-item[data-unread] { border: 1px solid Highlight; }
+  .nb-aurora { display: none; }
+}

@@ -84,6 +84,11 @@ function FormCardBase({ form, index = 0, publicOnly = false, guestMode = false, 
   const { user } = useAuth();
   const entityCode = user?.entity?.code;
   const puedeStats = canSeeStatsPage(user, "analytics");
+  /* Eliminar es solo del autor: los compañeros de la misma entidad ven el
+     resto de acciones (editar, duplicar, archivar…), pero esta opción ni se
+     pinta si el usuario autenticado no creó este formulario. El backend lo
+     refuerza con un 403 (`canDeleteForm`). */
+  const esAutor = !!user?._id && !!form.owner && String(form.owner) === String(user._id);
 
   // Responder: directo en lo público; por el IDP en lo privado (vuelve con el nombre).
   const goAnswer = () => {
@@ -344,9 +349,11 @@ function FormCardBase({ form, index = 0, publicOnly = false, guestMode = false, 
               >
                 {form.isArchived ? t("unarchive") : t("archive")}
               </MenuItem>
-              <MenuItem icon={Trash2} danger onClick={() => onDelete(form)}>
-                {t("delete")}
-              </MenuItem>
+              {esAutor && (
+                <MenuItem icon={Trash2} danger onClick={() => onDelete(form)}>
+                  {t("delete")}
+                </MenuItem>
+              )}
             </Dropdown>
           )}
         </div>

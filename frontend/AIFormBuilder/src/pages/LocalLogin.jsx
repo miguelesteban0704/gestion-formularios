@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Mail, KeyRound, ArrowLeft, Send, Check, ScrollText, ShieldAlert } from "lucide-react";
+import { Mail, KeyRound, ArrowLeft, Send, ScrollText, ShieldAlert } from "lucide-react";
 import { z } from "zod";
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
 import { useAuth } from "../hooks/useAuth.js";
@@ -12,7 +12,7 @@ import { LOGIN_PORTAL_SLUG } from "../lib/routes.js";
 import { SuperAdminStage, SaField } from "../components/auth/SuperAdminStage.jsx";
 import SetPasswordForm from "../components/auth/SetPasswordForm.jsx";
 import { Button } from "../components/ui/Button.jsx";
-import { Modal, ErrorModal, StatusModal } from "../components/ui/Modal.tsx";
+import { StatusModal } from "../components/ui/Modal.tsx";
 import { notifyAuthAlert } from "../components/admin/AdminKit.jsx";
 import NotFound from "./NotFound.jsx";
 import { useOfflineGuard } from "../lib/connectivity.js";
@@ -36,6 +36,12 @@ const BTN_PREMIUM =
 
 export default function LocalLogin() {
   const navigate = useNavigate();
+  const location = useLocation();
+  /* Correo de la cuenta cuando se llega desde «Establecer contraseña»: precarga
+     el identificador para que la persona solo teclee la contraseña. */
+  const navIdentifier =
+    (typeof location.state?.username === "string" ? location.state.username : "") ||
+    (typeof location.state?.email === "string" ? location.state.email : "");
   const { language, t } = useLanguage();
   const rt = useRoleT();
   const { loginLocal } = useAuth();
@@ -47,16 +53,13 @@ export default function LocalLogin() {
   const [checking, setChecking] = useState(true);
 
   const [mode, setMode] = useState(resetToken ? "reset" : "login");
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(() => (navIdentifier || ""));
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [devCode, setDevCode] = useState(null);
   const [mailed, setMailed] = useState(false);
-  const [forgotModalOpen, setForgotModalOpen] = useState(false);
-  const [forgotErrorOpen, setForgotErrorOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [superAdminEmail, setSuperAdminEmail] = useState("");
-  const [offlineError, setOfflineError] = useState(null);
 
   // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
@@ -133,7 +136,12 @@ export default function LocalLogin() {
     localAuthApi
       .getSuperAdminEmail()
       .then((data) => {
-        if (!cancelado) setSuperAdminEmail(data?.email || "");
+        if (!cancelado) {
+          setSuperAdminEmail(data?.email || "");
+          /* El portal es de una sola cuenta: su correo precarga el identificador
+             (si la persona escribe otro texto, el login responde inválido). */
+          setIdentifier((prev) => prev || (data?.email || ""));
+        }
       })
       .catch(() => {
         if (!cancelado) setSuperAdminEmail("");
@@ -266,20 +274,13 @@ export default function LocalLogin() {
   /* Cierra el modal premium de recuperaciÃ³n y pasa al modo restablecer
      contraseÃ±a para que el usuario escriba el cÃ³digo recibido. */
   const handleForgotAccept = () => {
-    setForgotModalOpen(false);
     setMailed(true);
     setMode("reset");
   };
 
   /* Cierra el modal de error de recuperaciÃ³n y deja que el usuario corrija
      el correo sin salir del modo "Recuperar acceso". */
-  const handleForgotErrorClose = () => {
-    setForgotErrorOpen(false);
-  };
 
-  const handleOfflineErrorClose = () => {
-    setOfflineError(null);
-  };
 
   const submitForgot = async (e) => {
     e.preventDefault();
@@ -291,30 +292,29 @@ export default function LocalLogin() {
          Admin se comprueba aquÃ­ contra el correo configurado en el
          backend (SUPER_ADMIN_EMAIL, expuesto por
          GET /auth/local/super-admin-email). Si no coincide, se muestra
-         el modal de error premium en lugar de enviar la peticiÃ³n. */
+         un aviso inmediato (toast) en lugar de enviar la peticiÃ³n. */
       const expectedEmail = (superAdminEmail || "").trim().toLowerCase();
       const inputEmail = email.trim().toLowerCase();
       if (expectedEmail && inputEmail !== expectedEmail) {
-        setForgotErrorOpen(true);
+        toast.error(rt("forgotNotSuperAdminTitle"), {
+          description: rt("forgotNotSuperAdminBody", email),
+          duration: 10000,
+        });
         return;
       }
       /* Verificar conectividad antes de enviar el correo de recuperaciÃ³n. */
       await guard("forgot");
       /* `localAuthApi.forgot` responde igual exista o no el correo: nunca
          revela si una direcciÃ³n estÃ¡ registrada (seguridad).
-         El interceptor de api.js ya no dispara alertas de diagnÃ³stico para
-         esta llamada (__noMailDialogs); aquÃ­ mostramos el modal premium. */
+         El interceptor de api.js no abre diálogos de correo para ninguna
+         llamada; el resultado se confirma con un toast. */
       await localAuthApi.forgot(email);
-      setForgotModalOpen(true);
+      /* Sin modal de resultado: el envío se confirma con un toast y se entra
+         al paso del código. */
+      toast.success(t("accessCodeSentTitle"), { description: t("accessCodeSentBody") });
+      handleForgotAccept();
     } catch (err) {
-      if (err?.offline) {
-        setOfflineError({
-          title: err.offlineTitle,
-          description: err.message,
-        });
-      } else {
-        toast.error(err.message);
-      }
+      toast.error(err.message);
     } finally {
       setBusy(false);
     }
@@ -349,7 +349,8 @@ export default function LocalLogin() {
           token={resetToken}
           requireCode={!resetToken}
           initialCode={resetToken ? "" : devCode || ""}
-          onSuccess={() => {
+          onSuccess={(data) => {
+            if (data?.username || data?.email) setIdentifier(data.username || data.email);
             setMode("login");
             setDevCode(null);
             setMailed(false);
@@ -397,64 +398,7 @@ export default function LocalLogin() {
             </button>
           </form>
         </SuperAdminStage>
-        {forgotModalOpen && (
-          <Modal
-            open={forgotModalOpen}
-            onClose={handleForgotAccept}
-            size="sm"
-            aura="var(--color-brand-500)"
-            headerPt="pt-10"
-            title={t("accessCodeSentTitle")}
-            description={t("accessCodeSentBody")}
-            orb={
-              <span
-                className="cr-orb cr-orb-lg text-white"
-                style={{ "--cr-orb": "var(--color-brand-500)" }}
-                aria-hidden="true"
-              >
-                <Check className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
-              </span>
-            }
-            footer={
-              <>
-                <button
-                  type="button"
-                  onClick={handleForgotAccept}
-                  className="cr-btn cr-btn-neutral min-w-[96px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2"
-                >
-                  {t("authClose")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleForgotAccept}
-                  className="cr-btn min-w-[108px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 bg-brand-500 text-black hover:bg-brand-400 active:bg-brand-600 shadow-glow transform-gpu transition-all"
-                >
-                  {t("authAccept")}
-                </button>
-              </>
-            }
-          />
-        )}
-        {forgotErrorOpen && (
-          <ErrorModal
-            open={forgotErrorOpen}
-            onClose={handleForgotErrorClose}
-            title={rt("forgotNotSuperAdminTitle")}
-            description={rt("forgotNotSuperAdminBody", email)}
-            size="sm"
-            headerPt="pt-10"
-          />
-        )}
-        {offlineError && (
-          <ErrorModal
-            open={!!offlineError}
-            onClose={handleOfflineErrorClose}
-            title={offlineError.title}
-            description={offlineError.description}
-            size="sm"
-            headerPt="pt-10"
-          />
-        )}
+
 
         {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}
         {auditCountModalOpen && (

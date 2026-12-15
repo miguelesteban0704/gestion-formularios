@@ -349,8 +349,9 @@ export async function listPublishedForGuests({ search = "", entityId = "", visib
 }
 
 /**
- * Listado con scope: entity_admin ve toda su entidad, form_creator ve lo
- * propio, legacy (sin rol) conserva su comportamiento histórico (lo propio).
+ * Listado con scope: entity_admin ve toda su entidad, form_creator ve toda
+ * su entidad más lo propio (espejo de `canViewForm`/`canWriteForm`), legacy
+ * (sin rol) conserva su comportamiento histórico (lo propio).
  * `super_admin` no lista aquí: su superficie es solo lectura de publicados
  * (listPublicFormsScoped, públicos y privados con `visibility` opcional).
  */
@@ -366,16 +367,19 @@ export async function listFormsScoped(actor, { search = "", filter = "all", visi
     // público.
     where.push(`(f.entity_id = $${entParam} OR f.entity_id IS NULL)`);
   } else if (actor.role === "form_creator") {
-    // El gestor de formularios ve todos los publicados de su entidad, más los
-    // publicados sin entidad (huérfanos), para que "Mis Formularios" quede
-    // sincronizado con el escaparate público. Si no tiene entidad, ve todos
-    // los publicados sin entidad.
+    // Espejo exacto del acceso del servicio (`canViewForm`/`canWriteForm`):
+    // todos los formularios de SU entidad (de cualquier compañero gestor)
+    // más los suyos propios dondequiera que estén. Sin entidad no hay
+    // compañeros con quienes compartir: solo lo propio. Los huérfanos ajenos
+    // ya no entran: sin entidad no pertenecen a la suya y abrirlos daría 403.
+    params.push(actor._id);
+    const ownerParam = params.length;
     if (actor.entityId) {
       params.push(actor.entityId);
       const entParam = params.length;
-      where.push(`(f.entity_id = $${entParam} OR f.entity_id IS NULL)`);
+      where.push(`(f.entity_id = $${entParam} OR f.owner = $${ownerParam})`);
     } else {
-      where.push(`f.entity_id IS NULL`);
+      where.push(`f.owner = $${ownerParam}`);
     }
   } else {
     params.push(actor._id);

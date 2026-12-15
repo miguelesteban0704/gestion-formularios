@@ -1,6 +1,5 @@
 import axios from "axios";
 import { recordarDestino } from "./authReturn.js";
-import { showMailDialogs } from "../feedback/mailDialogs.ts";
 
 /* ——— Sesiones POR ROL (realm), no una sola ranura ———
  *
@@ -283,15 +282,10 @@ export function marcarTraspaso(activo) {
 
 api.interceptors.response.use(
   (response) => {
-    /* El portal local del super_admin (LocalLogin) envía el correo de
-       recuperación y muestra su propio modal premium. No debe disparar las
-       alertas genéricas de diagnóstico del interceptor. */
-    if (response.config?.__noMailDialogs) return response;
-    const data = response?.data?.data ?? response?.data;
-    const mailLogs = data?.mail?.logs ?? data?.mailLogs;
-    if (Array.isArray(mailLogs) && mailLogs.length) {
-      showMailDialogs(mailLogs);
-    }
+    /* Sin diálogos de diagnóstico de correo: este interceptor NO abre ningún
+       aviso por el contenido de la respuesta. El resultado de un envío (alta,
+       reenvío, recuperación) lo dice el toast de la propia acción, en
+       palabras normales — nunca un modal con los logs crudos del servidor. */
     return response;
   },
   async (error) => {

@@ -20,6 +20,7 @@ import { getAccessUrlContext, assertAccessUrlFor } from "../services/accessUrl.s
 import { isMailConfigured } from "../services/mail.service.js";
 import { resendWelcomeEmail } from "../services/welcome.service.js";
 import { sumPublicResponseCounts } from "../services/realtimeStats.js";
+import { hashPassword } from "../utils/password.js";
 import { ROLES, MANAGEABLE_ROLES, auditNow } from "../middleware/rbac.js";
 import {
   accessUrlSnapshot,
@@ -68,6 +69,8 @@ export const listUsers = asyncHandler(async (req, res) => {
 
 const adminUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  username: z.string().trim().min(3).max(40).regex(/^[a-z0-9._-]+$/).nullable().optional(),
+  password: z.string().min(8).max(128).optional(),
   role: z.enum([...MANAGEABLE_ROLES, ROLES.SUPER]).optional(),
   entityId: z.string().uuid().nullable().optional(),
   accessUrlId: z.string().uuid().nullable().optional(),
@@ -97,7 +100,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     nextRole === ROLES.SUPER;
   if (data.accessUrlId) {
     if (pairChanged || data.accessUrlId !== target.accessUrlId) {
-      await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId: nextEntityId, role: nextRole });
+      await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId: nextEntityId, role: nextRole, excludeUserId: target._id });
     }
   } else if (data.accessUrlId === null || pairChanged) {
     data.accessUrlId = null;
@@ -109,9 +112,25 @@ export const updateUser = asyncHandler(async (req, res) => {
       throw ApiError.forbidden("No puedes degradar al único super_admin");
     }
   }
+  // Usuario: unicidad contra cualquier otra cuenta (mismo probe que el alta
+  // y que el panel de entidad). Sin declarar el campo en el esquema, zod lo
+  // descartaba en silencio y «Actualizar» parecía guardar sin cambiar nada.
+  if (data.username) {
+    const probe = await userRepo.findUserWithSecret(data.username);
+    if (probe && probe._id !== target._id) {
+      throw ApiError.conflict("Ese correo o usuario ya está registrado");
+    }
+  }
+  // Contraseña: se guarda hasheada y sale de `data` para que ni el repo ni la
+  // auditoría la vean jamás en claro (ni el hash).
+  let passwordHash = null;
+  if (data.password) {
+    passwordHash = await hashPassword(data.password);
+    delete data.password;
+  }
   let user;
   try {
-    user = await userRepo.adminUpdateUser(target._id, data);
+    user = await userRepo.adminUpdateUser(target._id, { ...data, ...(passwordHash ? { passwordHash } : {}) });
   } catch (error) {
     if (error.code === "23505" && error.constraint === "users_entity_admin_entity_unique_idx") {
       throw ApiError.conflict("Esta entidad ya tiene un administrador");
@@ -126,7 +145,8 @@ export const updateUser = asyncHandler(async (req, res) => {
   const roleChanged = nextRole !== (target.role || null);
   const entityChanged = (nextEntityId || null) !== (target.entityId || null);
   const deactivated = data.isActive === false;
-  if (roleChanged || entityChanged || deactivated) {
+  const passwordChanged = Boolean(passwordHash);
+  if (roleChanged || entityChanged || deactivated || passwordChanged) {
     const currentJti = req.token?.jti;
     if (currentJti) await sessionRepo.deactivateAllExcept(target._id, currentJti);
     else await sessionRepo.deactivateAllByUser(target._id);
@@ -134,7 +154,7 @@ export const updateUser = asyncHandler(async (req, res) => {
       entityType: "user",
       entityId: target._id,
       ...userSnapshot(user),
-      reason: roleChanged ? "role" : entityChanged ? "entity" : deactivated ? "deactivated" : "admin",
+      reason: passwordChanged ? "credentials" : roleChanged ? "role" : entityChanged ? "entity" : deactivated ? "deactivated" : "admin",
     });
   }
   await auditNow(req, "user.update", { entityType: "user", entityId: user._id, ...data, ...userSnapshot(user) });

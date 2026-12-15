@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, X } from "lucide-react";
 
 /**
  * PremiumDatePicker — concepto "Aurora Glass".
@@ -13,9 +13,19 @@ import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X 
  * publicado: inyecta su propio CSS (una vez por documento) y monta el calendario en
  * un portal, copiando las variables de tema del lugar donde está el campo.
  *
+ * Hora (activa por defecto; `withTime={false}` la apaga): aparecen las pestañas
+ * «Fecha | Hora». La hora se elige
+ * con dos ruedas de desplazamiento con imán (horas y minutos), una lectura digital en
+ * vivo, AM/PM en formato de 12 h y atajos rápidos. Con `withTime={false}` el componente
+ * se comporta exactamente igual que antes (solo fecha).
+ *
  * Contrato de datos (sin cambios para FieldRenderer):
  *   - value: string "YYYY-MM-DD"   - onChange(value: string)   - language: "es" | "en"
- * Props opcionales nuevas: `id`.
+ *   - con `withTime` (por defecto): "YYYY-MM-DDTHH:mm" (hora local de pared, sin zona horaria; es el
+ *     mismo formato que <input type="datetime-local">). Un valor antiguo solo con fecha
+ *     se sigue leyendo; la hora se completa al confirmar.
+ * Props opcionales: `id`, `withTime` (true), `hour12` (por defecto true en "en"),
+ * `minuteStep` (1; 1-30).
  */
 
 const LABELS = {
@@ -33,6 +43,14 @@ const LABELS = {
     clear: "Borrar fecha",
     close: "Cerrar",
     selected: "Seleccionada",
+    titleDT: "Seleccionar fecha y hora",
+    tabDate: "Fecha",
+    tabTime: "Hora",
+    hours: "Horas",
+    minutes: "Minutos",
+    now: "Ahora",
+    period: "AM o PM",
+    quickTimes: "Horas rápidas",
   },
   en: {
     title: "Select date",
@@ -48,6 +66,14 @@ const LABELS = {
     clear: "Clear date",
     close: "Close",
     selected: "Selected",
+    titleDT: "Select date and time",
+    tabDate: "Date",
+    tabTime: "Time",
+    hours: "Hours",
+    minutes: "Minutes",
+    now: "Now",
+    period: "AM or PM",
+    quickTimes: "Quick times",
   },
 };
 
@@ -68,7 +94,7 @@ const THEME_VARS = [
   "--color-brand-950", "--color-on-brand-600", "--color-ink", "--color-danger", "--font-display",
 ];
 
-const STYLE_ID = "pdp-styles-v1";
+const STYLE_ID = "pdp-styles-v2";
 
 /* ───────────────────────────── Utilidades de fecha ───────────────────────────── */
 
@@ -100,6 +126,38 @@ function parseISODate(s) {
   if (!m) return null;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return isNaN(d.getTime()) ? null : d;
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/* Ajusta los minutos a la rejilla de `step` sin salirse de la hora (59 como tope). */
+const snapMinute = (m, step) => Math.min(Math.floor(59 / step) * step, Math.round(m / step) * step);
+
+const nowTime = (step) => {
+  const d = new Date();
+  return { h: d.getHours(), m: snapMinute(d.getMinutes(), step) };
+};
+
+const formatDateTimeISO = (d, t) => `${formatDateISO(d)}T${pad2(t.h)}:${pad2(t.m)}`;
+
+function formatTime({ h, m }, use12) {
+  if (!use12) return `${pad2(h)}:${pad2(m)}`;
+  return `${h % 12 || 12}:${pad2(m)} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+/** Lee "YYYY-MM-DD" o "YYYY-MM-DDTHH:mm" (hora local de pared) → { date, time|null }. */
+function parseValue(s, step) {
+  if (!s) return { date: null, time: null };
+  const m = String(s).match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2})?)?$/);
+  if (!m) return { date: null, time: null };
+  const date = parseISODate(m[1]);
+  let time = null;
+  if (date && m[2] != null) {
+    const h = Number(m[2]);
+    const mi = Number(m[3]);
+    if (h < 24 && mi < 60) time = { h, m: snapMinute(mi, step) };
+  }
+  return { date, time };
 }
 
 /* ───────────────────────── Entorno: estilos, tema y portal ───────────────────────── */
@@ -156,9 +214,16 @@ export function PremiumDatePicker({
   error = false,
   placeholder,
   id,
+  withTime = true,
+  hour12,
+  minuteStep = 1,
 }) {
   const lang = LABELS[language] ? language : "es";
   const L = LABELS[lang];
+  const use12 = hour12 ?? lang === "en";
+  const minStep = Math.min(30, Math.max(1, Math.floor(Number(minuteStep)) || 1));
+  const title = withTime ? L.titleDT : L.title;
+  const fmtTime = (t) => formatTime(t, use12);
   const weekdays = useMemo(() => FULL_WEEKDAYS[lang].map((w) => w.slice(0, 3)), [lang]);
   const fmt = useMemo(
     () => ({
@@ -174,7 +239,8 @@ export function PremiumDatePicker({
   const triggerId = id || `pdp-trigger-${uid}`;
   const dialogId = `pdp-dialog-${uid}`;
 
-  const valueDate = useMemo(() => parseISODate(value), [value]);
+  const parsed = useMemo(() => parseValue(value, minStep), [value, minStep]);
+  const valueDate = parsed.date;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState("days"); // "days" | "months"
   const [dir, setDir] = useState("next");
@@ -182,6 +248,8 @@ export function PremiumDatePicker({
   const [selected, setSelected] = useState(valueDate);
   const [hover, setHover] = useState(null);
   const [host, setHost] = useState(null);
+  const [time, setTime] = useState(() => parsed.time || nowTime(minStep));
+  const [col, setCol] = useState("h"); // columna activa en la lectura digital
 
   const wrapRef = useRef(null);
   const triggerRef = useRef(null);
@@ -189,11 +257,22 @@ export function PremiumDatePicker({
 
   useLayoutEffect(() => ensureStyles(wrapRef.current), []);
 
-  // Sincroniza vista y selección con el valor entrante
+  // Sincroniza vista y selección con el valor entrante SOLO con el diálogo
+  // cerrado: abierto, manda la elección en curso (día clicado o navegado y hora
+  // de las ruedas). Sin esta guarda, un cambio del valor del padre a mitad de
+  // elección (re-renders de la vista previa del builder) borraba `selected` y
+  // el botón Confirmar nunca se habilitaba.
   useEffect(() => {
+    if (open) return;
     setSelected(valueDate);
     if (valueDate) setViewDate(monthStart(valueDate));
-  }, [valueDate]);
+  }, [valueDate, open]);
+
+  const pH = parsed.time?.h;
+  const pM = parsed.time?.m;
+  useEffect(() => {
+    if (!open && pH != null) setTime({ h: pH, m: pM });
+  }, [pH, pM, open]);
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -225,16 +304,29 @@ export function PremiumDatePicker({
     setViewDate(monthStart(valueDate || new Date()));
     setView("days");
     setHover(null);
+    setTime(parsed.time || nowTime(minStep));
+    setCol("h");
     setOpen(true);
   };
   const closePicker = () => {
     setOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
   };
-  const commit = (d) => {
+  const commit = (d, t = time) => {
     setSelected(d);
-    onChange?.(formatDateISO(d));
+    onChange?.(withTime ? formatDateTimeISO(d, t) : formatDateISO(d));
     closePicker();
+  };
+  /* Con hora, elegir un día no cierra: el día queda elegido y Confirmar se
+     habilita (la hora en curso ya es válida) para cerrar con fecha + hora. Si
+     el día tocado es del mes vecino, la vista le sigue a su mes. */
+  const pickDay = (d) => {
+    setSelected(d);
+    if (!withTime) {
+      commit(d);
+    } else if (d.getMonth() !== month || d.getFullYear() !== year) {
+      goTo(d);
+    }
   };
   const pickMonth = (i) => {
     goTo(new Date(year, i, 1));
@@ -324,6 +416,9 @@ export function PremiumDatePicker({
 
   // ---------- Presentación ----------
   const clearable = !required && !!valueDate && !disabled;
+  /* Confirmar se habilita cuando ya hay fecha elegida y, con hora activa, una
+     hora en curso válida (la inicial del valor o la tocada en las ruedas). */
+  const canConfirm = !!selected && (!withTime || (!!time && !isNaN(time.h) && !isNaN(time.m)));
   const heroDate = hover || selected;
   const heroLabel = heroDate && `${MONTHS[lang][heroDate.getMonth()]} ${heroDate.getFullYear()}`;
 
@@ -338,7 +433,7 @@ export function PremiumDatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
-        aria-label={valueDate ? `${L.title}: ${fmt.long.format(valueDate)}` : L.title}
+        aria-label={valueDate ? `${title}: ${fmt.long.format(valueDate)}${parsed.time ? `, ${fmtTime(parsed.time)}` : ""}` : title}
         onClick={() => (open ? closePicker() : openPicker())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
@@ -354,15 +449,25 @@ export function PremiumDatePicker({
           </span>
         ) : (
           <span className="pdp-tile pdp-tile--empty" aria-hidden="true">
-            <CalendarDays className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.8} />
+            {withTime ? (
+              <CalendarClock className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.8} />
+            ) : (
+              <CalendarDays className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.8} />
+            )}
           </span>
         )}
         <span className="pdp-txt">
           {valueDate && <span className="pdp-sub">{cap(fmt.wd.format(valueDate))}</span>}
           <span className={`pdp-val${valueDate ? "" : " pdp-val--ph"}`}>
-            {valueDate ? fmt.long.format(valueDate) : placeholder || L.title}
+            {valueDate ? fmt.long.format(valueDate) : placeholder || title}
           </span>
         </span>
+        {withTime && parsed.time && (
+          <span className="pdp-chip" aria-hidden="true">
+            <Clock className="h-3.5 w-3.5" strokeWidth={2.25} />
+            {fmtTime(parsed.time)}
+          </span>
+        )}
         <ChevronDown className="pdp-chev" aria-hidden="true" />
       </button>
 
@@ -387,17 +492,17 @@ export function PremiumDatePicker({
             <div
               ref={dialogRef}
               id={dialogId}
-              className="pdp-card"
+              className={`pdp-card${withTime ? " pdp-card--dt" : ""}`}
               role="dialog"
               aria-modal="true"
-              aria-label={L.title}
+              aria-label={title}
               tabIndex={-1}
               onKeyDown={onDialogKeyDown}
             >
               {/* Cabecera de marca: muestra la fecha en vivo */}
               <div className="pdp-hero">
                 <div className="pdp-hero-top">
-                  <span className="pdp-kicker">{L.title}</span>
+                  <span className="pdp-kicker">{title}</span>
                   <button type="button" className="pdp-x" aria-label={L.close} onClick={closePicker}>
                     <X className="h-4 w-4" strokeWidth={2.25} />
                   </button>
@@ -409,6 +514,12 @@ export function PremiumDatePicker({
                       <span className="pdp-hero-wd">{cap(fmt.wd.format(heroDate))}</span>
                       <span className="pdp-hero-my">{heroLabel}</span>
                     </span>
+                    {withTime && (
+                      <span className="pdp-hero-time" aria-hidden="true">
+                        <Clock className="h-3.5 w-3.5" strokeWidth={2.25} />
+                        {fmtTime(time)}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div className="pdp-hero-main pdp-hero-main--empty">
@@ -418,7 +529,8 @@ export function PremiumDatePicker({
                 )}
               </div>
 
-              <div className="pdp-body">
+              <div className={`pdp-body${withTime ? " pdp-body--dt" : ""}`}>
+                <div className="pdp-cal">
                 {/* Navegación */}
                 <div className="pdp-nav">
                   <button type="button" className="pdp-nav-btn" onClick={() => step(-1)} aria-label={view === "months" ? L.prevYear : L.prevMonth}>
@@ -480,12 +592,11 @@ export function PremiumDatePicker({
                                   <button
                                     type="button"
                                     tabIndex={-1}
-                                    disabled={!currentMonth}
                                     aria-current={tdy ? "date" : undefined}
                                     aria-label={`${tdy ? `${L.today}, ` : ""}${sel ? `${L.selected}, ` : ""}${fmt.long.format(date)}`}
                                     className={`pdp-day${sel ? " pdp-day--sel" : ""}${tdy ? " pdp-day--today" : ""}${currentMonth ? "" : " pdp-day--out"}`}
-                                    onClick={() => commit(date)}
-                                    onPointerEnter={() => currentMonth && setHover(date)}
+                                    onClick={() => pickDay(date)}
+                                    onPointerEnter={() => setHover(date)}
                                   >
                                     {date.getDate()}
                                   </button>
@@ -498,31 +609,205 @@ export function PremiumDatePicker({
                     )}
                   </div>
                 </div>
+                </div>
+                {withTime && (
+                  <TimePanel L={L} time={time} setTime={setTime} use12={use12} step={minStep} col={col} setCol={setCol} fmtTime={fmtTime} />
+                )}
               </div>
 
               {/* Acciones */}
               <div className="pdp-foot">
-                <button type="button" className="pdp-btn pdp-btn--soft" onClick={() => commit(today)}>
-                  <CalendarCheck className="h-4 w-4" strokeWidth={2} /> {L.today}
+                <button type="button" className="pdp-btn pdp-btn--soft" onClick={() => (withTime ? commit(today, nowTime(minStep)) : commit(today))}>
+                  {withTime ? <Clock className="h-4 w-4" strokeWidth={2} /> : <CalendarCheck className="h-4 w-4" strokeWidth={2} />} {withTime ? L.now : L.today}
                 </button>
                 <div className="pdp-foot-end">
                   <button type="button" className="pdp-btn pdp-btn--ghost" onClick={closePicker}>
                     {L.cancel}
                   </button>
-                  <button type="button" className="pdp-btn pdp-btn--primary" disabled={!selected} onClick={() => selected && commit(selected)}>
+                  <button type="button" className="pdp-btn pdp-btn--primary" disabled={!canConfirm} onClick={() => canConfirm && commit(selected)}>
                     {L.apply}
                   </button>
                 </div>
               </div>
 
               <span className="pdp-sr" aria-live="polite">
-                {selected ? fmt.full.format(selected) : ""}
+                {selected ? `${fmt.full.format(selected)}${withTime ? `, ${fmtTime(time)}` : ""}` : ""}
               </span>
             </div>
           </div>,
           host.target
         )}
     </div>
+  );
+}
+
+/* ─────────────────────────────── Selector de hora ─────────────────────────────── */
+
+/* Alto de cada fila de la rueda en px. Debe coincidir con --pdp-wi del CSS: el desplazamiento
+   se calcula como índice × alto, así que no puede ir en rem (dependería del tamaño de fuente). */
+const WHEEL_ITEM = 40;
+
+/**
+ * Rueda vertical con imán. Se elige con clic, con el desplazamiento (al parar se toma la
+ * fila centrada) o con el teclado. Para lectores de pantalla es un único spinbutton; las
+ * filas son decorativas (aria-hidden) y solo atienden al puntero.
+ */
+function Wheel({ items, value, onSelect, format, label, onActive }) {
+  const ref = useRef(null);
+  const timer = useRef(0);
+  const settle = useRef(0);
+  const prog = useRef(false); // true mientras el scroll lo mueve el código, no la persona
+  const latest = useRef({ items, value, onSelect });
+  useLayoutEffect(() => {
+    latest.current = { items, value, onSelect };
+  });
+
+  const idx = Math.max(0, items.indexOf(value));
+
+  const go = useCallback((i, smooth) => {
+    const el = ref.current;
+    if (!el) return;
+    prog.current = true;
+    window.clearTimeout(settle.current);
+    el.scrollTo({ top: i * WHEEL_ITEM, behavior: smooth ? "smooth" : "auto" });
+    settle.current = window.setTimeout(() => {
+      prog.current = false;
+    }, smooth ? 450 : 60);
+  }, []);
+
+  // Al montar, la rueda aparece ya colocada en su valor (sin animar desde arriba)
+  useLayoutEffect(() => {
+    const { items: its, value: v } = latest.current;
+    go(Math.max(0, its.indexOf(v)), false);
+  }, [go]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el && Math.abs(el.scrollTop - idx * WHEEL_ITEM) > 2) go(idx, true);
+  }, [idx, go]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(settle.current);
+    },
+    []
+  );
+
+  const onScroll = () => {
+    if (prog.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const { items: its, value: v, onSelect: sel } = latest.current;
+      const i = Math.min(its.length - 1, Math.max(0, Math.round(el.scrollTop / WHEEL_ITEM)));
+      if (its[i] !== v) sel(its[i]);
+    }, 110);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      // Izquierda/derecha saltan entre horas y minutos; nunca deben mover el día del calendario
+      e.preventDefault();
+      e.stopPropagation();
+      const ws = [...e.currentTarget.parentElement.querySelectorAll(".pdp-wheel")];
+      ws[ws.indexOf(e.currentTarget) + (e.key === "ArrowRight" ? 1 : -1)]?.focus();
+      return;
+    }
+    const d = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
+    let i = idx;
+    if (d) i = Math.min(items.length - 1, Math.max(0, idx + d));
+    else if (e.key === "Home") i = 0;
+    else if (e.key === "End") i = items.length - 1;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (items[i] !== value) onSelect(items[i]);
+  };
+
+  return (
+    <div
+      ref={ref}
+      className="pdp-wheel"
+      role="spinbutton"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={items[0]}
+      aria-valuemax={items[items.length - 1]}
+      aria-valuenow={value}
+      aria-valuetext={format(value)}
+      onScroll={onScroll}
+      onKeyDown={onKeyDown}
+      onFocus={onActive}
+      onPointerDown={onActive}
+    >
+      {items.map((v, i) => (
+        <div key={v} className="pdp-wi" data-d={Math.min(3, Math.abs(i - idx))} aria-hidden="true" onClick={() => onSelect(v)}>
+          {format(v)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const PRESETS = [
+  { h: 9, m: 0 },
+  { h: 12, m: 0 },
+  { h: 15, m: 0 },
+  { h: 18, m: 0 },
+];
+
+function TimePanel({ L, time, setTime, use12, step, col, setCol, fmtTime }) {
+  const pm = time.h >= 12;
+  const hourItems = useMemo(() => Array.from({ length: use12 ? 12 : 24 }, (_, i) => (use12 ? i + 1 : i)), [use12]);
+  const minItems = useMemo(() => Array.from({ length: Math.ceil(60 / step) }, (_, i) => i * step), [step]);
+  const hourShown = use12 ? time.h % 12 || 12 : time.h;
+
+  const setHour = (v) => setTime((t) => ({ ...t, h: use12 ? (v % 12) + (t.h >= 12 ? 12 : 0) : v }));
+  const setMin = (v) => setTime((t) => ({ ...t, m: v }));
+  const setPeriod = (isPm) => setTime((t) => ({ ...t, h: (t.h % 12) + (isPm ? 12 : 0) }));
+
+  return (
+    <section className="pdp-time" aria-label={L.tabTime}>
+      <div className="pdp-time-h">
+        <span className="pdp-time-t">
+          <Clock className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" /> {L.tabTime}
+        </span>
+        {use12 && (
+          <div className="pdp-ampm" role="group" aria-label={L.period} data-pm={pm || undefined}>
+            <span className="pdp-ampm-ind" aria-hidden="true" />
+            <button type="button" aria-pressed={!pm} onClick={() => setPeriod(false)}>AM</button>
+            <button type="button" aria-pressed={pm} onClick={() => setPeriod(true)}>PM</button>
+          </div>
+        )}
+      </div>
+
+      <div className="pdp-clock" aria-hidden="true">
+        <div className="pdp-digits">
+          <b key={`h${hourShown}`} data-active={col === "h" || undefined}>{pad2(hourShown)}</b>
+          <i className="pdp-colon">:</i>
+          <b key={`m${time.m}`} data-active={col === "m" || undefined}>{pad2(time.m)}</b>
+        </div>
+      </div>
+
+      <div className="pdp-wheels">
+        <Wheel label={L.hours} items={hourItems} value={hourShown} onSelect={setHour} format={use12 ? String : pad2} onActive={() => setCol("h")} />
+        <i className="pdp-wheels-sep" aria-hidden="true">:</i>
+        <Wheel label={L.minutes} items={minItems} value={time.m} onSelect={setMin} format={pad2} onActive={() => setCol("m")} />
+      </div>
+
+      <div className="pdp-presets" role="group" aria-label={L.quickTimes}>
+        {PRESETS.map((p) => {
+          const on = p.h === time.h && p.m === time.m;
+          return (
+            <button key={p.h} type="button" className={`pdp-preset${on ? " pdp-preset--on" : ""}`} aria-pressed={on} onClick={() => setTime(p)}>
+              {fmtTime(p)}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -628,10 +913,62 @@ box-shadow:0 0 0 1px var(--pdp-line),0 44px 90px -34px rgba(2,6,23,.6),0 14px 30
 .pdp-btn--primary:hover:not(:disabled){box-shadow:0 16px 30px -10px color-mix(in oklab,var(--pdp-b6) 95%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transform:translateY(-1px)}
 .pdp-btn--primary:disabled{opacity:.5;box-shadow:none}
 
+/* ── Hora ── */
+.pdp-root{--pdp-wi:40px;--pdp-rows:5;--pdp-pad:2}
+.pdp-chip{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:.3rem;padding:.3rem .6rem;border-radius:999px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in oklab,var(--pdp-b5) 70%,currentColor);background:color-mix(in oklab,var(--pdp-b5) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--pdp-b5) 28%,transparent)}
+.pdp-hero-meta{min-width:0}
+.pdp-hero-time{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .75rem;border-radius:999px;font-size:.85rem;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:pdp-roll .4s .08s var(--pdp-ease) both;transition:background-color .2s,transform .25s var(--pdp-spring)}
+
+
+.pdp-digits{display:flex;align-items:center;gap:.2rem;font-family:var(--pdp-disp);font-size:2.7rem;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.pdp-digits b{padding:.08em .2em;border-radius:.4em;opacity:.42;animation:pdp-roll .35s var(--pdp-ease) both;transition:opacity .25s,background-color .25s,box-shadow .25s}
+.pdp-digits b[data-active]{opacity:1;background:color-mix(in oklab,var(--pdp-b5) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--pdp-b5) 34%,transparent)}
+.pdp-colon{font-style:normal;animation:pdp-blink 1.6s ease-in-out infinite}
+
+.pdp-wheels{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.25rem;height:calc(var(--pdp-wi)*var(--pdp-rows));margin-top:.6rem;padding:0 .5rem}
+.pdp-wheels::before{content:"";position:absolute;left:.25rem;right:.25rem;top:50%;height:var(--pdp-wi);transform:translateY(-50%);border-radius:1rem;pointer-events:none;background:linear-gradient(135deg,color-mix(in oklab,var(--pdp-b5) 20%,transparent),color-mix(in oklab,var(--pdp-b5) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--pdp-b5) 38%,transparent),0 10px 26px -14px color-mix(in oklab,var(--pdp-b6) 70%,transparent);transition:box-shadow .25s}
+.pdp-wheels:has(.pdp-wheel:focus-visible)::before{box-shadow:inset 0 0 0 2px var(--pdp-b5),0 0 0 4px color-mix(in oklab,var(--pdp-b5) 20%,transparent)}
+.pdp-wheels-sep{position:relative;z-index:1;font-style:normal;font-family:var(--pdp-disp);font-size:1.5rem;font-weight:800;opacity:.5}
+.pdp-wheel{position:relative;z-index:1;height:100%;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;padding-block:calc(var(--pdp-wi)*var(--pdp-pad));scrollbar-width:none;outline:0;-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
+.pdp-wheel::-webkit-scrollbar{display:none}
+.pdp-wi{height:var(--pdp-wi);display:grid;place-items:center;scroll-snap-align:center;scroll-snap-stop:always;font-family:var(--pdp-disp);font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;opacity:.25;transition:opacity .25s,font-size .25s,color .2s}
+.pdp-wi[data-d="0"]{opacity:1;font-size:1.5rem;font-weight:800;color:color-mix(in oklab,var(--pdp-b5) 55%,currentColor)}
+.pdp-wi[data-d="1"]{opacity:.55}
+.pdp-wi[data-d="2"]{opacity:.34}
+.pdp-presets{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin-top:.7rem}
+.pdp-preset{padding:.42rem .85rem;border-radius:999px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;background:color-mix(in oklab,currentColor 7%,transparent);transition:background-color .2s,transform .25s var(--pdp-spring),box-shadow .25s}
+.pdp-preset:hover{background:color-mix(in oklab,var(--pdp-b5) 18%,transparent);transform:translateY(-1px)}
+.pdp-preset:active{transform:scale(.95)}
+.pdp-preset--on,.pdp-preset--on:hover{color:var(--pdp-on);background:linear-gradient(145deg,var(--pdp-b5),var(--pdp-b7));box-shadow:0 10px 20px -10px color-mix(in oklab,var(--pdp-b6) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.3)}
+@keyframes pdp-blink{0%,100%{opacity:.6}50%{opacity:.15}}
+
+.pdp-preset:focus-visible,.pdp-ampm button:focus-visible{outline:2px solid var(--pdp-b5);outline-offset:2px}
+.pdp-card--dt{width:min(100%,41rem)}
+.pdp-body--dt{display:grid;grid-template-columns:minmax(0,21.3rem) minmax(0,1fr);gap:1.1rem;align-items:stretch}
+.pdp-time{display:flex;flex-direction:column;min-width:0;padding:.1rem 0 .3rem 1.1rem;border-left:1px solid var(--pdp-line);animation:pdp-roll .45s .1s var(--pdp-ease) both}
+.pdp-time-h{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:2.2rem}
+.pdp-time-t{display:inline-flex;align-items:center;gap:.45rem;font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in oklab,var(--pdp-b5) 70%,currentColor)}
+.pdp-clock{display:flex;align-items:center;justify-content:center;min-height:3.4rem}
+.pdp-ampm{position:relative;display:grid;grid-template-columns:1fr 1fr;width:6.2rem;height:2.1rem;padding:.2rem;border-radius:999px;background:color-mix(in oklab,currentColor 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,currentColor 10%,transparent)}
+.pdp-ampm-ind{position:absolute;left:.2rem;top:.2rem;bottom:.2rem;width:calc(50% - .2rem);border-radius:999px;background:linear-gradient(145deg,var(--pdp-b5),var(--pdp-b7));box-shadow:0 8px 18px -8px color-mix(in oklab,var(--pdp-b6) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .45s var(--pdp-spring)}
+.pdp-ampm[data-pm] .pdp-ampm-ind{transform:translateX(100%)}
+.pdp-ampm button{position:relative;z-index:1;border-radius:999px;font-size:.7rem;font-weight:800;letter-spacing:.06em;opacity:.6;transition:color .25s,opacity .25s}
+.pdp-ampm button[aria-pressed="true"]{color:var(--pdp-on);opacity:1}
+.pdp-wheels{margin-top:.4rem;margin-bottom:auto}
+.pdp-presets{margin-top:.8rem;gap:.3rem}
+.pdp-presets .pdp-preset{padding:.4rem .5rem}
+@media (max-width:700px){
+.pdp-card--dt{width:min(100%,26rem)}
+.pdp-body--dt{grid-template-columns:minmax(0,1fr);gap:.4rem}
+.pdp-time{padding:.9rem 0 .3rem;border-left:0;border-top:1px solid var(--pdp-line)}
+.pdp-root{--pdp-rows:3;--pdp-pad:1}
+.pdp-clock{display:none}
+.pdp-wheels{margin-top:.2rem}
+}
 @media (max-width:560px){
 .pdp-root{align-items:end;padding:0}
 .pdp-card{width:100%;max-height:94dvh;border-radius:1.75rem 1.75rem 0 0;animation-name:pdp-sheet}
-.pdp-foot{padding-bottom:max(1.1rem,env(safe-area-inset-bottom))}
+.pdp-foot{position:sticky;bottom:0;z-index:2;padding-bottom:max(1.1rem,env(safe-area-inset-bottom));background:var(--pdp-surface);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 }
 @keyframes pdp-fade{from{opacity:0}to{opacity:1}}
 @keyframes pdp-card{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}

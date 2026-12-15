@@ -20,6 +20,12 @@ import { PremiumTimePicker } from "./PremiumTimePicker.jsx";
  *
  * Contrato de datos intacto: misma firma de props que el componente anterior,
  * así que FieldRenderer.jsx (casos "date" y "time") no necesita cambios.
+ *
+ * Hora activa por defecto (como en PremiumDatePicker): la pestaña de hora sale
+ * siempre y el valor es "YYYY-MM-DDTHH:mm"; `type="datetime"` la fuerza. Solo
+ * se apaga con `withTime={false}` explícito, y entonces "date" emite solo la
+ * fecha. OJO: pasar un default `false` aquí anulaba el default del picker y
+ * la hora nunca se veía en el campo de fecha.
  */
 
 export function PremiumDateField({
@@ -33,11 +39,13 @@ export function PremiumDateField({
   icon: Icon = null,
   type = "date",
   language = "es",
+  withTime = true,
 }) {
   // `label`, `placeholder`, `required` e `icon` forman parte del contrato público
   // (FieldRenderer los pasa) aunque el render del label/icono lo haga el entorno
   // o el propio picker; se conservan para preservar la firma de props.
   const isTime = type === "time";
+  const showTime = withTime || type === "datetime";
 
   return (
     <>
@@ -59,6 +67,7 @@ export function PremiumDateField({
           required={required}
           error={error}
           placeholder={placeholder}
+          withTime={showTime}
         />
       )}
     </>

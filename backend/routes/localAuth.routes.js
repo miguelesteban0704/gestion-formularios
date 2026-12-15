@@ -6,6 +6,7 @@ import {
   localLogout,
   localForgot,
   localReset,
+  localResetContext,
   getSuperAdminEmail,
 } from "../controllers/localAuth.controller.js";
 import { protect } from "../middleware/auth.js";
@@ -27,6 +28,9 @@ router.post("/register-by-access/:slug", localRegisterByAccess);
 router.post("/login", localLogin);
 router.post("/forgot", localForgot);
 router.post("/reset", localReset);
+/* Contexto (rol/entidad) de la cuenta de un token: pinta «Establecer
+   contraseña» con la interfaz del rol sin consumir el token. */
+router.post("/reset-context", localResetContext);
 /* Correo del Super Admin para validar la recuperación (público, sin sesión). */
 router.get("/super-admin-email", getSuperAdminEmail);
 // Cierre de la sesión actual.

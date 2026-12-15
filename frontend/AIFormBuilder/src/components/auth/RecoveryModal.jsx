@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { Button } from "../ui/Button.jsx";
-import { SuccessModal } from "../ui/Modal.tsx";
 import { localAuthApi } from "../../services/index.js";
 import { cn } from "../../lib/utils.js";
 import { useOfflineGuard } from "../../lib/connectivity.js";
@@ -122,9 +121,11 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
          revela si una dirección está registrada (seguridad). */
       await localAuthApi.forgot(email);
       setEmailSent(email);
-      /* Mostramos la alerta de éxito informando que, si el correo está
-         registrado, se enviaron las instrucciones. El usuario podrá continuar
-         al restablecer su contraseña. */
+      /* Sin modal verde de resultado: el envío se confirma con un toast (si el
+         correo está registrado, llegaron las instrucciones) y se pasa
+         directamente al paso del código. */
+      toast.success(rt("recoverySentTitle"), { description: rt("recoverySentBody", email) });
+      setAwaitingCode(true);
     } catch (err) {
       if (err?.offline) {
         setOfflineError({
@@ -388,20 +389,6 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
                 </div>
               </motion.div>
             </motion.div>
-          )}
-
-          {/* ── Diálogo: instrucciones enviadas ── */}
-          {emailSent && !awaitingCode && (
-            <SuccessModal
-              open
-              size="lg"
-              onClose={() => {
-                setEmailSent(null);
-                setAwaitingCode(true);
-              }}
-              title={rt("recoverySentTitle")}
-              description={rt("recoverySentBody", emailSent)}
-            />
           )}
 
           {/* ── Paso 2: código + contraseñas ── */}

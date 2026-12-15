@@ -96,6 +96,7 @@ app.use("/api/auth/local/login", localAuthLimiter);
 app.use("/api/auth/local/register-by-access", localAuthLimiter);
 app.use("/api/auth/local/forgot", localAuthLimiter);
 app.use("/api/auth/local/reset", localAuthLimiter);
+app.use("/api/auth/local/reset-context", localAuthLimiter);
 app.use("/api/guest/login-portal/verify", localAuthLimiter);
 app.use("/api/guest/session", localAuthLimiter);
 app.use("/api/auth/sessions", sessionLimiter);

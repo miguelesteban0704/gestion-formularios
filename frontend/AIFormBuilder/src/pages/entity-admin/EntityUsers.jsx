@@ -23,7 +23,6 @@ import {
   UserPlus,
   UserRound,
   Users as UsersIcon,
-  WifiOff,
 } from "lucide-react";
 import { entityAdminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
@@ -31,11 +30,10 @@ import { useAuth } from "../../hooks/useAuth.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { ROLE_LABEL, ROLE_I18N_KEY } from "../../lib/roles.js";
 import { accessLoginPath } from "../../lib/routes.js";
-import { rememberAccessDoor } from "../../lib/accessDoor.js";
 import { copyText } from "../../lib/clipboard.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { Button } from "../../components/ui/Button.jsx";
-import { FormModal, SuccessModal, InfoModal, ErrorModal } from "../../components/ui/Modal.tsx";
+import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { PasswordToggle } from "../../components/ui/PasswordToggle.jsx";
@@ -113,7 +111,6 @@ export default function EntityUsers() {
   const [users, setUsers] = useState([]);
   const [accessUrls, setAccessUrls] = useState([]);
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', user}
-  const [created, setCreated] = useState(null); // {name, slug, mail} · diálogo post-alta
   const [generated, setGenerated] = useState(null); // {slug, fullUrl} de la URL recién creada
   const [generating, setGenerating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +120,6 @@ export default function EntityUsers() {
   const [query, setQuery] = useState("");
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [offlineError, setOfflineError] = useState(null); // {message, title, context}
 
   const {
     control,
@@ -232,22 +228,27 @@ export default function EntityUsers() {
           await guard("register");
         } catch (err) {
           if (err.offline) {
-            setOfflineError({ message: err.message, title: err.offlineTitle, context: err.offlineContext });
+            notifyError(err);
             return;
           }
           throw err;
         }
-        const { user: createdUser, mail } = await entityAdminApi.createUser({
+        const { mail } = await entityAdminApi.createUser({
           name: values.name,
           email: values.email,
           username: values.username || undefined,
           accessUrlId: values.accessUrlId,
         });
-        const slug = accessUrls.find((u) => u._id === values.accessUrlId)?.slug;
-        notifySaved(rt("newCreator"));
+        // Sin modal de resultado: el toast de confirmación dice en palabras
+        // normales si las credenciales salieron por correo o quedan pendientes.
+        notifySaved(rt("newCreator"), {
+          badge: rt("savedBadge"),
+          description: mail?.sent
+            ? rt("credentialsSentBody", mail?.to || values.email)
+            : rt("credentialsNotSentBody", mail?.to || values.email),
+        });
         setModal(null);
         load();
-        setCreated({ name: createdUser?.name || values.name, slug, mail });
       } else {
         await entityAdminApi.updateUser(modal.user._id, {
           name: values.name,
@@ -308,7 +309,7 @@ export default function EntityUsers() {
         await guard("resend");
       } catch (err) {
         if (err.offline) {
-          setOfflineError({ message: err.message, title: err.offlineTitle, context: err.offlineContext });
+          notifyError(err);
           return;
         }
         throw err;
@@ -602,49 +603,6 @@ export default function EntityUsers() {
           </div>
         </form>
       </FormModal>
-
-      {/* Post-alta: confirma el envío de credenciales por correo y ofrece
-          abrir la puerta de acceso del gestor (sin cerrar la sesión actual). */}
-      <SuccessModal
-        open={!!created && created?.mail?.sent === true}
-        onClose={() => setCreated(null)}
-        title={rt("credentialsSentTitle")}
-        description={created ? rt("credentialsSentBody", created.mail?.to || "") : ""}
-        actionText={created?.slug ? rt("goToLogin") : undefined}
-        onAction={
-          created?.slug
-            ? () => {
-                rememberAccessDoor("form_creator", created.slug);
-                window.open(accessLoginPath(created.slug), "_blank", "noopener");
-                setCreated(null);
-              }
-            : undefined
-        }
-      >
-        <p className="text-sm leading-relaxed text-ink-muted">
-          {created ? rt("userCreatedBody", created.name) : ""}
-        </p>
-      </SuccessModal>
-      <InfoModal
-        open={!!created && created?.mail?.sent !== true}
-        onClose={() => setCreated(null)}
-        title={rt("credentialsNotSentTitle")}
-        description={created ? rt("credentialsNotSentBody", created.mail?.to || "") : ""}
-        actionText={created?.slug ? rt("goToLogin") : undefined}
-        onAction={
-          created?.slug
-            ? () => {
-                rememberAccessDoor("form_creator", created.slug);
-                window.open(accessLoginPath(created.slug), "_blank", "noopener");
-                setCreated(null);
-              }
-            : undefined
-        }
-      >
-        <p className="text-sm leading-relaxed text-ink-muted">
-          {created ? rt("userCreatedBody", created.name) : ""}
-        </p>
-      </InfoModal>
     </div>
   );
 }

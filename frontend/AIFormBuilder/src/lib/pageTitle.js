@@ -21,16 +21,16 @@
  * formulario, porque es lo que se comparte y lo que se busca.
  */
 
-import { BRAND, CALLBACK_PATH, LOGIN_PATH, SUPER_ADMIN_LOGIN_PATH, isAccessLoginPath, isPublicFormPath, isSiteBuilderPath, resolvePanelRoute, ROUTES } from "./routes.js";
+import { ACTIVATION_PATH, BRAND, CALLBACK_PATH, LOGIN_PATH, SUPER_ADMIN_LOGIN_PATH, isAccessLoginPath, isPublicFormPath, isSiteBuilderPath, resolvePanelRoute, ROUTES } from "./routes.js";
 
 const ROUTE_BY_KEY = new Map(ROUTES.map((route) => [route.key, route]));
 
 /**
  * Calcula el título sin escribirlo (fácil de testear).
- * @param {{pathname: string, t: (k: string) => string, authPhase?: "login"|"logout"|"callback"|null}} args
+ * @param {{pathname: string, search?: string, t: (k: string) => string, authPhase?: "login"|"logout"|"callback"|null}} args
  * @returns {string|null} null en las páginas públicas: su título ya lo puso quien las sirve
  */
-export function resolveDocumentTitle({ pathname, t, authPhase = null }) {
+export function resolveDocumentTitle({ pathname, search = "", t, authPhase = null }) {
   if (isPublicFormPath(pathname)) return null;
 
   const conMarca = (clave) => `${BRAND} - ${t(clave)}`;
@@ -41,6 +41,21 @@ export function resolveDocumentTitle({ pathname, t, authPhase = null }) {
 
   if (pathname === LOGIN_PATH) return conMarca("logIn");
   if (pathname.startsWith(CALLBACK_PATH)) return conMarca("panelHome");
+
+  // «Establecer contraseña»: la página de activación del correo (`/activar`)
+  // y el restablecimiento por token abierto desde la puerta del gestor o el
+  // portal del super_admin (`?token=…`). Sin token, esas dos últimas son el
+  // acceso de siempre, no este formulario.
+  if (pathname === ACTIVATION_PATH) return conMarca("accessSetPasswordTitle");
+  const hasResetToken = Boolean(
+    new URLSearchParams(String(search || "").replace(/^\?/, "")).get("token"),
+  );
+  if (
+    hasResetToken &&
+    (pathname === SUPER_ADMIN_LOGIN_PATH || isAccessLoginPath(pathname))
+  ) {
+    return conMarca("accessSetPasswordTitle");
+  }
 
   // Portal de acceso local (`/formularios-con-ia-loginadmin`, la URL fija del
   // super_admin): es el login de super, entidad y gestores, así que se rotula

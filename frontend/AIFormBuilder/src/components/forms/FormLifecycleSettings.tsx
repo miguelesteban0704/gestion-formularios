@@ -8,6 +8,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PremiumDatePicker } from "../ui/PremiumDatePicker.jsx";
 
 interface LifecycleValues {
   responseLimit: number | null;
@@ -95,17 +96,12 @@ export function FormLifecycleSettings({ initialValues, onSave }: FormLifecycleSe
             <Calendar className="h-4 w-4 text-gray-500" />
             Fecha de caducidad
           </label>
-          <div className="relative">
-            <input
-              type="datetime-local"
-              value={values.expiresAt ?? ""}
-              onChange={(e) => setValues({ ...values, expiresAt: e.target.value })}
-              className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-gray-200 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
-            />
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Calendar className="h-3.5 w-3.5" />
-            </div>
-          </div>
+          <PremiumDatePicker
+            withTime
+            value={values.expiresAt ?? ""}
+            onChange={(v: string) => setValues({ ...values, expiresAt: v })}
+            language="es"
+          />
           <p className="text-xs text-gray-500">
             El formulario dejará de aceptar respuestas en esta fecha y hora.
           </p>

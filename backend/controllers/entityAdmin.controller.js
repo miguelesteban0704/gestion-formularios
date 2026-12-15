@@ -2,7 +2,7 @@ import { z } from "zod";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
-import { hashPassword } from "../utils/password.js";
+import { hashPassword, generateTempPassword } from "../utils/password.js";
 import { isMailConfigured } from "../services/mail.service.js";
 import { sendWelcomeForNewUser, resendWelcomeEmail, tempPasswordExpiry, isCredentialVariant } from "../services/welcome.service.js";
 import * as userRepo from "../repositories/user.repo.js";
@@ -56,7 +56,10 @@ const createUserSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(160),
   username: z.string().trim().min(3).max(40).regex(/^[a-z0-9._-]+$/).optional().nullable(),
-  password: z.string().min(8).max(128),
+  // Opcional: el modal «Nuevo creador» no pide contraseña, las credenciales
+  // llegan en el correo de bienvenida. Si no viene, el servidor genera una
+  // temporal (la misma que se hashea y la que viaja al correo en variante B).
+  password: z.string().min(8).max(128).optional(),
   accessUrlId: z.string().uuid(),
   // Idioma del correo de bienvenida (ES por defecto).
   language: z.enum(["es", "en"]).optional().default("es"),
@@ -71,13 +74,14 @@ export const createUser = asyncHandler(async (req, res) => {
   const accessUrl = await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role });
   const existing = await userRepo.findUserWithSecret(data.email);
   if (existing) throw ApiError.conflict("Ese correo ya está registrado");
+  const initialPassword = data.password || generateTempPassword();
   let user;
   try {
     user = await userRepo.createLocalUser({
       name: data.name,
       email: data.email,
       username: data.username || null,
-      passwordHash: await hashPassword(data.password),
+      passwordHash: await hashPassword(initialPassword),
       role,
       entityId,
       accessUrlId: data.accessUrlId,
@@ -109,7 +113,7 @@ export const createUser = asyncHandler(async (req, res) => {
       entityName: entity?.name,
       accessSlug: accessUrl.slug,
       role,
-      password: data.password,
+      password: initialPassword,
       language: data.language,
     });
     if (mail.preview) {
@@ -151,7 +155,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   // Nunca se cambia rol ni entidad desde este panel: la URL de acceso, si
   // cambia, debe seguir siendo de esta entidad y del rol creador.
   if (data.accessUrlId) {
-    await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role: ROLES.CREATOR });
+    await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role: ROLES.CREATOR, excludeUserId: target._id });
   }
   // Unicidad de correo/usuario si tocan identidad (mismo probe que el alta).
   if (data.email || data.username) {

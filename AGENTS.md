@@ -2,7 +2,193 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-15
+
+### NotificationBell: el menú de notificaciones ya es opaco (detrás no se ve nada)
+
+**Reporte:** el nuevo diseño del `NotificationBell` se veía muy transparente; detrás del menú de notificaciones no debe verse nada de la página.
+
+**Causa raíz:** el panel usaba `--nb-glass` semitransparente (`rgba(255,255,255,0.8)` / `rgba(18,22,33,0.82)`) con `backdrop-filter: blur(28px)` — el efecto cristal — y la cabecera pegajosa de grupo se degradaba a `transparent`, trasluciendo las notificaciones al hacer scroll. El bloque `nb-*` vive duplicado en `NotificationBell.css` y en `index.css`, así que había que corregirlo en ambas copias.
+
+**Cambio (solo frontend):** `--nb-glass`/`--nb-glass-solid` pasan a `var(--color-surface, …)` sólido en claro (`#ffffff`) y oscuro (`#12151d`); `.nb-panel` pierde el `backdrop-filter` (conserva sombra, borde y entrada); `.nb-group` queda con fondo sólido sin degradado a transparente. Aurora, tintes internos y la campana no cambian (van sobre el panel ya opaco). Regresión: `qa/notification-bell-opaque.test.js` (2, ambas hojas).
+
+**Verificación:** rojo antes (2 fallos) · focalizado 2/2 · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### PremiumDatePicker: «Confirmar» se habilita al completar fecha y hora, y el campo refleja ambos
+
+**Reporte:** una vez seleccionadas la fecha y la hora, el botón **Confirmar** no se habilitaba; al confirmar, tanto la fecha como la hora debían verse reflejadas en el campo.
+
+**Diagnóstico:** reproducido con clics reales (Chrome headless/CDP) sobre `PremiumDateField`, `FormView` real y la vista previa dentro del `Modal`, en escritorio y en móvil estrecho: el flujo normal ya habilitaba el botón. Las trampas reales del diseño eran dos: (1) los días del mes vecino se pintaban `disabled`, así que clicarlos era un clic muerto —se veían elegidos pero `selected` nunca se fijaba y Confirmar jamás se habilitaba—; (2) los efectos de sincronización con el `value` del padre corrían con el diálogo abierto, así que un re-render del padre a mitad de elección (p. ej. la vista previa del builder) podía borrar la selección en curso.
+
+**Cambio (solo frontend, `PremiumDatePicker.jsx`):**
+- Nuevo `canConfirm` = fecha elegida y, con hora activa, hora en curso válida; el botón usa `disabled={!canConfirm}` y confirma con `commit(selected)`, que emite `"YYYY-MM-DDTHH:mm"`. Al cerrar, el trigger muestra la fecha larga y la pastilla de hora (también al reabrir con un valor ya guardado).
+- Los días vecinos dejan de ser botones muertos: `pickDay` los elige y sigue la vista a su mes (`goTo`), sin `disabled={!currentMonth}`; sin hora, elegir día sigue cerrando al instante como antes.
+- La sincronización fecha/hora con el valor entrante solo corre con el diálogo **cerrado** (`if (open) return;` / `!open && …`): abierto, manda la elección en curso y ningún re-render del padre la pisa.
+- Regresión ampliada en `qa/premium-datetime-with-time.test.js` (+1): `canConfirm`, días vecinos clicables y guardas de sincronización.
+
+**Verificación:** rojo antes (1 fallo en la prueba nueva) · sonda CDP con clics reales: día vecino 1 ene 2027 → Confirmar habilitado → ruedas 9:45 → confirmar → el campo muestra «Viernes 1 de enero de 2027 · 09:45»; flujo normal (día 20 + ruedas 15:45) intacto · focalizado 12/12 (`premium-datetime-with-time` + `time-field-retired` + `date-only`) y 22/22 (`conditional-fields` + `classification-scale`) · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
+### PremiumDateField: la sección de hora se ve en el campo de fecha
+
+**Reporte:** tras activar `withTime` por defecto en el picker, la hora seguía sin verse en el campo de fecha del formulario.
+
+**Causa raíz:** el wrapper `PremiumDateTime.jsx` tenía `withTime = false` y pasaba `withTime={showTime}` explícito (`showTime=false` para `type="date"`), anulando el nuevo default `true` del picker en el camino real `FieldRenderer → PremiumDateField`. La primera entrada del 2026-12-14 quedó superseded en este punto: el campo `date` **sí** gana hora.
+
+**Cambio (solo frontend):**
+- `PremiumDateTime.jsx` — default `withTime = true`, alineado con el picker; `type="datetime"` la fuerza y solo `withTime={false}` explícito la apaga (entonces `date` emite solo-fecha). Comentario actualizado avisando de que un default `false` aquí anulaba el picker.
+- `FieldRenderer.jsx` no se toca: su caso `date` no pasa la prop y hereda la hora activa del wrapper. Las respuestas nuevas del campo emiten `"YYYY-MM-DDTHH:mm"`; los valores antiguos solo-fecha se siguen leyendo vía `parseValue`, y el backend no valida formato de fecha (`validateAnswer`), así que nada se rompe.
+- Regresión actualizada en `qa/premium-datetime-with-time.test.js`: default activo, opt-out con `withTime={false}` y render SSR real del camino `PremiumDateField` tipo `date` (título «Seleccionar fecha y hora» y pastilla `15:30`).
+
+**Verificación:** rojo antes (3 pasan, 2 fallan) · focalizado 11/11 y 22/22 en vecinas (`conditional-fields` + `classification-scale`) · usuario confirmó en pantalla que «ya se visualiza la sección de la hora». Con el arreglo de Confirmar de arriba: `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio.
+
 ## Registro de cambios — 2026-12-14
+
+### PremiumDatePicker: la hora (`withTime`) queda conectada
+
+**Reporte:** el usuario hizo modificaciones en `PremiumDatePicker.jsx` para incorporar la modificación de la hora y avisa de que, para activarla, se inserta `<PremiumDatePicker withTime value={v} onChange={setV} language="es" />`.
+
+**Estado previo:** la implementación ya estaba en el picker (pestañas «Fecha | Hora», ruedas con imán, emisión `"YYYY-MM-DDTHH:mm"`, lectura de valores solo-fecha), pero nadie la activaba: el wrapper `PremiumDateTime.jsx` no aceptaba la prop y el único `datetime-local` nativo seguía en `FormLifecycleSettings.tsx` (caducidad).
+
+**Cambio (solo frontend):**
+- `PremiumDateTime.jsx` — `PremiumDateField` acepta `withTime = false`, lo reenvía al picker, y `type="datetime"` también lo activa; `date`/`time` conservan su contrato.
+- `FormLifecycleSettings.tsx` — la «Fecha de caducidad» usa `<PremiumDatePicker withTime value={values.expiresAt ?? ""} onChange={…} language="es" />` en vez del input nativo; mismo campo `expiresAt`, mismo formato. (Hoy la app no importa este componente: queda listo para montar.)
+- Regresión: `frontend/.../qa/premium-datetime-with-time.test.js` (5, con render SSR real del trigger con/sin hora).
+
+**Verificación:** rojo antes (2 fallos) · focalizado 11/11 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; el campo `date` del formulario no gana hora (quedaría a un paso vía `type="datetime"` si se pide). Sin reinicio.
+
+### Gestores de la misma entidad comparten ver/modificar; eliminar es solo del autor
+
+**Reporte:** todos los usuarios con rol de gestor de formularios (`form_creator`) de la misma entidad deben poder acceder y modificar todos los formularios de esa entidad; eliminar un formulario solo debe estar disponible para quien lo creó, y el usuario autenticado solo debe ver la opción de eliminar si es el autor de ese formulario en específico. Quirúrgico, sin margen de error.
+
+**Estado previo (inconsistente):** el listado del gestor ya mostraba los formularios de su entidad (`listFormsScoped`, entidad O huérfanos), pero `canViewForm`/`canWriteForm` solo admitían al dueño: abrir o guardar el formulario de un compañero devolvía 403. Y eliminar pasaba por `getWritableForm`, así que cualquiera con permiso de escritura (compañero de entidad en el panel de entidad, el propio administrador) podía borrar formulario ajeno. La tarjeta enseñaba «Eliminar» siempre.
+
+**Cambio (frontend + backend):**
+- Backend — `form.service.js`: predicados exportados `canViewForm`/`canWriteForm` para `form_creator` = **propio O misma entidad** (ambas entidades no vacías e iguales); lo propio se conserva siempre. Nuevo predicado `canDeleteForm` = **solo el autor** (`owner` = actor), para cualquier rol —el super_admin además nunca escribe—; `deleteForm` ya no usa `getWritableForm`: 404 si no existe, 403 «Solo el autor del formulario puede eliminarlo» si no es el autor. Ver/modificar heredan en bloque: guardar, publicar/despublicar, visibilidad, logo y duplicar (la copia nace con el duplicador como autor). Sin cambios: super_admin solo lectura, `form_creator` sin estadísticas/respuestas (`canSeeStats` intacto), alcance del `entity_admin` intacto salvo que eliminar también queda solo-autor.
+- Backend — `form.repo.js` `listFormsScoped` (rama `form_creator`): espejo exacto del acceso — `(f.entity_id = $E OR f.owner = $actor)` con entidad, `f.owner = $actor` sin ella. Los huérfanos ajenos salen del panel (sin entidad no pertenecen a la suya; abrirlos habría dado 403).
+- Frontend — `FormCard.jsx`: `const esAutor = !!user?._id && !!form.owner && String(form.owner) === String(user._id)`; el ítem «Eliminar» del menú kebab solo se pinta con `esAutor`. El resto de acciones (editar, duplicar, archivar, favorito) se mantiene para todo compañero con acceso.
+- Regresiones: `backend/qa/entity-shared-form-access.test.js` (9, con las tablas de verdad propias/ajenas/otra entidad/huérfanos) y `frontend/.../qa/entity-shared-form-delete.test.js`.
+
+**Verificación:** rojo antes del cambio · backend focalizado 29/29 · frontend focalizado 17/17 (`dashboard-single-load` sigue fallando igual que en HEAD: espera `f.status === "published"` donde el código publicado usa `isPublishedStatus`; ajeno a este cambio) · sonda real desechable contra BD (entidad + 2 gestores: A ve y modifica el formulario de B, la lista de A lo incluye, A eliminar → 403 y el formulario sigue existiendo, B autor elimina OK; sonda y datos retirados) · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 en tocado · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend**; el frontend basta recargar.
+
+### Editar un usuario no cambiaba el Usuario en la tabla (ni se enviaba, ni el backend lo aceptaba)
+
+**Reporte:** al editar el usuario de «mike» y darle «Actualizar», el cambio no se reflejaba en la tabla.
+
+**Causa raíz (confirmada en la Bitácora, 18:14 y 18:15):** doble descarte silencioso. (1) El `submit` de `Users.jsx` (super_admin) no incluía `username` ni `password` en el payload de edición —solo nombre/rol/entidad/URL— aunque el modal sí muestra ambos campos al editar; (2) el esquema zod de `admin.controller.js` ni siquiera declaraba esos campos, así que aunque hubieran viajado, se habrían descartado. El panel de entidad (`EntityUsers.jsx`/`entityAdmin.controller.js`) sí los enviaba y aceptaba: el repo `adminUpdateUser` ya soportaba `username`/`passwordHash` desde antes.
+
+**Cambio (frontend + backend):**
+- Frontend — `Users.jsx`: ambas ramas de edición (super_admin y cuenta gestionada) envían ahora `username: values.username || undefined` y `password: values.password || undefined`. Vacío = sin cambios.
+- Backend — `admin.controller.js`: `adminUpdateSchema` acepta `username` (mismo patrón que entidad) y `password`; unicidad del nuevo usuario vía `findUserWithSecret` (409 si es de otra cuenta); la contraseña se guarda con `hashPassword`, sale de `data` (`delete data.password`) para que ni el repo ni la auditoría la vean, y su cambio revoca las sesiones de la cuenta (motivo `credentials`, conservando la sesión del super_admin que edita). El correo no se toca: su campo está deshabilitado en edición a propósito.
+- Regresiones: `frontend/.../qa/user-edit-username.test.js` y `backend/qa/admin-update-username.test.js` (3).
+
+**Verificación:** rojo antes del cambio · backend focalizado 30/30 · frontend focalizado 36/36 · sonda real desechable contra BD (crear → renombrar usuario → login por usuario y por correo OK → borrado) · `node --check` 0 · `tsc` 0 · `oxlint` 0 errores en tocado (2 warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend** para cargar el esquema de actualización; el frontend basta recargar.
+
+### «Correo o usuario» acepta ambos de verdad: toda cuenta nueva nace CON usuario
+
+**Reporte:** el campo de acceso «Correo o usuario» no debe obligar a poner solamente el correo: se debe poder poner también el usuario.
+
+**Causa raíz:** el login ya aceptaba ambos (`findUserWithSecret` busca por `LOWER(email)` O `LOWER(username)`), pero las cuentas creadas por el super_admin nacían SIN usuario: el modal «Nuevo usuario» ocultaba el campo Usuario al crear (solo aparecía al editar) y el backend guardaba `username = NULL`. Sin usuario en la fila, da igual que el campo lo admita: no había nada que teclear excepto el correo.
+
+**Cambio (frontend + backend):**
+- Backend — nuevo `backend/utils/username.js` (`deriveUsernameBase`/`uniqueUsernameCandidate`, puras): del correo se deriva un usuario saneado `[a-z0-9._-]{3,32}` con sufijo si está ocupado. `createLocalUser` (punto único de los tres altas: super_admin, entidad y registro por puerta) usa el usuario explícito o el derivado, así **toda** cuenta local nace con usuario. El contexto de la puerta expone `user.username`, y `localResetContext`/`localReset` devuelven también `username`.
+- Frontend — en `Users.jsx` el campo Usuario se muestra también al CREAR (la contraseña sigue solo en edición, porque al crear llega por correo); en `EntityUsers.jsx` ya se mostraba. La precarga de la puerta y del portal pasa a ser **usuario∘correo** (`AccessLogin`, `Activar`, `LocalLogin`): el campo sigue editable y vale cualquiera de los dos.
+- Datos — relleno único ejecutado: 1 cuenta sin usuario (`mike` → `@miguel.gomez28903`); verificado que se encuentra por usuario y por correo. Al editar un usuario, su Usuario se puede cambiar (p. ej. a «mike») y el acceso lo acepta igual.
+- Regresiones: `backend/qa/new-user-username.test.js` (5) y actualización de `qa/new-user-login-identifier.test.js` (precarga usuario∘correo y campo Usuario visible al crear).
+
+**Verificación:** rojo antes del cambio · backend focalizado 27/27 + sonda `welcome-mail-probe` OK · frontend focalizado 35/35 · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend** para cargar el alta con usuario y el contexto de la puerta.
+
+### Usuario nuevo: «Credenciales inválidas» constantes tras guardar la contraseña (escribía su nombre; la cuenta no tiene username)
+
+**Reporte:** tras guardar la contraseña en «Establecer contraseña» y redirigir a Acceso, el toast «Credenciales inválidas» salía constantemente pese a escribir la contraseña correcta (usuario «mike», recién creado).
+
+**Causa raíz (confirmada en BD):** la cuenta nació sin `username` (el modal de alta no muestra ese campo —solo aparece al editar—, así que `username = NULL`) y el único identificador válido es el correo: `findUserWithSecret` busca por `LOWER(email)`/`LOWER(username)`, nunca por el nombre visible. Escribiendo «mike» no se encuentra ninguna cuenta y el backend responde el mismo «Credenciales inválidas» **sin** registrar intento fallido ni bloquear nunca — por eso salía constantemente. Verificado en la BD: `password_set_at` = 17:43 (la contraseña SÍ quedó guardada), `failed_login_attempts = 0`, cero auditorías `auth.local.failed` ese día y `findUserWithSecret('mike') → null`, `findUserWithSecret('miguel.gomez28903@gmail.com') → la cuenta`.
+
+**Cambio (solo frontend, 3 páginas + regresión):** la puerta de acceso es personal (URL asignada a una sola cuenta) y su contexto ya trae el correo (`ctx.user.email`): `AccessLogin.jsx` precarga el identificador con ese correo si el campo está vacío. Además, `localReset` ya devolvía `email` y `Activar.jsx` lo pasa ahora en el `state` de la navegación a la puerta, que lo usa como valor inicial (también en el restablecimiento por token de la propia puerta). Mismo patrón en el portal del super_admin (`LocalLogin.jsx`): precarga desde el `state` de la activación, desde el correo configurado (`getSuperAdminEmail`) y fija el identificador devuelto por `localReset` al volver al modo login. La persona solo teclea su contraseña —que es correcta— y el identificador ya no puede ser su nombre de cuenta.
+
+**Verificación:** rojo antes del cambio · focalizado 26/26 (nueva `new-user-login-identifier` + `set-password-role-interface` + `set-password-confirm-validation` + `user-created-no-modal`) · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin cambios de backend; sin reinicio (basta recargar el frontend).
+
+### El modal verde con códigos del correo, eliminado en todas sus acciones (era el interceptor de `mail.logs`)
+
+**Reporte:** en Usuarios del super_admin, «Acciones → Reenviar correo» volvía a abrir el modal verde con códigos extraños; debe eliminarse y revisarse toda acción que pueda activar ese tipo de modal para que no vuelva a mostrarse nunca.
+
+**Causa raíz (no era la página de usuarios):** el interceptor de respuesta de `frontend/.../src/lib/api.js` leía `data.mail.logs` / `data.mailLogs` de CUALQUIER respuesta y llamaba a `showMailDialogs(logs)`, que abría un `AlertDialog` por cada línea de diagnóstico del backend —la de éxito («✅ APIMailer respondió con éxito: {JSON crudo}») clasificada como success/verde—. El backend mete esos logs en el resultado del correo (`mail.service.js`) y los controladores los devuelven por HTTP. Solo `forgot` estaba exento (`__noMailDialogs`); el alta y el reenvío (super_admin y entidad) no, por eso el modal sobrevivía aunque las páginas ya confirmaban con toast. El alta además apilaba este modal sobre el antiguo `SuccessModal` (retirado en la entrada del alta sin modal).
+
+**Cambio (frontend + backend):**
+- Frontend — fuera el mecanismo entero: bloque de correo del interceptor de `lib/api.js` (ya no abre diálogos por el contenido de ninguna respuesta), módulo `feedback/mailDialogs.ts` eliminado, bandera `__noMailDialogs` retirada de `services/index.js` y de los comentarios de `LocalLogin.jsx`. Barrido de gemelos (mismo tipo: modal de resultado de una acción de correo): `RecoveryModal` ya no abre el `SuccessModal` verde «Instrucciones enviadas» —toast `recoverySentTitle/Body` y salto directo al paso del código—; el portal del super_admin ya no abre su modal «Código enviado» ni los `ErrorModal` de ese flujo (correo no-super y sin conexión pasan a `toast.error`, y el envío se confirma con `toast.success(accessCodeSent*)` entrando al paso del código); `Users.jsx` y `EntityUsers.jsx` ya no abren el `ErrorModal` offline (`guard` → toast `notifyUsersError`/`notifyError`; en `EntityUsers` el estado ni siquiera se pintaba). Ya NO queda ningún `SuccessModal`/`InfoModal`/`ErrorModal`/`WarningModal` en el código de producto (solo su definición en `Modal.tsx` y la galería `DesignShowcase`). Los `StatusModal` que quedan son las alertas de retención de la Bitácora (info/aviso, no resultado de una acción de correo).
+- Backend (defensa en profundidad) — los logs de diagnóstico dejan de viajar por HTTP: `welcome.service.js` limpia el resultado con `sinLogsDeCorreo` (`{ logs, ...publico }`) en el alta, el reenvío y el acceso del super_admin, y `localForgot` ya no devuelve `mailLogs`. El diagnóstico sigue en la consola del servidor; la respuesta solo lleva `{ sent, reason, to }`.
+- Regresiones: «el mecanismo no existe» y «reenvío = solo toast» en `qa/user-created-no-modal.test.js` (+4); `backend/qa/mail-logs-not-exposed.test.js` (+2).
+
+**Verificación:** rojo antes del cambio · frontend focalizado 22/22 (`user-created-no-modal` + `set-password-role-interface` + `set-password-confirm-validation`) · backend 11/11 (`mail-logs-not-exposed` + `recovery-code-logging` + `set-password-role-context`) · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend** para que deje de enviar los logs (el frontend ya no los mostraría de todos modos).
+
+### «Confirmar nueva contraseña»: el aviso solo se activa tras escribir en ese campo, y «coinciden» es igualdad pura
+
+**Reporte:** en la tarjeta de establecer contraseña, el segundo campo enseñaba «Las contraseñas no coinciden» aunque ambas coincidían, y el aviso saltaba en cuanto se escribía en el primer campo (Contraseña), antes de tocar el segundo.
+
+**Causa raíz (una sola expresión en `SetPasswordForm`):** el error del campo de confirmación era `password.length > 0 && !passwordsMatch`, donde `passwordsMatch = password.length >= 8 && password === confirmPassword`. (1) El disparador era que el PRIMER campo tuviera texto, no haber escrito en el segundo; (2) la longitud mínima estaba mezclada dentro de «coinciden», así que dos contraseñas idénticas de menos de 8 caracteres se declaraban «no coincidentes» siendo iguales.
+
+**Cambio (solo frontend, `SetPasswordForm.jsx` + regresión):** «coinciden» pasa a igualdad pura (`password === confirmPassword`) y la longitud queda en su propia comprobación (`passwordsLongEnough`), que sigue siendo requisito para habilitar el botón en `ready` pero ya no contamina el mensaje. El aviso (`showMismatch`) exige además `confirmTouched` —se activa al escribir o pegar en el campo de confirmación (`handleConfirmChange`/`handleConfirmPaste`)— y texto en ese campo; escribir en Contraseña ya no lo dispara, y si después se edita la primera y deja de coincidir, el aviso aparece porque la confirmación ya fue tocada. Al guardar se limpia también `confirmTouched`. Aplica a las tres pantallas que comparten el formulario (`/activar`, puerta `/a/<slug>` y portal del super_admin).
+
+**Verificación:** rojo antes del cambio · focalizado 13/13 (nueva `set-password-confirm-validation` 4 + `set-password-role-interface` 9) · `tsc` 0 · `oxlint` 0 errores en el tocado (1 warning preexistente de `es` sin uso) · `build` 0. Sin cambios de backend; sin reinicio.
+
+### «Establecer contraseña»: fuera el destello del super_admin al abrir el enlace del correo
+
+**Reporte:** «estoy volviendo a dar click en el enlace del botón Establecer mi contraseña enviado por correo y primero se abre la interfaz del superadmin y después redirecciona a la interfaz del rol del usuario creado; quiero que se vea directamente la interfaz del rol del usuario nuevo».
+
+**Causa raíz:** en `/activar`, el tramo «aún sin rol conocido» (correo antiguo sin `?role=`, resolviendo el contexto desde el token) montaba `SuperAdminStage` con `verifying`: el escenario del super_admin se veía un instante y al llegar el rol saltaba a la tarjeta del gestor. Con `?role=` ese tramo ni se pisaba —la interfaz del rol ya era la del primer pintado—, pero el enlace reutilizado era de los anteriores al parámetro. La pantalla de «Enlace no válido» también usaba el escenario del super_admin.
+
+**Cambio (solo frontend, `Activar.jsx` + regresión):** la espera sin rol es ahora neutra (`PageLoader` con «Verificando acceso…» sobre fondo de la app, sin escenario de ningún rol) y «Enlace no válido» es una pantalla neutra propia. `SuperAdminStage` aparece una sola vez en la página: la rama `role === "super_admin"`. Con `?role=` (correos nuevos) la interfaz del rol se pinta desde el primer render, sin espera ni salto; con un correo antiguo, el único paso intermedio es la espera neutra. Prueba nueva en `qa/set-password-role-interface.test.js` (9): el tramo sin rol no contiene `SuperAdminStage` ni `AuthCard` y el super solo aparece tras `const form =`.
+
+**Verificación:** rojo antes del cambio · focalizado 9/9 · `tsc` 0 · `oxlint` 0 en el tocado · `build` 0 · `qa:brand` 0 conflictos semánticos · `qa:routes` 124/2 (baseline). Sin cambios de backend por esta parte (sigue haciendo falta el reinicio de la entrada anterior para los correos nuevos con `?role=`).
+
+### «Establecer contraseña» abre con la interfaz del rol del enlace (y la pestaña ya no dice «Página no encontrada»)
+
+**Reporte:** al crear un gestor de formularios y abrir el enlace del correo, la página «Establecer contraseña» se veía con el diseño del super_admin y la pestaña del navegador decía «Página no encontrada»; debe mostrar la interfaz del rol creado —la del super_admin es única y distinta; gestor de entidad y de formularios, la suya— y la pestaña, «Establecer contraseña».
+
+**Causas raíz:** (1) `/activar` pintaba siempre `SuperAdminStage` con campos `SaField`, sin mirar el rol; (2) `/activar` no existía en la tabla de títulos (`pageTitle.js` caía al 404) y el título no recibía la `search`, así que el restablecimiento por `?token=` desde `/a/<slug>` o el portal tampoco se distinguía del acceso.
+
+**Cambio (frontend + backend):**
+- Backend — `activationUrlFor(base, token, role)` añade `&role=…` solo si es un rol real (el correo de bienvenida ya pasaba `role` en ambos altas y en el reenvío); sin rol o inventado, el enlace conserva su forma anterior. Nuevo `POST /auth/local/reset-context` (`localResetContext`, con el limiter local en `app.js`): público, por token y **sin consumirlo**, devuelve rol + entidad + puerta para los correos antiguos sin `?role=`. `findUserEntityContext` ahora incluye también `role`.
+- Frontend — `Activar.jsx` lee `?role=` para pintar al instante la interfaz del rol y siempre pide el contexto del token (`localAuthApi.resetContext`, nuevo en `services/index.js`, sin consumirlo): confirma el rol —manda el del servidor si llega— y trae la entidad para el sello; sin `?role=` (correos antiguos) ese contexto es el que decide la interfaz, con el esqueleto de verificación mientras llega y «Enlace no válido» si el token no vale. `super_admin` → `SuperAdminStage` (su escenario propio, con la credencial del rol); `entity_admin`/`form_creator` → `AuthCard` con `role`/`entity` (el mundo y el medallón de su puerta). `SetPasswordForm` gana `variant` (`"sa"` por defecto → `SaField`; `"ac"` → `AuthField`) y la puerta `/a/<slug>` ya restablece con `variant="ac"`; el portal del super_admin queda intacto. `pageTitle.js` acepta `search` y `App.jsx` se la pasa: `/activar` y cualquier `?token=` en puerta/portal titulan «Establecer contraseña»; sin token, los títulos de siempre.
+- Pruebas nuevas: `frontend/.../qa/set-password-role-interface.test.js` (8) y `backend/qa/set-password-role-context.test.js` (5) (+ la vecina `recovery-code-logging`).
+
+**Verificación:** rojo antes del cambio · frontend focalizado 8/8 y backend 9/9 (nueva + `recovery-code-logging`) · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados (2 warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). **Hay que reiniciar el backend** para cargar el enlace con rol y el endpoint de contexto.
+
+### Crear usuario ya no abre el modal verde de resultado: solo el toast, en palabras normales
+
+**Reporte:** «verifica el modal verde que aparece primero cuando se crea un usuario nuevo, que muestra códigos y textos inintendibles; quiero que ese modal no aparezca».
+
+**Diagnóstico:** tras el alta se disparaban DOS avisos: el toast de confirmación (`notifySaved`) y, encima, un `SuccessModal` verde («Credenciales enviadas») o un `InfoModal` («Cuenta creada · correo pendiente») según saliera el correo de bienvenida (`setCreated({ user, mail })` en `Users.jsx`). Ese diálogo duplicaba el toast y era el que sobraba.
+
+**Cambio (solo frontend, 3 archivos + regresión):**
+- `src/pages/admin/Users.jsx` y `src/pages/entity-admin/EntityUsers.jsx` — fuera el estado `created` y los dos modales de resultado post-alta (y sus imports huérfanos). El alta sigue confirmándose con el toast habitual, que ahora lleva la descripción humana del envío: «Se enviaron el usuario, la contraseña y la URL de acceso a …» o «…no se pudieron enviar las credenciales a …. Compártelas manualmente.», según `mail.sent`. Sin backend nuevo.
+- `src/components/admin/AdminKit.jsx` — `notifySaved` acepta `options.description` y lo reenvía al toast; sin descripción conserva el comportamiento anterior en el resto del panel.
+- Prueba nueva `qa/user-created-no-modal.test.js` (5): ningún `SuccessModal`/`InfoModal`/`setCreated` en ambos flujos de alta, y la descripción humana viaja en el toast.
+
+**Verificación:** rojo antes del cambio · focalizado 18/18 (nueva + `access-url-assignment` + `black-tip` + `users-status-labels`) y backend 11/11 · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes; se retiró un import sin uso) · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` 124/2 (baseline). Sin reinicio de backend por esta parte.
+
+### Fix: crear usuario fallaba con «password Required» (el modal no pide contraseña, el backend la exigía)
+
+**Reporte:** al crear un usuario con una URL «Sin asignar» el alta devolvía `invalid_type … path: ["password"], message: "Required"`.
+
+**Causa raíz:** desacople modal ↔ backend. El modal «Nuevo usuario» (`Users.jsx`) no pide contraseña a propósito —las credenciales llegan en el correo de bienvenida (enlace de activación, variante A, o contraseña temporal, variante B)— y su payload nunca incluye `password`; pero `registerSchema` en `localAuth.controller.js` la exigía (`z.string().min(8)`), así que zod reventaba antes de crear nada. El mismo desacople existía en el alta de creadores del admin de entidad (`EntityUsers.jsx` tampoco envía contraseña y `createUserSchema` la exigía).
+
+**Cambio (solo backend, 2 archivos + regresión):**
+- `backend/controllers/localAuth.controller.js` — `password` pasa a `.optional()` en `registerSchema`; en `localRegister`, `initialPassword = data.password || generateTempPassword()` es la que se hashea y la que viaja a `sendWelcomeForNewUser` (en variante A la ignora el correo y queda sustituida al activar; en B es la temporal que recibe la persona, con `mustChangePassword`). El registro público por URL (`register-by-access`) conserva la contraseña obligatoria vía `.extend()` sobre el esquema compartido: ahí la elige la persona.
+- `backend/controllers/entityAdmin.controller.js` — mismo tratamiento en `createUserSchema`/`createUser`.
+- Prueba nueva `backend/qa/admin-register-password.test.js` (6): alta sin contraseña en ambos caminos, hash/correo con la inicial, registro público sigue exigiéndola, endpoint sigue siendo solo de super_admin y los payloads de ambos modales no incluyen `password`.
+
+**Verificación:** rojo antes del cambio · focalizado 11/11 (`admin-register-password` + `access-url-assignment`) · `node --check` 0 en tocados. Compatibilidad: quien sí envíe `password` explícita conserva el comportamiento anterior. **Hay que reiniciar el backend** para cargar el arreglo.
+
+### URLs de acceso: pastilla «Asignado/Sin asignar» y bloqueo de las ocupadas en Nuevo usuario
+
+**Reporte:** «cada URL de acceso es única para cada usuario»: en el modal «Nuevo usuario», al elegir entidad y desplegar sus URLs, las ya asignadas a otros usuarios deben llevar un badge moderno (el diseño de la tabla de usuarios para el Estado) en rojo de la paleta con el texto «Asignado», y las libres «Sin asignar»; al intentar usar una asignada, cursor `not-allowed` con el tooltip moderno explicando que no se puede porque ya pertenece a otro usuario.
+
+**Cambio (frontend + backend):**
+- Frontend — nuevos `src/lib/accessUrlAssignment.js` (lógica pura: `getAssignedUsers`/`isAccessUrlAssigned`/`isAccessUrlBlocked`/`assignedUserLabel` y navegación `first/last/stepEnabledIndex` que salta las bloqueadas) y `AccessUrlSelect.jsx` usa la `Pill` existente de la tabla (`tone="rose"` = `--color-danger` para «Asignado», `tone="green"` para «Sin asignar», con punto, también en el disparador). La fila ocupada es el ancla de `BlackTip` (delay 200 ms): cursor `not-allowed`, fondo `danger/5`, icono en rojo, `aria-disabled` + motivo `sr-only`, y `choose()` la rechaza (clic y Enter); el teclado la salta. El tooltip nombra al usuario dueño (««Ana Pérez» ya tiene esta URL asignada…»). `AccessUrlField`/`Users.jsx` pasan `currentUserId` solo al editar, para que una cuenta conserve su propia URL. Claves `accessUrlAssigned`/`accessUrlUnassigned`/`accessUrlAssignedBlocked` es/en en `roleI18n.js`. El listado ya traía `assignedUsers` (`SELECT_LIST` en `accessUrl.repo.js`), sin tocar el backend de datos.
+- Backend — la unicidad deja de ser solo visual: `user.repo.findUsersByAccessUrlId` (nuevo) + `hasOtherAssignedUser` puro (`backend/utils/accessUrlAssignment.js`) dentro de `assertAccessUrlFor` (punto único de validación): una URL asignada a otra cuenta devuelve 409 «Esta URL de acceso ya está asignada a otro usuario». Las ediciones de `admin.controller.js` y `entityAdmin.controller.js` pasan `excludeUserId: target._id`. Sin índice único nuevo en BD (podría haber duplicados heredados; la validación en servicio ya gobierna los caminos de alta/edición).
+- Pruebas nuevas: `frontend/.../qa/access-url-assignment.test.js` (8) y `backend/qa/access-url-assignment.test.js` (5), en rojo antes de implementar.
+
+**Verificación:** frontend focalizado 13/13 (`access-url-assignment` + `black-tip` + `users-status-labels`) y vecinos 4/4 · backend focalizado 5/5 · `node --check` 0 en tocados · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:brand` 0 conflictos (1 congelamiento preexistente) · `qa:routes` 124/2 (baseline). Dos pruebas vecinas ya fallaban en HEAD sin tocar sus ficheros (`users-role-select` y `superadmin-pages-i18n`, conteos de `aria-label`). **Hay que reiniciar el backend** para cargar la validación 409.
 
 ### Bitácora: el botón Detalle siempre existe y el detalle nombra al elemento, no su ID
 

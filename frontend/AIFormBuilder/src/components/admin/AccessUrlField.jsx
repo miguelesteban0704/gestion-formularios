@@ -25,6 +25,7 @@ export function AccessUrlField({
   entityId,
   role,
   accessUrls = [],
+  currentUserId = null,
   label,
   error,
   required,
@@ -61,6 +62,7 @@ export function AccessUrlField({
         onChange={field.onChange}
         onBlur={field.onBlur}
         options={options}
+        currentUserId={currentUserId}
         disabled={disabled}
         placeholder={placeholder}
         invalid={!!msg}

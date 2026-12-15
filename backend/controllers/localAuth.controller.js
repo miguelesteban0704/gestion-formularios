@@ -5,7 +5,7 @@ import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 import { signToken, generateJti, getTokenExpiryDate } from "../utils/token.js";
 import { absoluteExpiryFrom, maxConcurrentForRole } from "../utils/sessionPolicy.js";
-import { hashPassword, verifyPassword, needsRehash } from "../utils/password.js";
+import { hashPassword, verifyPassword, needsRehash, generateTempPassword } from "../utils/password.js";
 import { getClientIp, parseDeviceInfo } from "./auth.controller.js";
 import * as userRepo from "../repositories/user.repo.js";
 import * as sessionRepo from "../repositories/session.repo.js";
@@ -35,7 +35,13 @@ const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(160),
   username: z.string().trim().min(3).max(40).regex(/^[a-z0-9._-]+$/).optional().nullable(),
-  password: z.string().min(8).max(128),
+  // Opcional en el alta de super_admin: el modal «Nuevo usuario» no pide
+  // contraseña porque las credenciales llegan en el correo de bienvenida
+  // (activación en variante A, temporal en variante B). Si no viene, el
+  // servidor genera una temporal que es la que se hashea y la que viaja al
+  // correo. El registro público por URL (`accessRegisterSchema`) sí la exige:
+  // ahí la elige la propia persona.
+  password: z.string().min(8).max(128).optional(),
   role: z.enum(MANAGEABLE_ROLES),
   // Toda cuenta gestionada nace de una entidad concreta y de una URL de
   // acceso activa para su rol: sin ambos no se puede crear.
@@ -58,7 +64,14 @@ const loginSchema = z.object({
   ctx: z.string().trim().min(1).max(2048).nullish(),
 });
 
-const accessRegisterSchema = registerSchema.pick({ name: true, email: true, username: true, password: true });
+// Registro público por URL de acceso: la contraseña la elige la persona que
+// se registra, así que aquí vuelve a ser obligatoria (el alta de super_admin
+// de arriba la deja opcional porque la genera el servidor).
+const accessRegisterSchema = registerSchema
+  .pick({ name: true, email: true, username: true })
+  .extend({
+    password: z.string().min(8).max(128),
+  });
 
 async function issueLocalSession(req, user) {
   const jti = generateJti();
@@ -115,13 +128,19 @@ export const localRegister = asyncHandler(async (req, res) => {
     throw ApiError.conflict("Esta entidad ya tiene un administrador");
   }
 
+  // Sin contraseña en el payload (flujo del modal): temporal generada aquí,
+  // que es la que se guarda hasheada y la que lleva el correo de bienvenida
+  // en la variante B. En la A manda el enlace de activación y esta queda
+  // sustituida cuando la persona elige su contraseña.
+  const initialPassword = data.password || generateTempPassword();
+
   let user;
   try {
     user = await userRepo.createLocalUser({
       name: data.name,
       email: data.email,
       username: data.username || null,
-      passwordHash: await hashPassword(data.password),
+      passwordHash: await hashPassword(initialPassword),
       role: data.role,
       entityId: data.entityId,
       accessUrlId: accessUrl._id,
@@ -156,7 +175,7 @@ export const localRegister = asyncHandler(async (req, res) => {
       entityName: entity?.name,
       accessSlug: accessUrl.slug,
       role: data.role,
-      password: data.password,
+      password: initialPassword,
       language: data.language,
     });
     if (mail.preview) {
@@ -342,28 +361,49 @@ export const localForgot = asyncHandler(async (req, res) => {
   await auditNow(req, "auth.local.forgot", { entityType: "user", entityId: user._id });
 
   let mailed = false;
-  const mailLogs = [];
   console.log("[local-auth] Intentando enviar correo de recuperación a:", user.email);
   try {
-    const { preview, logs } = await sendPasswordResetCode({
+    const { preview } = await sendPasswordResetCode({
       to: user.email,
       code,
       ttlMinutes: env.passwordResetTtlMinutes,
     });
     mailed = true;
-    mailLogs.push(...(logs ?? []));
     console.log("[local-auth] Correo enviado correctamente, preview:", preview);
   } catch (e) {
-    mailLogs.push(...(e.logs ?? []));
     console.error("[local-auth] FALLO al enviar correo de recuperación:", e);
     console.error("[local-auth] código:", e?.code, "status:", e?.status, "mensaje:", e?.message, "response:", e?.response);
   }
   const recoveryLog = !mailed && recoveryCodeLogMessage({ nodeEnv: env.nodeEnv, email, code });
   if (recoveryLog) console.log(recoveryLog);
 
+  /* Sin logs de diagnóstico en la respuesta: el diagnóstico del proveedor se
+     queda en la consola del servidor; el cliente solo recibe el resultado. */
   sendSuccess(res, {
     message: "Si el correo existe, se envió un código de recuperación",
-    data: { ...recoveryResponseData({ nodeEnv: env.nodeEnv, code, mailed }), mailLogs },
+    data: { ...recoveryResponseData({ nodeEnv: env.nodeEnv, code, mailed }) },
+  });
+});
+
+/* Contexto de la cuenta dueña de un token de activación/restablecimiento.
+   Público y SIN consumir el token: solo dice qué rol (y entidad) tiene la
+   cuenta para que «Establecer contraseña» se pinte con la interfaz de ese
+   rol. Lo usa la página `/activar` cuando el enlace no trae `?role=` (correos
+   antiguos); el token sigue siendo quien valida al fijar la contraseña. */
+export const localResetContext = asyncHandler(async (req, res) => {
+  const { token } = z
+    .object({ token: z.string().trim().min(6).max(128) })
+    .parse(req.body);
+  const row = await userRepo.findValidPasswordReset(token);
+  if (!row) throw ApiError.badRequest("Código inválido o caducado");
+  const ctx = await userRepo.findUserEntityContext(row.user_id);
+  sendSuccess(res, {
+    data: {
+      role: ctx.role || null,
+      entity: ctx.entity || null,
+      door: ctx.accessUrlSlug ? `/a/${ctx.accessUrlSlug}` : null,
+      username: ctx.username || null,
+    },
   });
 });
 
@@ -385,7 +425,7 @@ export const localReset = asyncHandler(async (req, res) => {
   const door = ctx?.accessUrlSlug ? `/a/${ctx.accessUrlSlug}` : null;
   sendSuccess(res, {
     message: "Contraseña actualizada, vuelve a iniciar sesión",
-    data: { door, email: row.email || null },
+    data: { door, email: row.email || null, username: ctx?.username || null },
   });
 });
 

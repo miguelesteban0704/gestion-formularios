@@ -35,14 +35,36 @@ import { safeMailErrorCode } from "../utils/mailConfiguration.js";
 // dominio de producción).
 const ACTIVATION_PATH = "/activar";
 
+const ACTIVATION_ROLES = new Set(["super_admin", "entity_admin", "form_creator"]);
+
 /**
  * Enlace de activación de un alta. No depende del slug: es el mismo para todos
  * los correos y sobrevive a cualquier rotación de puertas.
  *
+ * Lleva además el ROL de la cuenta (`&role=…`) para que la página
+ * «Establecer contraseña» se pinte con la interfaz de ESE rol: la del
+ * super_admin es única y distinta de la de gestor de entidad y de formularios
+ * (su puerta `/a/<slug>`). El rol no es ningún secreto ni concede nada —solo
+ * elige el escenario—: quien valida la cuenta es el token, y si el parámetro
+ * falta (correos antiguos) la página lo resuelve desde el token.
+ *
  * Se exporta pura (sin BD ni correo) para poder comprobarla en las sondas.
  */
-export function activationUrlFor(publicBase, token) {
-  return `${publicBase}${ACTIVATION_PATH}?token=${token}`;
+export function activationUrlFor(publicBase, token, role = null) {
+  const roleQuery = ACTIVATION_ROLES.has(role) ? `&role=${role}` : "";
+  return `${publicBase}${ACTIVATION_PATH}?token=${token}${roleQuery}`;
+}
+
+/**
+ * Resultado de correo listo para salir por HTTP: SIN los logs de diagnóstico
+ * del proveedor (JSON crudo, códigos y trazas). Esos quedan en la consola del
+ * servidor; la respuesta solo lleva el resultado humano { sent, reason, to }.
+ * Antes viajaban en `mail.logs` y el frontend los mostraba en un modal.
+ */
+function sinLogsDeCorreo(result) {
+  if (!result || typeof result !== "object") return result;
+  const { logs: _logs, ...publico } = result;
+  return publico;
 }
 
 export function isCredentialVariant() {
@@ -88,22 +110,22 @@ export async function sendWelcomeForNewUser({
   };
 
   if (isCredentialVariant()) {
-    return sendUserWelcomeEmail({
+    return sinLogsDeCorreo(await sendUserWelcomeEmail({
       ...base,
       mode: "credentials",
       password,
       ttlHours: env.mailTempPasswordTtlHours,
-    });
+    }));
   }
 
   const token = await userRepo.createPasswordReset(user._id, activationTtlMinutes());
-  const activationUrl = activationUrlFor(publicBase, token);
-  return sendUserWelcomeEmail({
+  const activationUrl = activationUrlFor(publicBase, token, role);
+  return sinLogsDeCorreo(await sendUserWelcomeEmail({
     ...base,
     mode: "activation",
     activationUrl,
     ttlHours: env.mailActivationTtlHours,
-  });
+  }));
 }
 
 /**
@@ -178,7 +200,7 @@ export async function sendSuperAdminAccessUrl({
       activationUrl: url,
       ttlHours: env.mailActivationTtlHours,
     });
-    return { sent: true, reason: null, to, ...info };
+    return sinLogsDeCorreo({ sent: true, reason: null, to, ...info });
   } catch (error) {
     return { sent: false, reason: safeMailErrorCode(error), to };
   }

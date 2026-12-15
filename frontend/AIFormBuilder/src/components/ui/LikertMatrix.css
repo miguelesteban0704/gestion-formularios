@@ -1,0 +1,157 @@
+/*
+ * LikertMatrix.css — Matriz Likert premium ("el hilo")
+ * Cada fila es una tarjeta de cristal; al responder, un hilo de luz recorre
+ * la escala hasta la opción elegida. Responsive por contenedor: en el lienzo
+ * del builder y en móvil las filas se apilan sin depender del viewport.
+ * Usa solo tokens del sistema (--surface, --surface-2, --border, --fg,
+ * --fg-muted, --color-brand-*, --color-danger).
+ */
+
+.lk {
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --lk-dot: 30px;
+  container-type: inline-size;
+  width: 100%;
+}
+
+/* ── Cabecera y progreso ── */
+.lk-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.lk-title { font-size: 0.875rem; font-weight: 600; color: var(--fg); }
+.lk-desc { margin-top: 2px; font-size: 0.8125rem; color: var(--fg-muted); }
+
+.lk-progress {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--fg-muted) 30%, var(--border));
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  transition: all 0.3s var(--ease);
+}
+.lk-count { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.lk-count b { color: var(--fg); font-weight: 700; }
+.lk-bar { position: relative; width: 56px; height: 4px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--fg-muted) 22%, transparent); }
+.lk-bar i { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-600)); transition: transform 0.5s var(--ease); }
+.lk-progress--done { border-color: var(--color-brand-500); color: var(--color-brand-700); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-500) 14%, transparent); }
+.dark .lk-progress--done { color: var(--color-brand-300); }
+
+/* ── Rejilla: encabezado y filas comparten columnas ── */
+.lk-head, .lk-row { display: grid; grid-template-columns: minmax(150px, 36%) 1fr; column-gap: 20px; align-items: center; }
+.lk-head { padding: 0 17px 8px; }
+.lk-heads { display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.lk-head-label { padding: 0 4px; color: var(--fg-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.02em; line-height: 1.25; text-align: center; transition: color 0.2s; }
+.lk-head-label[data-hot] { color: var(--color-brand-600); }
+.dark .lk-head-label[data-hot] { color: var(--color-brand-300); }
+
+/* ── Fila ── */
+.lk-rows { display: flex; flex-direction: column; gap: 8px; }
+.lk-row {
+  position: relative;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--fg-muted) 28%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--surface), var(--surface-2));
+  transition: border-color 0.25s, background 0.25s;
+  animation: lk-in 0.45s var(--ease) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.lk-row::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: -1px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--color-brand-500);
+  transform: scaleY(0);
+  transition: transform 0.35s var(--ease);
+}
+.lk-row:hover { border-color: var(--color-brand-400); }
+.lk-row--done {
+  border-color: color-mix(in srgb, var(--color-brand-500) 35%, var(--border));
+  background: linear-gradient(95deg, color-mix(in srgb, var(--color-brand-500) 7%, var(--surface)), var(--surface) 60%);
+}
+.lk-row--done::before { transform: scaleY(1); }
+.lk-row--missing { border-color: var(--color-danger); }
+.lk-row--missing::before { background: var(--color-danger); transform: scaleY(1); }
+@keyframes lk-in { from { opacity: 0; transform: translateY(8px); } }
+
+.lk-stmt { display: flex; align-items: baseline; gap: 10px; color: var(--fg); font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
+.lk-idx { color: var(--color-brand-500); font-size: 0.6875rem; font-style: normal; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+/* ── Escala y el hilo ── */
+.lk-scale-wrap { min-width: 0; }
+.lk-scale { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.lk-track {
+  position: absolute;
+  top: 50%;
+  right: calc(50% / var(--n));
+  left: calc(50% / var(--n));
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg-muted) 24%, transparent);
+}
+.lk-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-600));
+  transform: scaleX(var(--fill, 0));
+  transform-origin: left;
+  transition: transform 0.5s var(--ease);
+}
+
+.lk-opt { position: relative; z-index: 1; display: grid; min-height: 40px; place-items: center; cursor: pointer; }
+.lk-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.lk-input:disabled { cursor: not-allowed; }
+.lk-input:disabled + .lk-dot { opacity: 0.45; }
+
+.lk-dot {
+  display: grid;
+  width: var(--lk-dot);
+  height: var(--lk-dot);
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--fg-muted) 45%, var(--border));
+  border-radius: 999px;
+  background: var(--surface);
+  color: #fff;
+  transition: transform 0.2s var(--ease), border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.lk-opt:hover .lk-dot { border-color: var(--color-brand-400); box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-brand-500) 12%, transparent); transform: scale(1.12); }
+.lk-dot[data-state="passed"] { border-color: var(--color-brand-500); background: color-mix(in srgb, var(--color-brand-500) 14%, var(--surface)); }
+.lk-dot[data-state="on"],
+.lk-opt:hover .lk-dot[data-state="on"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--color-brand-400), var(--color-brand-700));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-brand-500) 45%, transparent), 0 0 0 5px color-mix(in srgb, var(--color-brand-500) 16%, transparent);
+  transform: scale(1.08);
+}
+.lk-input:focus-visible + .lk-dot { outline: 2px solid var(--color-brand-500); outline-offset: 3px; }
+
+.lk-check { width: 14px; height: 14px; opacity: 0; transform: scale(0); }
+.lk-dot[data-state="on"] .lk-check { animation: lk-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+@keyframes lk-pop { to { opacity: 1; transform: scale(1); } }
+
+.lk-caption { display: none; }
+
+/* ── Móvil / lienzo estrecho: cada fila se apila ── */
+@container (max-width: 600px) {
+  .lk-head { display: none; }
+  .lk-row { --lk-dot: 34px; grid-template-columns: 1fr; row-gap: 4px; padding: 14px 14px 12px; }
+  .lk-caption { display: block; margin-top: 2px; color: var(--fg-muted); font-size: 0.75rem; font-weight: 600; text-align: center; }
+  .lk-row--done .lk-caption { color: var(--color-brand-700); }
+  .dark .lk-row--done .lk-caption { color: var(--color-brand-300); }
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .lk-row, .lk-dot, .lk-bar i, .lk-track::after, .lk-check, .lk-progress { animation: none !important; transition: none !important; }
+  .lk-dot[data-state="on"] .lk-check { opacity: 1; transform: scale(1); }
+}

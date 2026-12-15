@@ -384,7 +384,10 @@ export function notifySuperAdminAuth({ name, entityName, method = "local" } = {}
 
 /* ── Aviso de resultado ───────────────────────────────────────────────── */
 export function notifySaved(message, options = {}) {
-  toast.success({ title: message, badge: options.badge || "GUARDADO" });
+  toast.success(
+    { title: message, badge: options.badge || "GUARDADO" },
+    options.description ? { description: options.description } : undefined,
+  );
 }
 
 export function notifyDeleted(what, options = {}) {

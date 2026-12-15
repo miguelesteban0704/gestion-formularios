@@ -22,7 +22,6 @@ import {
   UserRound,
   UserShield,
   Users as UsersIcon,
-  WifiOff,
 } from "lucide-react";
 import { adminApi, localAuthApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
@@ -30,7 +29,7 @@ import { ROLE_I18N_KEY } from "../../lib/roles.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
-import { FormModal, SuccessModal, InfoModal, ErrorModal } from "../../components/ui/Modal.tsx";
+import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { cn } from "../../lib/utils.js";
@@ -128,14 +127,12 @@ export default function Users() {
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', user}
-  const [created, setCreated] = useState(null); // {user, mail} · diálogo de credenciales
   const [busy, setBusy] = useState(false);
   const [density, setDensity] = useState("a");
   const [sortBy, setSortBy] = useState("recent");
   const [query, setQuery] = useState("");
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [offlineError, setOfflineError] = useState(null); // {message, title, context}
 
   // react-hook-form: un solo estado para todos los campos del modal.
   // Al editar el super_admin se cambia al `superSchema` (sin rol/entidad/URL).
@@ -243,12 +240,12 @@ export default function Users() {
           await guard("register");
         } catch (err) {
           if (err.offline) {
-            setOfflineError({ message: err.message, title: err.offlineTitle, context: err.offlineContext });
+            notifyUsersError(err);
             return;
           }
           throw err;
         }
-        const { user: createdUser, mail } = await localAuthApi.register({
+        const { mail } = await localAuthApi.register({
           name: values.name,
           email: values.email,
           username: values.username || undefined,
@@ -256,20 +253,28 @@ export default function Users() {
           entityId: values.entityId,
           accessUrlId: values.accessUrlId,
         });
-        notifySaved(rt("userCreatedTitle"), { badge: rt("savedBadge") });
+        // Sin modal de resultado: el toast de confirmación dice en palabras
+        // normales si las credenciales salieron por correo o quedan pendientes.
+        notifySaved(rt("userCreatedTitle"), {
+          badge: rt("savedBadge"),
+          description: mail?.sent
+            ? rt("credentialsSentBody", mail?.to || values.email)
+            : rt("credentialsNotSentBody", mail?.to || values.email),
+        });
         setModal(null);
         load();
-        // Diálogo con el resultado del envío de credenciales por correo.
-        setCreated({ user: createdUser, mail });
         return;
       } else if (editingSuper) {
-        // El super_admin no lleva rol, entidad ni URL: solo se envía el nombre
-        // (enviar `role` haría que el backend lo leyera como una degradación).
-        await adminApi.updateUser(modal.user._id, { name: values.name });
+        // El super_admin no lleva rol, entidad ni URL (enviar `role` haría que
+        // el backend lo leyera como una degradación), pero Usuario y
+        // Contraseña sí viajan: omitirlos guardaba en silencio sin cambiarlos.
+        await adminApi.updateUser(modal.user._id, { name: values.name, username: values.username || undefined, password: values.password || undefined });
         notifySaved(rt("userUpdatedTitle"), { badge: rt("savedBadge") });
       } else {
         await adminApi.updateUser(modal.user._id, {
           name: values.name,
+          username: values.username || undefined,
+          password: values.password || undefined,
           role: values.role,
           entityId: values.entityId || null,
           accessUrlId: values.accessUrlId || null,
@@ -329,7 +334,7 @@ export default function Users() {
         await guard("resend");
       } catch (err) {
         if (err.offline) {
-          setOfflineError({ message: err.message, title: err.offlineTitle, context: err.offlineContext });
+          notifyUsersError(err);
           return;
         }
         throw err;
@@ -609,19 +614,23 @@ export default function Users() {
             error={errors.email?.message}
           />
 
-          {!isCreate && (
-            <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
-              <AdminInput
-                id="adm-user-username"
-                label={t("usersUsername")}
-                hint={t("usersUsernameHint")}
-                icon={AtSign}
-                placeholder={t("usersUsernamePlaceholder")}
-                autoComplete="username"
-                control={control}
-                name="username"
-                error={errors.username?.message}
-              />
+          {/* El Usuario se muestra también al CREAR: el acceso acepta correo
+              o usuario, así que la cuenta debe nacer con uno (si se deja vacío,
+              el backend deriva uno del correo). La contraseña, en cambio, solo
+              se pide al editar (al crear llega por el correo de bienvenida). */}
+          <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
+            <AdminInput
+              id="adm-user-username"
+              label={t("usersUsername")}
+              hint={t("usersUsernameHint")}
+              icon={AtSign}
+              placeholder={t("usersUsernamePlaceholder")}
+              autoComplete="username"
+              control={control}
+              name="username"
+              error={errors.username?.message}
+            />
+            {!isCreate && (
               <AdminInput
                 id="adm-user-password"
                 label={t("usersPassword")}
@@ -635,8 +644,8 @@ export default function Users() {
                 error={errors.password?.message}
                 trail={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
               />
-            </AdminFieldGroup>
-          )}
+            )}
+          </AdminFieldGroup>
           {!isCreate && (
             <p className="-mt-2 text-xs text-muted">{t("usersBcryptHint")}</p>
           )}
@@ -667,6 +676,7 @@ export default function Users() {
                 entityId={entityValue}
                 role={roleValue}
                 accessUrls={accessUrls}
+                currentUserId={modal?.mode === "edit" ? modal.user?._id : null}
                 label={rt("accessUrl")}
                 error={errors.accessUrlId?.message}
                 required={accessUrlRequired}
@@ -675,29 +685,6 @@ export default function Users() {
           )}
         </form>
       </FormModal>
-
-      {/* Resultado del alta: confirma el envío de credenciales por correo. */}
-      <SuccessModal
-        open={!!created && created?.mail?.sent === true}
-        onClose={() => setCreated(null)}
-        title={rt("credentialsSentTitle")}
-        description={created ? rt("credentialsSentBody", created.mail?.to || created.user?.email) : ""}
-      />
-      <InfoModal
-        open={!!created && created?.mail?.sent !== true}
-        onClose={() => setCreated(null)}
-        title={rt("credentialsNotSentTitle")}
-        description={created ? rt("credentialsNotSentBody", created.mail?.to || created.user?.email) : ""}
-      />
-      {/* Error de conexión offline */}
-      <ErrorModal
-        open={!!offlineError}
-        onClose={() => setOfflineError(null)}
-        title={offlineError?.title || t("usersOfflineTitle")}
-        description={offlineError?.message || t("usersOfflineDescription")}
-        size="sm"
-        headerPt="pt-10"
-      />
     </div>
   );
 }
