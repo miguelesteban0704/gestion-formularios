@@ -16,6 +16,7 @@ import {
   type AlertType,
 } from "../../feedback/alertStore";
 
+
 /* ═══════════════════════════════════════════════════════════════════════
    Capa de presentación de alertas de diálogo · «Cristal tintado».
    Se suscribe a `alertStore` y pinta las alertas activas como una pila de
