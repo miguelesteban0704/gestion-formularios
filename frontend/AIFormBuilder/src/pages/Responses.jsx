@@ -33,7 +33,7 @@ import { AnswerItem } from "../components/responses/AnswerItem.jsx";
 
 export default function Responses() {
   const { id } = useParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [form, setForm] = useState(null);
   const [responses, setResponses] = useState([]);
   const [analytics, setAnalytics] = useState(null);

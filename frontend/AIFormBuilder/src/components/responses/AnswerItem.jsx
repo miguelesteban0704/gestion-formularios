@@ -52,7 +52,7 @@ export const FIELD_TYPE_LABELS = {
  * texto, en lugar de un texto pegado por comas ("punto y seguido").
  */
 export function AnswerItem({ index, question, answer, copyHandler }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   /* Etiqueta guardada localizada: «Edad», «Provincia» o la frase por
@@ -87,7 +87,7 @@ export function AnswerItem({ index, question, answer, copyHandler }) {
       })
     : [];
 
-  const valueText = answer ? answerDisplay(answer, t, question) : "";
+  const valueText = answer ? answerDisplay(answer, t, question, language) : "";
 
   const handleCopy = async () => {
     if (!valueText) return;

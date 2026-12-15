@@ -17,7 +17,72 @@ function isOtherLabel(value) {
   return typeof value === "string" && OTHER_LABELS.has(value.trim().toLowerCase());
 }
 
-export function answerDisplay(answer, t, question = null) {
+/* Texto localizado de un mapa `{ es, en }` (o de una etiqueta guardada con esa
+   forma): manda el idioma pedido y solo valen textos no vacíos; un hueco en
+   el idioma no debe tapar el respaldo en el otro. */
+function i18nText(map, language) {
+  if (!map || typeof map !== "object") return "";
+  for (const lang of [language, "es", "en"]) {
+    const texto = map[lang];
+    if (typeof texto === "string" && texto.trim()) return texto;
+  }
+  return "";
+}
+
+function plainText(value) {
+  return typeof value === "string" && value.trim() ? value : "";
+}
+
+/* Nombre visible de una fila (afirmación Likert u opción de la clasificación
+   por escala): su texto en el idioma activo. El mapa guardado usa la clave
+   `id` (`opt_…`): sin definición de la pregunta no hay texto recuperable y se
+   devuelve el id como último recurso, pero con la pregunta a mano —el detalle
+   de respuestas y la bandeja enriquecida— jamás debe verse el id. */
+function rowText(question, id, language) {
+  const option =
+    (question?.options || []).find((o) => o?.id === id) ||
+    (question?.conditionalOption?.id === id ? question.conditionalOption : null);
+  if (!option) return id;
+  return (
+    i18nText(option.label_i18n, language) ||
+    plainText(option.label) ||
+    i18nText(option.label, language) ||
+    plainText(option.value) ||
+    id
+  );
+}
+
+/* Texto de la columna de la escala Likert para un valor dado, en el idioma. */
+function columnText(question, value, language) {
+  const column = (question?.likertColumns || []).find(
+    (c) => Number(c?.value) === Number(value),
+  );
+  if (!column) return String(value);
+  return (
+    i18nText(column.label_i18n, language) ||
+    plainText(column.label) ||
+    i18nText(column.label, language) ||
+    String(value)
+  );
+}
+
+/* Claves de un mapa de respuesta en el orden del formulario (las filas tal
+   como las escribió el autor) y después las huérfanas en su orden guardado:
+   el mapa llega en el orden del clic, y leerlo así mezclaba las afirmaciones. */
+function orderedKeys(question, value) {
+  const present = Object.keys(value).filter(
+    (id) => value[id] !== undefined && value[id] !== null && value[id] !== "",
+  );
+  const ordered = (question?.options || [])
+    .map((o) => o?.id)
+    .filter((id) => id && present.includes(id));
+  if (question?.conditionalOption?.id && present.includes(question.conditionalOption.id)) {
+    ordered.push(question.conditionalOption.id);
+  }
+  return [...ordered, ...present.filter((id) => !ordered.includes(id))];
+}
+
+export function answerDisplay(answer, t, question = null, language = null) {
   if (!answer) return "";
   const value = answer.value;
   const otherText =
@@ -34,30 +99,21 @@ export function answerDisplay(answer, t, question = null) {
       }
     }
     const parts = [];
-    for (const key of Object.keys(value)) {
+    for (const key of orderedKeys(question, value)) {
       const row = value[key];
       const score = row !== null && typeof row === "object" ? row.value ?? row.priority : row;
-      if (Number.isInteger(score)) parts.push(`${key}: ${score}`);
+      if (Number.isInteger(score)) parts.push(`${rowText(question, key, language)}: ${score}`);
     }
     return parts.join(", ");
   }
 
   /* Matriz Likert: un valor por fila. Con la pregunta a mano se lee
-     «afirmación: texto de la columna»; sin ella (extractos), id y valor. */
+     «afirmación: texto de la columna» en el orden del formulario; sin ella
+     (extractos sin definición), id y valor como único recurso posible. */
   if (answer.type === "likert_matrix" && value !== null && typeof value === "object" && !Array.isArray(value)) {
-    const rowText = (id) => {
-      const raw = (question?.options || []).find((o) => o.id === id)?.label;
-      if (typeof raw === "string" && raw) return raw;
-      if (raw && typeof raw === "object") return raw.es ?? raw.en ?? id;
-      return id;
-    };
-    const columnText = (v) => {
-      const column = (question?.likertColumns || []).find((c) => Number(c.value) === Number(v));
-      return column?.label_i18n?.es ?? column?.label ?? String(v);
-    };
-    const parts = Object.entries(value)
-      .filter(([, v]) => v !== undefined && v !== null && v !== "")
-      .map(([id, v]) => `${rowText(id)}: ${columnText(v)}`);
+    const parts = orderedKeys(question, value).map(
+      (id) => `${rowText(question, id, language)}: ${columnText(question, value[id], language)}`,
+    );
     return parts.join(question ? "\n" : ", ");
   }
 

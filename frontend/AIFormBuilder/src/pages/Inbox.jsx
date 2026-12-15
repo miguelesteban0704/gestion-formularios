@@ -105,15 +105,16 @@ export default function Inbox() {
       return r.answers.some((a) => {
         const label = String(a.label ?? "").toLowerCase();
         if (label.includes(needle)) return true;
-        const val = Array.isArray(a.value)
-          ? a.value.join(" ")
-          : String(a.value ?? "");
+        /* Texto visible de la respuesta (con la definición que trae la propia
+           respuesta): buscar «De acuerdo» o el texto de una afirmación debe
+           encontrar la matriz, no solo su valor crudo. */
+        const val = answerDisplay(a, t, a, language);
         if (val.toLowerCase().includes(needle)) return true;
         if (a.otherText && a.otherText.toLowerCase().includes(needle)) return true;
         return false;
       });
     });
-  }, [responses, formFilter, search]);
+  }, [responses, formFilter, search, t, language]);
 
   const primaryAnswer = (r) => {
     const named = r.answers.find((a) => a.type === "short_text" && a.value);
@@ -123,9 +124,13 @@ export default function Inbox() {
     const idp = !r.isAnonymous && r.respondentSub;
     const name = (idp && r.respondentName) || named?.value || t("anonymous");
     const email = (idp && r.respondentEmail) || emailed?.value || "";
+    /* La respuesta enriquecida trae su propia definición (options/likertColumns
+       del backend), así que se pasa a sí misma como pregunta: sin eso, una
+       matriz se leía como «opt_…: 3» en la tarjeta. Los saltos de la matriz se
+       aplanan a «; » para el extracto de una línea. */
     const snippet = r.answers
       .filter((a) => !["short_text", "email"].includes(a.type))
-      .map((a) => answerDisplay(a, t))
+      .map((a) => answerDisplay(a, t, a, language).replace(/\n/g, "; "))
       .filter(Boolean)
       .join(" · ");
     return { name: String(name), email: String(email), snippet: String(snippet).slice(0, 90) };
@@ -285,7 +290,7 @@ export default function Inbox() {
             </div>
             <ol className="ix-answers" aria-label={t("answers")}>
               {active.answers.map((a, i) => (
-                <AnswerItem key={a.questionId ?? i} index={i} total={active.answers.length} style={{ "--i": i }} question={{ id: a.questionId, label: a.label, type: a.type }} answer={a} />
+                <AnswerItem key={a.questionId ?? i} index={i} total={active.answers.length} style={{ "--i": i }} question={{ id: a.questionId, label: a.label, type: a.type, options: a.options, likertColumns: a.likertColumns, conditionalOption: a.conditionalOption }} answer={a} />
               ))}
             </ol>
           </div>
@@ -711,7 +716,66 @@ function isOtherLabel(value) {
   return typeof value === "string" && OTHER_LABELS.has(value.trim().toLowerCase());
 }
 
-function answerDisplay(answer, t, question = null) {
+/* Texto localizado de un mapa `{ es, en }`: manda el idioma pedido y solo
+   valen textos no vacíos (espejo de lib/responseDisplay.js). */
+function i18nText(map, language) {
+  if (!map || typeof map !== "object") return "";
+  for (const lang of [language, "es", "en"]) {
+    const texto = map[lang];
+    if (typeof texto === "string" && texto.trim()) return texto;
+  }
+  return "";
+}
+
+function plainText(value) {
+  return typeof value === "string" && value.trim() ? value : "";
+}
+
+/* Nombre visible de una fila: su texto en el idioma activo. La clave guardada
+   es el id (`opt_…`): con la pregunta a mano jamás debe verse el id. */
+function rowText(question, id, language) {
+  const option =
+    (question?.options || []).find((o) => o?.id === id) ||
+    (question?.conditionalOption?.id === id ? question.conditionalOption : null);
+  if (!option) return id;
+  return (
+    i18nText(option.label_i18n, language) ||
+    plainText(option.label) ||
+    i18nText(option.label, language) ||
+    plainText(option.value) ||
+    id
+  );
+}
+
+/* Texto de la columna Likert para un valor, en el idioma activo. */
+function columnText(question, value, language) {
+  const column = (question?.likertColumns || []).find(
+    (c) => Number(c?.value) === Number(value),
+  );
+  if (!column) return String(value);
+  return (
+    i18nText(column.label_i18n, language) ||
+    plainText(column.label) ||
+    i18nText(column.label, language) ||
+    String(value)
+  );
+}
+
+/* Claves en el orden del formulario; el mapa llega en el orden del clic. */
+function orderedKeys(question, value) {
+  const present = Object.keys(value).filter(
+    (id) => value[id] !== undefined && value[id] !== null && value[id] !== "",
+  );
+  const ordered = (question?.options || [])
+    .map((o) => o?.id)
+    .filter((id) => id && present.includes(id));
+  if (question?.conditionalOption?.id && present.includes(question.conditionalOption.id)) {
+    ordered.push(question.conditionalOption.id);
+  }
+  return [...ordered, ...present.filter((id) => !ordered.includes(id))];
+}
+
+function answerDisplay(answer, t, question = null, language = null) {
   if (!answer) return "";
   const value = answer.value;
   const otherText =
@@ -728,30 +792,21 @@ function answerDisplay(answer, t, question = null) {
       }
     }
     const parts = [];
-    for (const key of Object.keys(value)) {
+    for (const key of orderedKeys(question, value)) {
       const row = value[key];
       const score = row !== null && typeof row === "object" ? row.value ?? row.priority : row;
-      if (Number.isInteger(score)) parts.push(`${key}: ${score}`);
+      if (Number.isInteger(score)) parts.push(`${rowText(question, key, language)}: ${score}`);
     }
     return parts.join(", ");
   }
 
   /* Matriz Likert: un valor por fila. Con la pregunta a mano se lee
-     «afirmación: texto de la columna»; sin ella (extractos), id y valor. */
+     «afirmación: texto de la columna» en el orden del formulario; sin ella
+     (extractos sin definición), id y valor como único recurso posible. */
   if (answer.type === "likert_matrix" && value !== null && typeof value === "object" && !Array.isArray(value)) {
-    const rowText = (id) => {
-      const raw = (question?.options || []).find((o) => o.id === id)?.label;
-      if (typeof raw === "string" && raw) return raw;
-      if (raw && typeof raw === "object") return raw.es ?? raw.en ?? id;
-      return id;
-    };
-    const columnText = (v) => {
-      const column = (question?.likertColumns || []).find((c) => Number(c.value) === Number(v));
-      return column?.label_i18n?.es ?? column?.label ?? String(v);
-    };
-    const parts = Object.entries(value)
-      .filter(([, v]) => v !== undefined && v !== null && v !== "")
-      .map(([id, v]) => `${rowText(id)}: ${columnText(v)}`);
+    const parts = orderedKeys(question, value).map(
+      (id) => `${rowText(question, id, language)}: ${columnText(question, value[id], language)}`,
+    );
     return parts.join(question ? "\n" : ", ");
   }
 
@@ -850,7 +905,7 @@ const FIELD_TYPE_LABELS = {
  * una lista de viñetas y el botón de copiar aparece al pasar el cursor.
  */
 function AnswerItem({ index, total = 0, style, question, answer, copyHandler }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   /* Etiqueta guardada localizada (ver detalle en lib/i18n.js): las
@@ -875,7 +930,7 @@ function AnswerItem({ index, total = 0, style, question, answer, copyHandler }) 
       })
     : [];
 
-  const valueText = answer ? answerDisplay(answer, t, question) : "";
+  const valueText = answer ? answerDisplay(answer, t, question, language) : "";
 
   const handleCopy = async () => {
     if (!valueText) return;

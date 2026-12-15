@@ -44,5 +44,41 @@ test("questionBreakdownRowsRenderWithoutPerRowDelays", () => {
   assert.match(fluidTube, /width: `\$\{total\}%`/);
   assert.doesNotMatch(fluidTube, /from "framer-motion"/);
   assert.doesNotMatch(fluidTube, /Math\.max\(pct, 3\)/);
-  assert.match(prismTopForms, /width: `\$\{barPct\}%`/);
+  // «Formularios destacados» usa el mismo tubo del embudo: le pasa su %
+  // exacto a FluidTube (que ya escribe el ancho sin mínimo visual) y la
+  // píldora es la `.fn-pill` legible, sin la barra plana anterior.
+  assert.match(prismTopForms, /<FluidTube pct=\{barPct\}/);
+  assert.match(prismTopForms, /className="pb-pill fn-pill"/);
+  assert.doesNotMatch(prismTopForms, /pt-fill|pt-track/);
+  // La pagina de estadisticas de un formulario monta las tarjetas del
+  // desglose solo al acercarse a la pantalla y salta el pintado de lo
+  // que esta fuera de ella (carga y scroll sin tirones).
+  assert.match(analyticsPage, /function DeferredQuestion/);
+  assert.match(analyticsPage, /content-visibility:auto/);
+});
+
+test("statsChartsSinCapasPerpetuasNiDesenfoquesPorTarjeta", () => {
+  // Lo que relentizaba la pagina de estadisticas: desenfoques de fondo por
+  // tarjeta (el fondo ya es opaco: no se veia diferencia) y decenas de
+  // animaciones infinitas decorativas repintando durante el scroll. Los
+  // comentarios explican por que se quitaron, asi que se comprueba el
+  // codigo sin comentarios.
+  const code = (relative) =>
+    read(relative)
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const chartCard = code("src/components/analytics/ChartCard.jsx");
+  const kpiCard = code("src/components/analytics/KpiCard.jsx");
+  const page = code("src/pages/Analytics.jsx");
+  for (const source of [chartCard, kpiCard, page]) {
+    assert.doesNotMatch(source, /backdrop-blur/, "sin backdrop-blur en tarjetas");
+    assert.doesNotMatch(source, /blur-2xl/, "sin filtros blur-2xl por tarjeta");
+  }
+  for (const css of ["PrismBar.css", "PrismColumnBars.css", "PrismGauge.css"]) {
+    const sheet = code(`src/components/analytics/${css}`);
+    assert.doesNotMatch(sheet, /infinite/, `${css} sin animaciones perpetuas`);
+    assert.doesNotMatch(sheet, /filter: blur\(/, `${css} sin filtros blur por pieza`);
+  }
+  const prismBarsCss = code("src/components/analytics/PrismBars.css");
+  assert.doesNotMatch(prismBarsCss, /filter: blur\(/, "el tubo del embudo sin blur por fila");
 });

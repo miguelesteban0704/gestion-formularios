@@ -16,6 +16,7 @@ import {
 } from "../src/lib/likertScale.js";
 import { validateField } from "../src/lib/validate.js";
 import { localizedStoredLabel } from "../src/lib/i18n.js";
+import { answerDisplay } from "../src/lib/responseDisplay.js";
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 
@@ -334,6 +335,54 @@ test("cadaClaveDeIdiomaDeLaMatrizExisteEnEspanolYEnIngles", () => {
     const occurrences = source.split(key).length - 1;
     assert.ok(occurrences >= 2, `${key} debe existir en es y en en (hay ${occurrences})`);
   }
+});
+
+test("answerDisplay_laMatrizSeLeePorAfirmacionYColumnaEnElOrdenDelFormulario", () => {
+  const t = (k) => k;
+  // La persona respondió en orden inverso al del formulario (primero la
+  // segunda fila): la lectura sigue el orden de las afirmaciones, no el del
+  // clic, y cada valor se nombra con el texto de su columna en el idioma.
+  const answer = { type: "likert_matrix", value: { "row-b": 5, "row-a": 2 } };
+  assert.equal(
+    answerDisplay(answer, t, field(), "en"),
+    "La atención fue clara: Disagree\nEl tiempo de espera fue breve: Strongly agree",
+  );
+  assert.equal(
+    answerDisplay(answer, t, field(), "es"),
+    "La atención fue clara: En desacuerdo\nEl tiempo de espera fue breve: Muy de acuerdo",
+  );
+});
+
+test("answerDisplay_sinPreguntaCompletaNoInventaTextoYLaBandejaSeAutoResuelve", () => {
+  const t = (k) => k;
+  const question = {
+    ...field(),
+    options: [
+      { id: "r1", label: "Afirmación uno", label_i18n: { es: "Afirmación uno", en: "Statement one" } },
+    ],
+    likertColumns: [
+      { value: 3, label: "Neutral", label_i18n: { es: "Neutral", en: "Neutral three" } },
+    ],
+  };
+  // Forma enriquecida de la bandeja: la propia respuesta trae options y
+  // likertColumns, así que se pasa a sí misma como pregunta y se resuelve.
+  const enriched = { type: "likert_matrix", value: { r1: 3 }, ...question };
+  assert.equal(answerDisplay(enriched, t, enriched, "en"), "Statement one: Neutral three");
+  assert.equal(answerDisplay(enriched, t, enriched, "es"), "Afirmación uno: Neutral");
+  // Sin definición (formulario borrado): queda el id y el número, que es lo
+  // único recuperable; nunca debe pasar cuando el formulario existe.
+  assert.equal(answerDisplay({ type: "likert_matrix", value: { r1: 3 } }, t, null, "es"), "r1: 3");
+});
+
+test("answerDisplay_importanciaTambienResuelveLaAfirmacionPorSuTexto", () => {
+  const t = (k) => k;
+  const question = {
+    type: "importancia",
+    options: [{ id: "o1", label: "Uno", label_i18n: { es: "Uno", en: "One" } }],
+  };
+  const answer = { type: "importancia", value: { o1: 4 } };
+  assert.equal(answerDisplay(answer, t, question, "en"), "One: 4");
+  assert.equal(answerDisplay(answer, t, question, "es"), "Uno: 4");
 });
 
 test("renderSSR_laMatrizPintaFilasColumnasYLaEleccionMarcada", async () => {
