@@ -11,15 +11,18 @@ exclusividad como intención vigente, y el frontend la reproduce con píldoras
 otro usuario».
 
 El objetivo nuevo, pedido como cambio radical y con verificación previa
-exhaustiva, es que **cada entidad tenga exactamente una URL de acceso para
-`entity_admin` y exactamente una para `form_creator`**, y que **muchas cuentas
-`form_creator` de esa entidad compartan la misma URL**. Se conserva la interfaz
-y los flujos existentes de altas/ediciones; cambia la regla de propiedad: la
-exclusividad deja de ser por usuario y pasa a ser por el par entidad↔rol.
+exhaustiva, es que **cada entidad tenga como máximo una URL de acceso para
+`entity_admin` y como máximo una para `form_creator`**, y que **muchas cuentas
+`form_creator` de esa entidad compartan la misma URL**. La creación sigue siendo
+bajo demanda: antes de generar la URL de un rol puede haber cero; una vez creada,
+se conserva una única URL canónica para ese par entidad↔rol. No se crean enlaces
+automáticamente al crear una entidad. Se conserva el vínculo por cuenta, pero
+la exclusividad deja de ser por usuario y pasa a ser por entidad↔rol.
 
 Este documento congela el diseño aprobado. No autoriza escribir código de
-producto: después de la revisión del usuario se redactará el plan de
-implementación correspondiente.
+producto. El plan de implementación correspondiente ya existe en
+`docs/superpowers/plans/2026-12-16-access-url-canonical.md`; se actualizará y
+revisará después de que el usuario apruebe este spec.
 
 ## Estado verificado antes del diseño
 
@@ -75,8 +78,17 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
    más cuentas asignadas; en empate, la de mayor `use_count` y luego la más
    antigua. Se reasignan los usuarios y se eliminan las filas redundantes en una
    migración única.
-6. Los cuatro bloques del diseño (modelo, backend, frontend y QA) fueron
-   aprobados secuencialmente antes de escribir este documento.
+6. **Creación bajo demanda:** no se provisionan URLs automáticamente al crear
+   entidades. La primera petición crea la URL del par; las siguientes detectan
+   la canónica y devuelven un conflicto con ella, para que la interfaz pueda
+   seleccionarla sin insertar otra.
+7. **Concurrencia:** dos creaciones simultáneas del mismo par no pueden producir
+   una respuesta 500 ni dos filas. El índice único arbitra la carrera y el
+   perdedor recupera la fila canónica para responder con el conflicto de
+   duplicado previsto.
+8. **Gestor de entidad:** se mantiene la regla existente de un solo usuario
+   `entity_admin` por entidad; el enlace canónico de ese rol no habilita cuentas
+   adicionales.
 
 ## Alcance
 
@@ -107,17 +119,18 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 ## Modelo de datos y migración
 
 - Añadir `UNIQUE (entity_id, role)` a `access_urls` en `backend/db/schema.sql` y
-  en la migración idempotente de `backend/config/db.js`. `entity_id` continúa
-  nullable para el portal sintético; PostgreSQL permite varios `NULL` en una
-  restricción única, así que eso no lo bloquea.
+  en la migración idempotente de `backend/config/db.js`. La regla aplica a URLs
+  asociadas a una entidad; `entity_id` continúa nullable para el portal
+  sintético y PostgreSQL permite varias filas `NULL` en una restricción única.
 - `users.access_url_id` se mantiene como FK nullable no única. Muchos
   `form_creator` pueden apuntar a la misma fila canónica; el vínculo por usuario
   sigue siendo la fuente para correo de bienvenida, reenvío, reset y auditoría.
 - La migración, en este orden:
   1. Detectar pares `(entity_id, role)` con más de una fila.
-  2. Elegir la canónica según la regla aprobada (más usuarios asignados → mayor
-     `use_count` → menor `created_at`;prioridad para las activas, con respaldo a
-     la más antigua si ninguna está activa).
+  2. Preferir las filas activas; dentro de ese grupo elegir la de más usuarios
+     asignados, luego mayor `use_count`, luego menor `created_at` y, como último
+     desempate estable, menor `id`. Si ninguna está activa, aplicar el mismo
+     orden a todas las candidatas.
   3. `UPDATE users SET access_url_id = <canónica> WHERE access_url_id IN (<resto>)`.
   4. `DELETE FROM access_urls WHERE id IN (<resto>)`.
   5. Crear el índice único si aún no existe.
@@ -134,8 +147,10 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
     exista, esté activa y coincida en rol y entidad. Las URLs `form_creator`
     pasan a ser compartibles.
   - Nuevo `ensureAccessUrl({ entityId, role, createdBy })`: si el par ya existe,
-    devuelve `{ url, created: false }`; si no, crea la fila con slug aleatorio y
-    contexto sellado.
+    devuelve el conflicto `access_url_exists` con la URL canónica; si no, crea
+    la fila con slug aleatorio y contexto sellado. Si el índice único detecta
+    una carrera, vuelve a leer la canónica y devuelve el mismo conflicto; los
+    demás errores de integridad no se ocultan.
   - `getAccessUrlContext` deja de consultar `findUserByAccessUrlId` y **no
     devuelve la clave `user`**. Mantiene entidad, rol, slug y
     `registrationAvailable`.
@@ -232,13 +247,15 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 ## Criterios de aceptación
 
 1. En BD y en la migración existe como máximo una fila de `access_urls` por
-   `(entity_id, role)`, con restricción única aplicada.
+   `(entity_id, role)`, con restricción única aplicada; la primera URL se crea
+   bajo demanda.
 2. Varias cuentas `form_creator` de una entidad pueden seleccionar y conservar
    la misma URL; el selector ya no las bloquea ni muestra «asignada a otro
    usuario».
 3. Crear una URL para un par entidad+rol existente no inserta una segunda fila:
    devuelve `409 access_url_exists` y el frontend muestra el mensaje de
-   validación, ofreciendo la URL existente.
+   validación, ofreciendo la URL existente. La misma garantía se cumple si dos
+   peticiones crean simultáneamente el primer enlace del par.
 4. Regenerar rota en sitio; desactivar conserva los vínculos; no existe acción
    ni endpoint para borrar URLs de acceso.
 5. La puerta compartida no precarga identificador ni correo de recovery desde
