@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Clock, Target, Users, Lightbulb, Check, Lock, Link2 } from "lucide-react";
+import { Sparkles, Clock, Target, Users, Lightbulb, Check, Lock, Link2, Palette, Brush, MessageSquareText, Search } from "lucide-react";
 import { THEME_LIST } from "../../lib/themes.js";
 import { FormArtPanel } from "../public/FormArtPanel.jsx";
 import { DoorOpenIcon } from "../ui/CategoryBadge.jsx";
@@ -62,13 +62,7 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
     unlisted: t("visibilityLinkOnlyHint"),
     private: t("visibilityPrivateHint"),
   };
-  const visibilityButtonClass = (active) =>
-    cn(
-      "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors",
-      active
-        ? "bg-brand-500/10 text-brand-700 shadow-soft dark:bg-brand-400/10 dark:text-brand-300"
-        : "text-ink-muted hover:text-ink"
-    );
+  const visibilityButtonClass = (active) => cn("sp-seg-btn", active && "is-active");
 
   /* El logo NO pasa por `setSettings`: es un archivo y va en su propia
      petición multipart. El backend devuelve el formulario entero ya
@@ -106,30 +100,27 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
   };
 
   return (
-    <div className="space-y-6">
+    <div className="sp-root">
       {/* Theme */}
-      <Section title={t("theme")}>
-        <div className="grid grid-cols-2 gap-2.5">
+      <Section title={t("theme")} icon={Palette}>
+        <div className="sp-themes">
           {THEME_LIST.map((theme) => {
             const active = form.theme === theme.id;
             return (
               <button
                 key={theme.id}
                 onClick={() => onChange({ theme: theme.id })}
-                className={cn(
-                  "group relative overflow-hidden rounded-lg border bg-surface text-left transition-all",
-                  active
-                    ? "border-brand-500 ring-2 ring-brand-500/20"
-                    : "border-default hover:border-brand-300 hover:shadow-soft"
-                )}
+                type="button"
+                aria-pressed={active}
+                className={cn("sp-theme", active && "is-active")}
               >
                 <ThemeThumb theme={theme} accent={form.settings.primaryColor} />
                 {active && (
-                  <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-on-brand-600 shadow-soft">
+                  <span className="sp-theme-check">
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
-                <p className="px-2.5 py-1.5 text-xs font-medium text-fg">{t(`theme_${theme.id}`) || theme.label}</p>
+                <p className="sp-theme-name">{t(`theme_${theme.id}`) || theme.label}</p>
               </button>
             );
           })}
@@ -137,9 +128,9 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
       </Section>
 
       {/* Branding */}
-      <Section title={t("branding")}>
+      <Section title={t("branding")} icon={Brush}>
         <Label>{t("primaryColor")}</Label>
-        <div className="grid grid-cols-6 gap-2">
+        <div className="sp-swatches">
           {COLORS.map((c) => {
             const active = form.settings.primaryColor?.toLowerCase() === c;
             return (
@@ -147,29 +138,25 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
                 key={c}
                 onClick={() => setSettings({ primaryColor: c })}
                 aria-label={c}
-                className={cn(
-                  "grid aspect-square place-items-center rounded-full transition-transform hover:scale-110",
-                  active && "ring-2 ring-offset-2 ring-offset-surface"
-                )}
-                style={{ background: c, "--tw-ring-color": c }}
+                type="button"
+                aria-pressed={active}
+                className={cn("sp-swatch", active && "is-active")}
+                style={{ "--sw": c }}
               >
                 {active && <Check className="h-3.5 w-3.5" strokeWidth={3} style={{ color: checkOnAccent(c) }} />}
               </button>
             );
           })}
         </div>
-        <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-xl border border-default bg-surface-2 px-3 py-2 text-sm text-muted transition-colors hover:border-brand-300">
-          <span
-            className="h-5 w-5 rounded-full ring-1 ring-black/10"
-            style={{ background: form.settings.primaryColor }}
-          />
-          <span className="flex-1 font-medium text-fg">{t("customColor")}</span>
-          <span className="font-mono text-xs uppercase">{form.settings.primaryColor}</span>
+        <label className="sp-custom">
+          <span className="sp-custom-dot" style={{ background: form.settings.primaryColor }} />
+          <span className="sp-custom-name">{t("customColor")}</span>
+          <span className="sp-custom-hex">{form.settings.primaryColor}</span>
           <input
             type="color"
             value={form.settings.primaryColor}
             onChange={(e) => setSettings({ primaryColor: e.target.value })}
-            className="h-0 w-0 opacity-0"
+            className="sp-custom-input"
           />
         </label>
 
@@ -179,7 +166,7 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
             desde un CDN, pero no es lo que la mayoria de los autores va a usar,
             y un campo de texto desnudo ocupando media fila del panel es ruido
             cuando lo que se quiere es subir un fichero. */}
-        <div className="mt-4">
+        <div className="sp-sub">
           <Label>{t("formLogo")}</Label>
           <LogoDropzone
             logoUrl={form.settings.logo}
@@ -198,14 +185,14 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
             }}
           />
 
-          <div className="mt-3">
+          <div className="sp-sub-inner">
             <Label>{t("logoUrl")}</Label>
             <Input
               value={form.settings.logo}
               placeholder="https://…/logo.png"
               onChange={(e) => setSettings({ logo: e.target.value })}
             />
-            <p className="mt-1 text-[11px] leading-snug text-muted">
+            <p className="sp-hint">
               {t("logoHint")}
             </p>
           </div>
@@ -219,10 +206,10 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
             y auditado), NO por el autosave. Misma voz que el `Segmented` del
             panel: activa en marca, resto en neutro. */}
         {canManageVisibility && (
-          <div className="mt-4">
+          <div className="sp-sub">
             <Label>{t("formVisibility")}</Label>
             <div
-              className="grid grid-cols-3 gap-1 rounded-xl border border-default bg-surface-2/70 p-1"
+              className="sp-seg"
               role="group"
               aria-label={t("formVisibility")}
             >
@@ -254,30 +241,34 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
                 {t("visibilityPrivate")}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] leading-snug text-muted">
+            <p className="sp-hint">
               {visibilityHints[form.visibility] || t("visibilityPublicHint")}
             </p>
           </div>
         )}
 
-        <div className="mt-3">
-          <Label>{t("borderRadius")} - {form.settings.borderRadius}px</Label>
+        <div className="sp-sub">
+          <div className="sp-range-head">
+            <Label>{t("borderRadius")}</Label>
+            <span className="sp-range-val">{form.settings.borderRadius}px</span>
+          </div>
           <input
             type="range"
             min="0"
             max="28"
             value={form.settings.borderRadius}
             onChange={(e) => setSettings({ borderRadius: Number(e.target.value) })}
-            className="w-full accent-brand-600"
+            className="sp-range"
+            style={{ "--sp-pct": `${(Number(form.settings.borderRadius) / 28) * 100}%` }}
           />
         </div>
       </Section>
 
       {/* Copy */}
-      <Section title={t("messages")}>
+      <Section title={t("messages")} icon={MessageSquareText}>
         <Label>{t("submitButtonText")}</Label>
         <Input value={form.settings.submitButtonText} onChange={(e) => setSettings({ submitButtonText: e.target.value })} />
-        <div className="mt-3">
+        <div className="sp-sub-inner">
           <Label>{t("thankYouMessage")}</Label>
           <Textarea
             rows={2}
@@ -285,7 +276,7 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
             onChange={(e) => setSettings({ thankYouMessage: e.target.value })}
           />
         </div>
-        <div className="mt-3 rounded-xl border border-default bg-surface-2 p-3">
+        <div className="sp-switch-box">
           <Switch
             checked={form.settings.showProgressBar}
             onChange={(v) => setSettings({ showProgressBar: v })}
@@ -295,10 +286,10 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
       </Section>
 
       {/* SEO */}
-      <Section title={t("seo")}>
+      <Section title={t("seo")} icon={Search}>
         <Label>{t("seoTitle")}</Label>
         <Input value={form.settings.seoTitle} placeholder={titlePlaceholder} onChange={(e) => setSettings({ seoTitle: e.target.value })} />
-        <div className="mt-3">
+        <div className="sp-sub-inner">
           <Label>{t("seoDescription")}</Label>
           <Textarea rows={2} value={form.settings.seoDescription} onChange={(e) => setSettings({ seoDescription: e.target.value })} />
         </div>
@@ -312,12 +303,20 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, icon: Icon, children }) {
   return (
-    <div>
-      <h3 className="mb-2.5 text-sm font-semibold text-fg">{title}</h3>
-      {children}
-    </div>
+    <section className="sp-section">
+      <h3 className="sp-title">
+        {Icon && (
+          <span className="sp-title-ico" aria-hidden="true">
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+          </span>
+        )}
+        <span>{title}</span>
+        <span className="sp-title-line" aria-hidden="true" />
+      </h3>
+      <div className="sp-card">{children}</div>
+    </section>
   );
 }
 

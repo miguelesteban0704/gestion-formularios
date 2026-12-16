@@ -1,6 +1,6 @@
 import React from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Plus, Type, ListChecks, Sparkles, LayoutTemplate, Shapes } from "lucide-react";
 import { FIELD_DEFS, FIELD_GROUPS } from "../../lib/fieldTypes.js";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -116,11 +116,23 @@ const FIELD_LABELS_DICTIONARY = {
   }
 };
 
-function PaletteItem({ type, onAdd, language, t }) {
+/* Acento y glifo por grupo: cada categoría tiene su propio color de identidad. */
+const GROUP_STYLE = {
+  basic: { icon: Type, accent: "var(--color-brand-500)" },
+  text: { icon: Type, accent: "var(--color-brand-500)" },
+  choice: { icon: ListChecks, accent: "var(--color-success, #10b981)" },
+  options: { icon: ListChecks, accent: "var(--color-success, #10b981)" },
+  location: { icon: ListChecks, accent: "var(--color-success, #10b981)" },
+  advanced: { icon: Sparkles, accent: "var(--color-warning, #f59e0b)" },
+  layout: { icon: LayoutTemplate, accent: "var(--color-info, #3b82f6)" },
+};
+const DEFAULT_GROUP_STYLE = { icon: Shapes, accent: "var(--color-brand-500)" };
+
+function PaletteItem({ type, onAdd, language, t, accent, index }) {
   const def = FIELD_DEFS[type];
   const isEs = language === "es";
 
-  const { attributes, listeners, setNodeRef, isDragging, over } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `palette:${type}`,
     data: { fromPalette: true, type },
   });
@@ -140,24 +152,20 @@ function PaletteItem({ type, onAdd, language, t }) {
   return (
     <button
       ref={setNodeRef}
+      type="button"
       onClick={() => onAdd(type)}
       {...listeners}
       {...attributes}
-      className={cn(
-        "group relative flex w-full items-center gap-3 rounded-lg border bg-white px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_-8px_rgba(16,24,40,0.12)] active:scale-[0.98]",
-        "border-slate-200/70 hover:border-slate-200 hover:bg-slate-50",
-        "dark:border-slate-800 dark:bg-slate-800 dark:shadow-[0_1px_3px_rgba(0,0,0,0.2)] dark:hover:bg-slate-800/80 dark:hover:border-slate-700 dark:hover:shadow-[0_6px_20px_rgba(0,0,0,0.3)]",
-        isDragging && "opacity-50 shadow-lg ring-2 ring-brand-500/20 border-brand-300 dark:border-brand-700 dark:ring-brand-500/30"
-      )}
+      className={cn("fp-item", isDragging && "is-dragging")}
+      style={{ "--fp-i": index }}
     >
-      {/* accent left stripe on hover */}
-      <span className="pointer-events-none absolute inset-y-2 left-0 w-[3px] origin-center scale-y-0 rounded-full bg-brand-500 transition-transform group-hover:scale-y-100 dark:bg-brand-400" />
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200/60 bg-slate-50 text-slate-600 shadow-sm transition-colors group-hover:border-brand-200 group-hover:bg-brand-50 group-hover:text-brand-600 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-300 dark:group-hover:border-brand-800/50 dark:group-hover:bg-brand-950/40 dark:group-hover:text-brand-300">
+      <span className="fp-ico" aria-hidden="true">
         <def.icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
-      <span className="flex-1 text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100">{getLabel()}</span>
-      <span className="grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-400 opacity-0 transition-all group-hover:opacity-100 group-hover:bg-white group-hover:shadow-sm dark:bg-slate-700 dark:text-slate-400 dark:group-hover:bg-slate-600 dark:group-hover:text-slate-200">
-        <GripVertical className="h-3.5 w-3.5" />
+      <span className="fp-label">{getLabel()}</span>
+      <span className="fp-act" aria-hidden="true">
+        <Plus className="fp-plus h-3.5 w-3.5" strokeWidth={2.5} />
+        <GripVertical className="fp-grip h-3.5 w-3.5" />
       </span>
     </button>
   );
@@ -178,27 +186,34 @@ export function FieldPalette({ onAdd }) {
   };
 
   return (
-    <div className="space-y-6">
-      {FIELD_GROUPS.map((group) => (
-        <div key={group.id}>
-          <div className="mb-2.5 flex items-center gap-2 px-1">
-            <span className="h-px flex-1 bg-slate-200/70 dark:bg-slate-700/60" />
-            <p className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-              {getGroupTitle(group)}
-            </p>
-            <span className="h-px flex-1 bg-slate-200/70 dark:bg-slate-700/60" />
-          </div>
-          <div className="space-y-2">
-            {/* Los tipos `hidden` (legado) siguen pintándose en formularios
-                viejos, pero no se ofrecen para campos nuevos. */}
-            {Object.keys(FIELD_DEFS)
-              .filter((type) => FIELD_DEFS[type].group === group.id && !FIELD_DEFS[type].hidden)
-              .map((type) => (
-                <PaletteItem key={type} type={type} onAdd={onAdd} language={language} t={t} />
+    <div className="fp-root">
+      {FIELD_GROUPS.map((group) => {
+        // Los tipos `hidden` (legado) siguen pintándose en formularios viejos,
+        // pero no se ofrecen para campos nuevos.
+        const types = Object.keys(FIELD_DEFS).filter(
+          (type) => FIELD_DEFS[type].group === group.id && !FIELD_DEFS[type].hidden
+        );
+        if (!types.length) return null;
+        const gs = GROUP_STYLE[group.id] || DEFAULT_GROUP_STYLE;
+        const GIcon = gs.icon;
+        return (
+          <section key={group.id} className="fp-group" style={{ "--fp-accent": gs.accent }}>
+            <header className="fp-head">
+              <span className="fp-head-ico" aria-hidden="true">
+                <GIcon className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <h3 className="fp-head-title">{getGroupTitle(group)}</h3>
+              <span className="fp-head-line" aria-hidden="true" />
+              <span className="fp-head-count">{types.length}</span>
+            </header>
+            <div className="fp-list">
+              {types.map((type, i) => (
+                <PaletteItem key={type} type={type} onAdd={onAdd} language={language} t={t} index={i} />
               ))}
-          </div>
-        </div>
-      ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
