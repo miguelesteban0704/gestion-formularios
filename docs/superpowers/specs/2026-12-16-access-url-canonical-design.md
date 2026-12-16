@@ -61,9 +61,10 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 ## Decisiones aprobadas por el usuario
 
 1. **Identidad en la puerta compartida:** cada persona teclea su usuario o
-   correo. La URL solo fija entidad y rol. Se elimina el prefill desde
-   `data.user` y el `expectedRecoveryEmail`; la recuperación usa el
-   identificador tecleado.
+   correo para iniciar sesión. La URL solo fija entidad y rol. Se elimina el
+   prefill desde `data.user` y el `expectedRecoveryEmail`; el modal de recovery
+   sigue pidiendo el correo propio de la cuenta (no el nombre de usuario), que
+   es el destino al que el backend envía el código.
 2. **Ciclo de vida:** una sola fila canónica por entidad y rol. `Regenerar`
    rota `slug` y `context` en esa misma fila; `Desactivar` alterna `is_active`
    sin desvincular cuentas; `Eliminar` se retira de la interfaz y del endpoint.
@@ -259,7 +260,8 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 4. Regenerar rota en sitio; desactivar conserva los vínculos; no existe acción
    ni endpoint para borrar URLs de acceso.
 5. La puerta compartida no precarga identificador ni correo de recovery desde
-   un usuario único; la recuperación funciona con lo tecleado.
+   un usuario único; el login acepta usuario o correo y recovery conserva su
+   contrato actual de correo propio de la cuenta.
 6. El alta y edición de usuarios siguen enviando y guardando `accessUrlId`, sin
    comprobación de exclusividad por usuario.
 7. El login sigue rechazando `wrong_door` cuando rol o entidad no coinciden con
