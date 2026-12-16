@@ -209,9 +209,9 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
   incoherente. No crea URLs: consume la canónica existente.
 - `src/pages/entity-admin/EntityUsers.jsx`: mantiene «Generar URL» y
   «Regenerar». `Generar` llama a `createAccessUrl`; con `409 access_url_exists`
-  muestra el mensaje de validación y selecciona `existingUrl._id` sin duplicar.
-  Si `existingUrl.isActive` es `false`, el mensaje indica que la URL está
-  desactivada y que debe reactivarla el super_admin.
+  muestra el mensaje de validación y, si la URL está activa, selecciona
+  `existingUrl._id` sin duplicar. Si `existingUrl.isActive` es `false`, informa
+  que debe reactivarla el super_admin y no la asigna al usuario nuevo.
   `Regenerar` llama al nuevo endpoint de entity_admin y pide confirmación con
   `accessUrlRegenerateWarn`, porque afecta a todas las cuentas `form_creator` de
   la entidad.
@@ -233,7 +233,8 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 1. **Crear URL duplicada:** el super_admin o entity_admin elige entidad+rol →
    `ensureAccessUrl` encuentra la canónica → `409 access_url_exists` → el modal
    muestra «Ya existe una URL vinculada a esta entidad y rol» y ofrece usar la
-   devuelta → no se inserta ninguna fila.
+   devuelta si está activa; si está inactiva, informa que debe reactivarla el
+   super_admin y no la asigna → no se inserta ninguna fila.
 2. **Alta de segundo `form_creator`:** el modal conserva el selector → elige la
    URL compartida (ya no bloqueada) → el backend valida entidad+rol+activa →
    guarda `users.access_url_id` apuntando a la canónica → correo y reset usan
