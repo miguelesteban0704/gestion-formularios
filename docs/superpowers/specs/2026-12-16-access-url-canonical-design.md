@@ -176,7 +176,9 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
     y rota en sitio. Sustituye al antiguo «generar otra URL» del botón
     Regenerar del modal.
   - `createUser`/`updateUser` siguen recibiendo `accessUrlId`; validan entidad,
-    rol y `is_active`, sin comprobación de «otro usuario asignado».
+    rol y `is_active` al crear o cambiar la asignación, sin comprobación de
+    «otro usuario asignado». Una edición que conserva la URL inactiva no
+    revalida su actividad ni bloquea cambios no relacionados.
 - `backend/controllers/localAuth.controller.js`:
   - `localRegister` sigue exigiendo `entityId` + `accessUrlId` del modal y
     guarda el vínculo, ahora sin exclusividad por usuario.
@@ -264,7 +266,9 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
    un usuario único; el login acepta usuario o correo y recovery conserva su
    contrato actual de correo propio de la cuenta.
 6. El alta y edición de usuarios siguen enviando y guardando `accessUrlId`, sin
-   comprobación de exclusividad por usuario.
+   comprobación de exclusividad por usuario. Solo una URL nueva o cambiada
+   debe estar activa; conservar una asignación inactiva permite editar otros
+   datos del usuario sin perder el vínculo.
 7. El login sigue rechazando `wrong_door` cuando rol o entidad no coinciden con
    la URL.
 8. Correo de bienvenida, reenvío, reset-context y auditoría siguen resolviendo
