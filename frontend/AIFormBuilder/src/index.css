@@ -8063,3 +8063,337 @@ a.button:not([class*="scale"]):focus-visible {
     display: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   Sidebar premium — "dock flotante" (DashboardLayout: <aside class="sb">)
+   Pegar al final de index.css.
+   Tokens usados: --surface, --border, --fg, --fg-muted, --color-brand-*
+   ═══════════════════════════════════════════════════════════════════ */
+
+.sb {
+  --sb-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sb-pitch: 48px;
+  /* alto del ítem (44px) + gap (4px) */
+  width: 4.5rem;
+  padding: 12px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--fg-muted) 24%, var(--border));
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 18px 40px -22px color-mix(in srgb, var(--color-brand-950) 45%, transparent);
+  transition: width 0.4s var(--sb-ease), box-shadow 0.4s var(--sb-ease);
+}
+
+.sb:hover,
+.sb:focus-within {
+  width: 17rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 32px 70px -26px color-mix(in srgb, var(--color-brand-950) 55%, transparent);
+}
+
+.dark .sb {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 18px 40px -22px rgb(0 0 0 / 0.65);
+}
+
+/* Aurora de marca + foco de luz que sigue al cursor */
+.sb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--color-brand-400) 16%, transparent), transparent 70%),
+    radial-gradient(180px 140px at 0% 0%, color-mix(in srgb, var(--color-brand-500) 14%, transparent), transparent 70%),
+    radial-gradient(200px 160px at 100% 100%, color-mix(in srgb, var(--color-brand-300) 14%, transparent), transparent 70%);
+}
+
+/* Filo de luz en el borde superior */
+.sb::after {
+  content: "";
+  position: absolute;
+  inset: 0 24px auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.9), transparent);
+}
+
+.dark .sb::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent);
+}
+
+/* ── Marca ── */
+.sb-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 100%;
+  height: 48px;
+  border-radius: 16px;
+  transition: background 0.2s;
+}
+
+.sb-brand:hover {
+  background: color-mix(in srgb, var(--color-brand-500) 7%, transparent);
+}
+
+.sb-brand-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+}
+
+.sb-brand-name {
+  color: var(--fg);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sb-sep {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 12px 6px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg-muted) 35%, transparent), transparent);
+}
+
+.sb-sep--end {
+  margin-top: auto;
+}
+
+/* ── Botón principal (Nuevo formulario) ── */
+.sb-cta {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 100%;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 10px 24px -10px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+  transition: transform 0.2s var(--sb-ease), box-shadow 0.3s;
+}
+
+.sb-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 14px 30px -10px color-mix(in srgb, var(--color-brand-500) 80%, transparent);
+}
+
+.sb-cta:active {
+  transform: scale(0.98);
+}
+
+.sb-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.38) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+
+.sb-cta:hover::after {
+  transform: translateX(120%);
+  transition: transform 0.8s var(--sb-ease);
+}
+
+.sb-cta .sb-label {
+  color: inherit;
+  font-weight: 600;
+}
+
+.sb-cta--wide {
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ── Navegación ── */
+.sb-nav {
+  --hi: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sb-hl {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 44px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fg-muted) 11%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(var(--hi) * var(--sb-pitch)));
+  transition: transform 0.3s var(--sb-ease), opacity 0.2s;
+}
+
+.sb-nav:hover .sb-hl,
+.sb-nav:focus-within .sb-hl {
+  opacity: 1;
+}
+
+.sb-item {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 44px;
+  border-radius: 16px;
+  color: var(--fg-muted);
+  outline: none;
+  transition: color 0.2s;
+}
+
+.sb-item:hover {
+  color: var(--fg);
+}
+
+.sb-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-brand-500);
+}
+
+.sb-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex-shrink: 0;
+  width: 48px;
+  height: 100%;
+  place-items: center;
+}
+
+.sb-icon svg {
+  transition: transform 0.3s var(--sb-ease);
+}
+
+.sb-item:hover .sb-icon svg {
+  transform: scale(1.1);
+}
+
+.sb-label {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-8px);
+  transition: opacity 0.2s, transform 0.35s var(--sb-ease);
+}
+
+.sb:hover .sb-label,
+.sb:focus-within .sb-label {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.06s;
+}
+
+/* Página activa: píldora de cristal con barra luminosa */
+.sb-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--color-brand-500) 18%, transparent), color-mix(in srgb, var(--color-brand-500) 5%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-500) 32%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.3), 0 8px 20px -12px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+}
+
+.sb-pill::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-brand-500);
+  box-shadow: 0 0 12px var(--color-brand-400);
+}
+
+.sb-item[aria-current="page"] {
+  color: var(--fg);
+}
+
+.sb-item[aria-current="page"] .sb-label {
+  font-weight: 650;
+}
+
+.sb-item[aria-current="page"] .sb-icon {
+  color: var(--color-brand-600);
+}
+
+.dark .sb-item[aria-current="page"] .sb-icon {
+  color: var(--color-brand-300);
+}
+
+.sb-item[aria-current="page"] .sb-icon svg {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-brand-500) 55%, transparent));
+}
+
+.sb-foot {
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sb-foot:hover {
+  background: color-mix(in srgb, var(--fg-muted) 11%, transparent);
+}
+
+/* ── Drawer móvil (mismo lenguaje visual) ── */
+.sb-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 16px;
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background 0.2s, color 0.2s;
+}
+
+.sb-link:hover {
+  background: color-mix(in srgb, var(--fg-muted) 11%, transparent);
+  color: var(--fg);
+}
+
+.sb-link--active,
+.sb-link--active:hover {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--color-brand-500) 18%, transparent), color-mix(in srgb, var(--color-brand-500) 5%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-500) 32%, transparent);
+  color: var(--fg);
+  font-weight: 650;
+}
+
+.sb-link--active svg {
+  color: var(--color-brand-600);
+}
+
+.dark .sb-link--active svg {
+  color: var(--color-brand-300);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sb,
+  .sb *,
+  .sb-link,
+  .sb-cta::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

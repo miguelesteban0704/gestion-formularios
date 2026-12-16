@@ -158,47 +158,56 @@ const iconButton =
   "text-ink-muted transition-all hover:scale-105 active:scale-95 " +
   "hover:border-brand-300 hover:text-ink hover:shadow-card";
 
-/** Rail row: icono siempre visible, etiqueta al expandir, indicador de activo. */
-function RailItem({ to, label, icon: Icon }) {
+/** Fila del rail: icono siempre visible, etiqueta al expandir. La píldora de
+ *  página activa es compartida (layoutId): se desliza de un ítem al siguiente. */
+function RailItem({ to, label, icon: Icon, index }) {
   return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        cn(
-          "group/rail relative mx-3 flex h-11 items-center gap-3 rounded-[20px] px-2 transition-all duration-200 ease-out hover:translate-x-0.5 hover:bg-surface-2 animated-underline",
-          /* Indicador lateral de página activa */
-          isActive &&
-            "before:absolute before:-left-3 before:top-1/2 before:h-6 before:w-1 " +
-              "before:-translate-y-1/2 before:rounded-r-full before:bg-brand-500"
-        )
-      }
-    >
+    <NavLink to={to} data-i={index} className="sb-item">
       {({ isActive }) => (
         <>
-          <span
-            className={cn(
-              // Sin `color` en la transición: al activarse, el icono debe salir
-              // blanco al instante, no interpolar desde el negro del hover
-              // (con `transition-all` se veía negro → blanco al cambiar de página).
-              "grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-[box-shadow,background-color] duration-200 ease-out",
-              isActive
-                ? "bg-brand-gradient text-on-brand-gradient shadow-soft"
-                : "text-ink-muted group-hover/rail:text-ink"
-            )}
-          >
+          {isActive && (
+            <motion.span
+              layoutId="sb-active"
+              layout="position"
+              className="sb-pill"
+              aria-hidden="true"
+              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            />
+          )}
+          <span className="sb-icon">
             <Icon className="h-5 w-5" strokeWidth={1.8} />
           </span>
-          <span
-            className={cn(
-              "whitespace-nowrap text-sm font-medium opacity-0 transition-opacity duration-200 group-hover:opacity-100",
-              isActive ? "text-ink" : "text-ink-muted"
-            )}
-          >
-            {label}
-          </span>
+          <span className="sb-label">{label}</span>
         </>
       )}
     </NavLink>
+  );
+}
+
+/** Navegación del rail. El resaltador de hover (`.sb-hl`) se mueve solo con
+ *  una variable CSS (`--hi`), sin re-renders. */
+function RailNav() {
+  const { t, language } = useLanguage();
+  const rt = useRoleT();
+  const { user } = useAuth();
+  const ref = useRef(null);
+  const follow = (e) => {
+    const el = e.target.closest?.("[data-i]");
+    if (el) ref.current?.style.setProperty("--hi", el.dataset.i);
+  };
+  return (
+    <nav ref={ref} className="sb-nav" onMouseOver={follow} onFocus={follow}>
+      <span className="sb-hl" aria-hidden="true" />
+      {navFor(user).map((item, i) => (
+        <RailItem
+          key={item.key}
+          index={i}
+          to={item.to || navTarget(user, item, language)}
+          label={item.rtKey ? rt(item.rtKey) : t(item.label)}
+          icon={item.icon}
+        />
+      ))}
+    </nav>
   );
 }
 
@@ -251,7 +260,7 @@ function MobileDrawer({ open, onClose, onCreate }) {
         </div>
         {isAuthenticated && !isGuest(user) && !isSuper(user) && !isEntityAdmin(user) && <button
           onClick={() => { onClose(); onCreate?.(); }}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-brand-gradient py-2.5 text-sm font-medium text-on-brand-gradient cta-glass-shadow transition hover:scale-105 active:scale-95 transform-gpu"
+          className="sb-cta sb-cta--wide mt-5 bg-brand-gradient text-on-brand-gradient"
         >
           <Plus className="h-4 w-4" /> {t("newForm")}
         </button>}
@@ -262,17 +271,10 @@ function MobileDrawer({ open, onClose, onCreate }) {
               to={item.to || navTarget(user, item, language)}
               onClick={onClose}
               className={({ isActive }) =>
-                cn(
-                  // Igual que el rail: el color del icono/texto cambia al instante
-                  // al activar (sin interpolar desde el negro del hover).
-                  "flex items-center gap-3 rounded-[20px] px-3 py-2.5 text-sm font-medium transition-[background-color,box-shadow] animated-underline",
-                  isActive
-                    ? "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200"
-                    : "text-ink-muted hover:bg-surface-2 hover:text-ink"
-                )
+                cn("sb-link", isActive && "sb-link--active")
               }
             >
-              <item.icon className="h-4.5 w-4.5" /> {item.rtKey ? rt(item.rtKey) : t(item.label)}
+              <item.icon className="h-5 w-5" strokeWidth={1.8} /> {item.rtKey ? rt(item.rtKey) : t(item.label)}
             </NavLink>
           ))}
         </nav>
@@ -337,52 +339,52 @@ export function DashboardLayout({ children }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [togglePalette]);
 
+  const showCreate = isAuthenticated && !isGuest(user) && !isSuper(user) && !isEntityAdmin(user);
+
+  /* Foco de luz que sigue al cursor dentro del rail (sin re-render) */
+  const spotlight = (e) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - b.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - b.top}px`);
+  };
+
   const profileMenu = <IdentityMenu user={user} />;
 
   return (
     <div className={cn("flex min-h-screen bg-app", isHome && "home-shell")}>
-      {/* Desktop rail (hover to expand) */}
+      {/* Rail flotante: se expande al pasar el cursor o al enfocar con teclado */}
       <div className="hidden w-24 shrink-0 lg:block" aria-hidden />
-      <aside className="group fixed left-0 top-0 z-40 hidden h-screen w-24 flex-col overflow-hidden border-r border-transparent glass py-5 transition-[width] duration-200 ease-out hover:w-72 hover:shadow-pop lg:flex">
-        <button
-          onClick={goHome}
-          className="mx-3 flex h-10 items-center gap-3 rounded-lg px-2"
-          aria-label={t("home")}
-        >
-          <span className="shrink-0">
+      <aside
+        className="sb fixed bottom-3 left-3 top-3 z-40 hidden flex-col lg:flex"
+        aria-label={t("menu")}
+        onPointerMove={spotlight}
+      >
+        <button onClick={goHome} className="sb-brand" aria-label={t("home")}>
+          <span className="sb-brand-mark">
             <Logo showText={false} size={36} />
           </span>
-          <span className="whitespace-nowrap text-lg font-bold tracking-tight text-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-            {t("appName")}
-          </span>
+          <span className="sb-label sb-brand-name">{t("appName")}</span>
         </button>
 
-        <button
-          onClick={goCreate}
-          className="mx-3 mt-6 flex h-11 items-center gap-3 rounded-lg px-2 glass cta-glass-shadow transition-colors"
-          style={!isAuthenticated || isGuest(user) || isSuper(user) || isEntityAdmin(user) ? { display: "none" } : undefined}
-          aria-hidden={!isAuthenticated || isGuest(user) || isSuper(user) || isEntityAdmin(user)}
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-gradient text-on-brand-gradient transition hover:scale-105 active:scale-95 transform-gpu">
-            <Plus className="h-5 w-5" />
-          </span>
-          <span className="whitespace-nowrap text-sm font-semibold text-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-            {t("newForm")}
-          </span>
-        </button>
+        {showCreate && (
+          <button onClick={goCreate} className="sb-cta mt-3 bg-brand-gradient text-on-brand-gradient">
+            <span className="sb-icon">
+              <Plus className="h-5 w-5" strokeWidth={2.2} />
+            </span>
+            <span className="sb-label">{t("newForm")}</span>
+          </button>
+        )}
 
-        <nav className="mt-4 flex flex-col gap-1">
-          {navFor(user).map((item) => (
-            <RailItem key={item.key} to={item.to || navTarget(user, item, language)} label={item.rtKey ? rt(item.rtKey) : t(item.label)} icon={item.icon} />
-          ))}
-        </nav>
+        <div className="sb-sep" />
+        <RailNav />
+        <div className="sb-sep sb-sep--end" />
 
         <ThemeToggle
           showLabel
-          className="mx-3 mt-auto flex h-11 items-center justify-start gap-3 rounded-lg px-2 border-transparent bg-transparent transition-colors hover:scale-105 active:scale-95 transform-gpu"
-          iconWrapClassName="grid h-9 w-9 shrink-0 place-items-center text-ink-muted"
+          className="sb-item sb-foot"
+          iconWrapClassName="sb-icon"
           iconClassName="h-5 w-5"
-          labelClassName="whitespace-nowrap text-sm font-medium text-ink-muted opacity-0 max-w-0 overflow-hidden transition-all duration-200 group-hover:opacity-100 group-hover:max-w-[14rem]"
+          labelClassName="sb-label"
         />
       </aside>
 
