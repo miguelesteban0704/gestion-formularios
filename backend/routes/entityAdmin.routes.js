@@ -20,8 +20,9 @@ router.delete("/users/:id", entityAdmin.removeUser);
 router.get("/forms", entityAdmin.listForms);
 router.get("/forms/:id/stats", entityAdmin.formStats);
 
-// URLs de acceso de la entidad (generar la del nuevo creador + listar activas).
+// URL de acceso canónica de creadores de la entidad.
 router.post("/access-urls", entityAdmin.createAccessUrl);
+router.post("/access-urls/:id/regenerate", entityAdmin.regenerateAccessUrl);
 router.get("/access-urls", entityAdmin.listAccessUrls);
 
 export default router;

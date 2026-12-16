@@ -10,7 +10,7 @@ import * as sessionRepo from "../repositories/session.repo.js";
 import * as accessUrlRepo from "../repositories/accessUrl.repo.js";
 import * as entityRepo from "../repositories/entity.repo.js";
 import * as formRepo from "../repositories/form.repo.js";
-import { assertAccessUrlFor } from "../services/accessUrl.service.js";
+import { assertAccessUrlFor, ensureAccessUrl } from "../services/accessUrl.service.js";
 import { getFormAnalytics } from "../services/analytics.service.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
 import { ROLES, auditNow } from "../middleware/rbac.js";
@@ -154,7 +154,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   const data = updateUserSchema.parse(req.body);
   // Nunca se cambia rol ni entidad desde este panel: la URL de acceso, si
   // cambia, debe seguir siendo de esta entidad y del rol creador.
-  if (data.accessUrlId) {
+  if (data.accessUrlId && data.accessUrlId !== target.accessUrlId) {
     await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role: ROLES.CREATOR });
   }
   // Unicidad de correo/usuario si tocan identidad (mismo probe que el alta).
@@ -282,31 +282,51 @@ export const listAccessUrls = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: { urls, count: urls.length } });
 });
 
-// ── Generar una URL de acceso NUEVA para un creador de SU entidad ───────────
-// El alta de un usuario necesita una URL de esa entidad y del rol creador.
-// Este endpoint la fabrica bajo demanda (slug aleatorio + sello), sin que el
-// administrador tenga que ir al panel del super_admin: SIEMPRE es de SU
-// entidad y del rol `form_creator`.
+// ── URL canónica de acceso para los creadores de SU entidad ────────────────
 export const createAccessUrl = asyncHandler(async (req, res) => {
   const entityId = requireEntity(req);
-  const entity = await entityRepo.findEntityById(entityId);
-  if (!entity || !entity.isActive) throw ApiError.badRequest("Entidad no válida");
-  const role = ROLES.CREATOR;
-  const slug = randomAccessSlug();
-  const context = sealAccessContext({ entityId, entityCode: entity.code, role, slug });
-  const url = await accessUrlRepo.createAccessUrl({
+  const url = await ensureAccessUrl({
     entityId,
-    role,
-    slug,
-    context,
+    role: ROLES.CREATOR,
     createdBy: req.user._id,
   });
   await auditNow(req, "access_url.create", {
     entityType: "access_url",
     entityId: url._id,
-    ...accessUrlSnapshot(url, { entityName: entity.name, entityCode: entity.code }),
+    ...accessUrlSnapshot(url),
     scopeEntityId: entityId,
-    role,
+    role: ROLES.CREATOR,
   });
   sendSuccess(res, { statusCode: 201, message: "URL de acceso generada", data: { url } });
+});
+
+export const regenerateAccessUrl = asyncHandler(async (req, res) => {
+  const entityId = requireEntity(req);
+  const current = await accessUrlRepo.findAccessUrlById(req.params.id);
+  if (!current || current.entityId !== entityId || current.role !== ROLES.CREATOR) {
+    throw ApiError.notFound("URL de acceso no encontrada");
+  }
+
+  const slug = randomAccessSlug();
+  const context = sealAccessContext({
+    entityId,
+    entityCode: current.entityCode,
+    role: ROLES.CREATOR,
+    slug,
+  });
+  const url = await accessUrlRepo.updateAccessUrl(current._id, {
+    slug,
+    context,
+    isActive: true,
+  });
+  if (!url) throw ApiError.notFound("URL de acceso no encontrada");
+
+  await auditNow(req, "access_url.regenerate", {
+    entityType: "access_url",
+    entityId: url._id,
+    ...accessUrlSnapshot(current),
+    scopeEntityId: entityId,
+    newAccessUrlSlug: url.slug,
+  });
+  sendSuccess(res, { message: "URL regenerada", data: { url } });
 });
