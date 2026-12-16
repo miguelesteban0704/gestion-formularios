@@ -8075,7 +8075,7 @@ a.button:not([class*="scale"]):focus-visible {
   --sb-pitch: 48px;
   /* alto del ítem (44px) + gap (4px) */
   width: 4.5rem;
-  padding: 12px;
+  padding: 12px 12px 100px 12px;
   overflow: hidden;
   isolation: isolate;
   border: 1px solid color-mix(in srgb, var(--fg-muted) 24%, var(--border));
@@ -8335,7 +8335,7 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 .dark .sb-item[aria-current="page"] .sb-icon {
-  color: var(--color-brand-300);
+  color: #ffffff;
 }
 
 .sb-item[aria-current="page"] .sb-icon svg {
@@ -8346,7 +8346,22 @@ a.button:not([class*="scale"]):focus-visible {
   width: 100%;
   background: transparent;
   cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-inline: 0;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--fg-muted) 24%, var(--border));
+  border-radius: 16px;
+  margin-bottom: 14px;
 }
+
+/* Cuando el rail está recogido, el label del ThemeToggle (opacity 0) aún ocupa
+   espacio y desplaza el ícono: se oculta para que el ícono quede centrado con
+   los demás iconos del rail. */
+.sb-foot .sb-label { display: none; }
+.sb:hover .sb-foot .sb-label,
+.sb:focus-within .sb-foot .sb-label { display: block; }
 
 .sb-foot:hover {
   background: color-mix(in srgb, var(--fg-muted) 11%, transparent);

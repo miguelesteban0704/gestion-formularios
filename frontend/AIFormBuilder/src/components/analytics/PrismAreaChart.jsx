@@ -149,7 +149,7 @@ export default function PrismAreaChart({ data = [], className }) {
 
           <XAxis
             dataKey="label"
-            stroke={isDark ? "rgba(148,179,214,0.35)" : "rgba(100,116,139,0.45)"}
+            stroke={isDark ? "#ffffff" : "#475569"}
             fontSize={11}
             fontWeight={600}
             tickLine={false}
@@ -161,7 +161,7 @@ export default function PrismAreaChart({ data = [], className }) {
             domain={[0, maxAxis]}
             ticks={ticks}
             allowDecimals={false}
-            stroke={isDark ? "rgba(148,179,214,0.35)" : "rgba(100,116,139,0.45)"}
+            stroke={isDark ? "#ffffff" : "#475569"}
             fontSize={11}
             fontWeight={600}
             width={36}
