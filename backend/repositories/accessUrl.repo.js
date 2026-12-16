@@ -67,10 +67,26 @@ export async function findAccessUrlById(id) {
   return mapUrl(rows[0]);
 }
 
+export async function findAccessUrlByEntityAndRole(entityId, role) {
+  const { rows } = await query(`${SELECT} WHERE u.entity_id = $1 AND u.role = $2`, [entityId, role]);
+  return mapUrl(rows[0]);
+}
+
 export async function createAccessUrl({ entityId, role, slug, context, createdBy }) {
   const { rows } = await query(
     `INSERT INTO access_urls (entity_id, role, slug, context, created_by)
      VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [entityId || null, role, slug, context, createdBy || null],
+  );
+  return mapUrl(rows[0]);
+}
+
+export async function insertAccessUrlIfAbsent({ entityId, role, slug, context, createdBy }) {
+  const { rows } = await query(
+    `INSERT INTO access_urls (entity_id, role, slug, context, created_by)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (entity_id, role) DO NOTHING
+     RETURNING *`,
     [entityId || null, role, slug, context, createdBy || null],
   );
   return mapUrl(rows[0]);
