@@ -42,7 +42,7 @@ export function LikertMatrix({
   language = "es",
 }) {
   const uid = useId();
-  const [hot, setHot] = useState(null);
+  const [hot, setHot] = useState({ r: null, c: null });
   const en = language === "en";
   const n = columns.length;
   const total = rows.length;
@@ -51,6 +51,14 @@ export function LikertMatrix({
   const hint = n > 1 ? `${columns[0].label} → ${columns[n - 1].label}` : "";
 
   const pick = (rowId, v) => onChange({ ...value, [rowId]: v });
+  const leave = () => setHot({ r: null, c: null });
+
+  // Foco de luz que sigue al puntero (sin re-render)
+  const spot = (e) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - b.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - b.top}px`);
+  };
 
   return (
     <div
@@ -58,7 +66,8 @@ export function LikertMatrix({
       aria-labelledby={label ? `${uid}-label` : undefined}
       aria-label={label ? undefined : ariaLabel}
       aria-describedby={typeof error === "string" ? `${uid}-err` : undefined}
-      className={cn("lk", className)}
+      className={cn("lk", complete && "lk--done", className)}
+      data-disabled={disabled || undefined}
       style={{ "--n": n }}
     >
       {(label || (showProgress && total > 0)) && (
@@ -74,35 +83,36 @@ export function LikertMatrix({
           </div>
           {showProgress && total > 0 && (
             <div
-              className={cn("lk-progress", complete && "lk-progress--done")}
+              className="lk-prog"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={total}
               aria-valuenow={done}
               aria-label={en ? "Answered" : "Respondidas"}
             >
-              <span className="lk-count">
-                {complete ? <Check className="h-3.5 w-3.5" /> : <><b>{done}</b>/{total}</>}
+              <span className="lk-ringbox">
+                <span className="lk-ring" style={{ "--p": Math.round((done / total) * 100) }} />
+                <span className="lk-count">{complete ? <Check className="h-4 w-4" /> : done}</span>
               </span>
-              <span className="lk-bar"><i style={{ transform: `scaleX(${done / total})` }} /></span>
+              <span className="lk-of">{en ? "of" : "de"} {total}</span>
             </div>
           )}
         </div>
       )}
 
-      {/* Encabezados de la escala (escritorio); en móvil cada fila usa su leyenda */}
-      <div className="lk-head" aria-hidden="true">
-        <span />
-        <div className="lk-heads">
-          {columns.map((c, ci) => (
-            <span key={c.value} className="lk-head-label" data-hot={hot === ci || undefined}>
-              {c.label}
-            </span>
-          ))}
+      <div className="lk-panel" onPointerMove={spot}>
+        {/* Encabezados de la escala (escritorio); en móvil cada fila usa su leyenda */}
+        <div className="lk-head" aria-hidden="true">
+          <span />
+          <div className="lk-heads">
+            {columns.map((c, ci) => (
+              <span key={c.value} className="lk-head-label" data-hot={hot.c === ci || undefined}>
+                {c.label}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="lk-rows">
         {rows.map((row, ri) => {
           const sel = columns.findIndex((c) => c.value === value?.[row.id]);
           const answered = sel >= 0;
@@ -110,11 +120,15 @@ export function LikertMatrix({
           return (
             <div
               key={row.id}
-              className={cn("lk-row", answered && "lk-row--done", missing && "lk-row--missing")}
-              style={{ "--i": ri, "--fill": answered ? sel / Math.max(n - 1, 1) : 0 }}
+              className={cn("lk-row", missing && "lk-row--missing")}
+              data-sel={answered || undefined}
+              data-hov={hot.r === row.id || undefined}
+              style={{ "--i": ri, "--sel": Math.max(sel, 0), "--hov": hot.c ?? 0 }}
             >
               <span id={`${uid}-${row.id}`} className="lk-stmt">
-                <em className="lk-idx">{String(ri + 1).padStart(2, "0")}</em>
+                <span className="lk-idx" data-done={answered || undefined}>
+                  {answered ? <Check className="h-3 w-3" /> : ri + 1}
+                </span>
                 {row.label}
               </span>
 
@@ -123,17 +137,18 @@ export function LikertMatrix({
                   role="radiogroup"
                   aria-labelledby={`${uid}-${row.id}`}
                   aria-required={required || undefined}
-                  className="lk-scale"
+                  className="lk-pill"
                 >
-                  <span className="lk-track" aria-hidden="true" />
+                  <span className="lk-ghost" aria-hidden="true" />
+                  <span className="lk-thumb" aria-hidden="true" />
                   {columns.map((c, ci) => (
                     <label
                       key={c.value}
                       className="lk-opt"
-                      onMouseEnter={() => setHot(ci)}
-                      onMouseLeave={() => setHot(null)}
-                      onFocus={() => setHot(ci)}
-                      onBlur={() => setHot(null)}
+                      onMouseEnter={() => setHot({ r: row.id, c: ci })}
+                      onMouseLeave={leave}
+                      onFocus={() => setHot({ r: row.id, c: ci })}
+                      onBlur={leave}
                     >
                       <input
                         type="radio"
@@ -144,9 +159,7 @@ export function LikertMatrix({
                         aria-label={c.label}
                         onChange={() => pick(row.id, c.value)}
                       />
-                      <span className="lk-dot" data-state={ci === sel ? "on" : ci < sel ? "passed" : "off"}>
-                        <Check className="lk-check" />
-                      </span>
+                      <span className="lk-num" data-on={ci === sel || undefined}>{ci + 1}</span>
                     </label>
                   ))}
                 </div>
