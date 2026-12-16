@@ -17,6 +17,7 @@ import { assetUrl } from "../../lib/api.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { getSpecialFieldType } from "../../lib/fieldTypes.js";
 import { resolveFormTitle } from "../../lib/formTitle.js";
+import { shade } from "../../lib/utils.js";
 
 function pickLocalized(value, lng, fallback = "") {
   if (value == null) return fallback;

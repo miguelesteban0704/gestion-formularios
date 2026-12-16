@@ -12,7 +12,7 @@
  * placeholders traducidos y estados de selección marcados, y respeta el
  * idioma activo a través de `t` para el placeholder.
  */
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils.js";
@@ -22,8 +22,6 @@ const triggerBase =
 
 const optionBase =
   "flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm transition-colors cursor-pointer text-left";
-
-const DROPDOWN_HEIGHT = 280;
 
 export function BuilderSelect({
   label,
@@ -41,6 +39,7 @@ export function BuilderSelect({
   const [rect, setRect] = useState(null);
   const selectRef = useRef(null);
   const triggerRef = useRef(null);
+  const dropdownRef = useRef(null);
 
   const selectedOpt = options.find((o) => o.value === value);
 
@@ -58,13 +57,30 @@ export function BuilderSelect({
     disabled ? "pointer-events-none opacity-0" : ""
   );
 
+  // Measure actual dropdown height after it renders to position correctly
+  useLayoutEffect(() => {
+    if (!isOpen || !dropdownRef.current || !triggerRef.current) return;
+    const trigger = triggerRef.current.getBoundingClientRect();
+    const dropdownHeight = dropdownRef.current.getBoundingClientRect().height;
+    const viewportHeight = window.innerHeight;
+    const flip = trigger.bottom + dropdownHeight > viewportHeight;
+    setRect({
+      top: flip ? trigger.top - dropdownHeight - 8 : trigger.bottom + 8,
+      left: trigger.left,
+      width: trigger.width,
+      flip,
+    });
+  }, [isOpen]);
+
   const positionDropdown = useCallback(() => {
     if (!triggerRef.current) return;
     const trigger = triggerRef.current.getBoundingClientRect();
+    // Use measured height if available, fallback to reasonable default
+    const dropdownHeight = dropdownRef.current?.getBoundingClientRect().height || 200;
     const viewportHeight = window.innerHeight;
-    const flip = trigger.bottom + DROPDOWN_HEIGHT > viewportHeight;
+    const flip = trigger.bottom + dropdownHeight > viewportHeight;
     setRect({
-      top: flip ? trigger.top - DROPDOWN_HEIGHT - 8 : trigger.bottom + 8,
+      top: flip ? trigger.top - dropdownHeight - 8 : trigger.bottom + 8,
       left: trigger.left,
       width: trigger.width,
       flip,
@@ -157,6 +173,7 @@ export function BuilderSelect({
 
       {isOpen && !disabled && rect && createPortal(
         <div
+          ref={dropdownRef}
           data-dropdown="true"
           className={cn("z-[9999]", dropdownClasses)}
           style={{

@@ -780,6 +780,13 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
 
   // Opciones para el select de Valor cuando se activa "Misma Pregunta"
   const getSameFieldConditionOptions = (lang) => {
+    if (field.type === "yes_no") {
+      // yes_no no tiene field.options; sus valores son fijos Sí/No
+      return [
+        { value: "Sí", label: t("yes") },
+        { value: "No", label: t("no") },
+      ];
+    }
     if (field.type === "gender") {
       // Se pasa `field` para que las opciones salgan del MISMO origen que usa
       // FieldRenderer (customOptions del autor). Si aquí se usara el catálogo

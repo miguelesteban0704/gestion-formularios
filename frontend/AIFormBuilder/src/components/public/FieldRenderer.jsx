@@ -222,6 +222,14 @@ export function FieldRenderer({
           (opt) => (opt.es === a || opt.en === a) && (opt.es === b || opt.en === b),
         );
       }
+      // yes_no: answer is "yes"/"no" but conditionValue may be "Sí"/"No" (localized)
+      if (field.type === "yes_no" && typeof a === "string" && typeof b === "string") {
+        const normA = a.toLowerCase();
+        const normB = b.toLowerCase();
+        // Map localized values to canonical
+        const map = { "sí": "yes", "si": "yes", "yes": "yes", "no": "no" };
+        return map[normA] === map[normB];
+      }
       return false;
     };
 
