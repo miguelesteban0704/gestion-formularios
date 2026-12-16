@@ -8088,7 +8088,7 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 .sb:hover,
-.sb:focus-within {
+.sb:has(:focus-visible) {
   width: 17rem;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 32px 70px -26px color-mix(in srgb, var(--color-brand-950) 55%, transparent);
 }
@@ -8238,7 +8238,7 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 .sb-nav:hover .sb-hl,
-.sb-nav:focus-within .sb-hl {
+.sb-nav:has(:focus-visible) .sb-hl {
   opacity: 1;
 }
 
@@ -8294,7 +8294,7 @@ a.button:not([class*="scale"]):focus-visible {
 }
 
 .sb:hover .sb-label,
-.sb:focus-within .sb-label {
+.sb:has(:focus-visible) .sb-label {
   opacity: 1;
   transform: none;
   transition-delay: 0.06s;

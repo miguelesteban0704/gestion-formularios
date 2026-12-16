@@ -298,6 +298,17 @@ export function DashboardLayout({ children }) {
 
   const closeMobileNav = useCallback(() => setMobileNav(false), []);
 
+  // Cuando el mouse sale del panel, desenfocar cualquier elemento interno para
+  // que el panel se contraiga inmediatamente (sin requerir click fuera)
+  const handleSidebarLeave = useCallback((e) => {
+    const related = e.relatedTarget;
+    if (!related || !e.currentTarget.contains(related)) {
+      if (document.activeElement && e.currentTarget.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    }
+  }, []);
+
   /* Abrir la paleta por primera vez monta (y descarga) el componente lazy;
      al cerrarla sigue montado, igual que cuando era estático. */
   const togglePalette = useCallback(() => {
@@ -358,6 +369,7 @@ export function DashboardLayout({ children }) {
         className="sb fixed bottom-3 left-3 top-3 z-40 hidden flex-col lg:flex"
         aria-label={t("menu")}
         onPointerMove={spotlight}
+        onMouseLeave={handleSidebarLeave}
       >
         <button onClick={goHome} className="sb-brand" aria-label={t("home")}>
           <span className="sb-brand-mark">
