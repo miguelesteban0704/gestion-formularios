@@ -30,10 +30,10 @@ export function InsightKpiGrid({ kpis = [] }) {
           <span
             className={cn(
               "grid h-9 w-9 place-items-center rounded-xl border text-[13px] shadow-sm backdrop-blur-sm",
-              k.accent === "teal" && "border-teal-200/60 bg-teal-50 text-teal-700 dark:border-teal-800/30 dark:bg-teal-950/40 dark:text-teal-300",
-              k.accent === "slate" && "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-              k.accent === "gold" && "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/30 dark:bg-amber-950/30",
-              k.accent === "violet" && "border-violet-200/60 bg-violet-50 text-violet-700 dark:border-violet-800/30 dark:bg-violet-950/30"
+              k.accent === "teal" && "border-teal-200/60 bg-teal-50 text-teal-700 dark:border-teal-800/30 dark:bg-teal-950/40 dark:text-white",
+              k.accent === "slate" && "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white",
+              k.accent === "gold" && "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/30 dark:bg-amber-950/30 dark:text-white",
+              k.accent === "violet" && "border-violet-200/60 bg-violet-50 text-violet-700 dark:border-violet-800/30 dark:bg-violet-950/30 dark:text-white"
             )}
           >
             <k.icon className="h-4.5 w-4.5" strokeWidth={1.9} />

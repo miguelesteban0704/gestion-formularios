@@ -169,16 +169,16 @@
 .fn-list {
   --fn-white: #ffffff;
   --fn-black: #000000;
-  /* paleta por etapa (idéntica a la original) */
-  --fn-views-light: #94a3b8;
-  --fn-views-base: #64748b;
-  --fn-views-deep: #334155;
-  --fn-responses-light: #ffd687;
-  --fn-responses-base: #ffb84d;
-  --fn-responses-deep: #d97706;
-  --fn-completed-light: #67e8f9;
-  --fn-completed-base: #06b6d4;
-  --fn-completed-deep: #0e7490;
+  /* paleta por etapa — todas comparten el color primordial #001EFE */
+  --fn-views-light: #6b9cff;
+  --fn-views-base: #001EFE;
+  --fn-views-deep: #0015c2;
+  --fn-responses-light: #6b9cff;
+  --fn-responses-base: #001EFE;
+  --fn-responses-deep: #0015c2;
+  --fn-completed-light: #6b9cff;
+  --fn-completed-base: #001EFE;
+  --fn-completed-deep: #0015c2;
 }
 
 .fn-s-views { --fl: var(--fn-views-light); --fb: var(--fn-views-base); --fd: var(--fn-views-deep); }
@@ -293,6 +293,20 @@
   color: var(--fl);
   border-color: color-mix(in srgb, var(--fb) 33%, transparent);
   text-shadow: 0 0 8px color-mix(in srgb, var(--fb) 53%, transparent);
+}
+
+/* Funnel en tema dark: icono, número de conteo y porcentaje en blanco
+   para que se lean sobre el tubo oscuro. (El desglose y Top Forms
+   usan .qb-list.pb-dark y ya tienen su propia regla más abajo.) */
+.fn-list.pb-dark span.fn-icon { color: #ffffff; }
+.fn-list.pb-dark span.pb-count { color: #ffffff; text-shadow: 0 0 10px #ffffff; }
+.fn-list.pb-dark span.pb-pill.fn-pill {
+  color: #ffffff !important;
+  border-color: color-mix(in srgb, var(--fb) 70%, transparent);
+  text-shadow: 0 0 10px #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 12px color-mix(in srgb, var(--fb) 35%, transparent);
 }
 
 /* ── Tubo de cristal de doble pared ── */

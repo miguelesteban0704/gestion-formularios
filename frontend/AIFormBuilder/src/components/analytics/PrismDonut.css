@@ -126,7 +126,10 @@
   border-top: 1px solid rgba(255, 205, 120, 0.16);
   font-size: 10.5px;
   font-weight: 700;
-  color: #ffd687;
+  color: #001EFE;
+}
+.pd-dark .pd-tip-pct {
+  color: #6b9cff;
 }
 
 /* Leyenda: tarjetas glass con punto luminoso */
@@ -187,9 +190,14 @@
   font-family: "Space Grotesk", ui-monospace, Menlo, Consolas, monospace;
   font-size: 11px;
   font-weight: 800;
-  color: #04141d;
-  background: linear-gradient(180deg, #a8eef8, #67e8f9);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  background: linear-gradient(180deg, #6b9cff, #001EFE);
+  box-shadow: 0 0 12px rgba(0, 30, 254, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.pd-dark .pd-leg-pct {
+  color: #ffffff;
+  background: linear-gradient(180deg, #6b9cff, #001EFE);
+  box-shadow: 0 0 12px rgba(0, 30, 254, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {

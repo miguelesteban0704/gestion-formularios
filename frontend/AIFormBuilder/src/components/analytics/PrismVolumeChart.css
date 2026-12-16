@@ -31,7 +31,12 @@
   text-shadow: 0 0 8px rgba(120, 200, 255, 0.22);
 }
 .pvc-light .recharts-cartesian-axis-tick text {
+  color: #475569;
   text-shadow: 0 0 6px rgba(8, 47, 73, 0.12);
+}
+.pvc-dark .recharts-cartesian-axis-tick text {
+  color: #ffffff;
+  text-shadow: 0 0 8px rgba(0, 30, 254, 0.35);
 }
 
 /* ── Nodo neón activo: halo pulsante (1 elemento animado) ── */

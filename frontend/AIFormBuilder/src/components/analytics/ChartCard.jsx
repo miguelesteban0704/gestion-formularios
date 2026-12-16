@@ -46,7 +46,7 @@ export function ChartCard({ title, subtitle, icon: Icon, right, className, bodyC
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-3">
           {Icon && (
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-brand-200/60 bg-brand-50 text-brand-700 shadow-sm transition-transform duration-300 group-hover:scale-105 dark:border-brand-800/50 dark:bg-brand-950/50 dark:text-brand-300 dark:shadow-[var(--shadow-brand-glow)]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-brand-200/60 bg-brand-50 text-brand-700 shadow-sm transition-transform duration-300 group-hover:scale-105 dark:border-brand-800/50 dark:bg-brand-950/50 dark:text-white dark:shadow-[var(--shadow-brand-glow)]">
               <Icon className="h-5 w-5" strokeWidth={1.85} />
             </span>
           )}

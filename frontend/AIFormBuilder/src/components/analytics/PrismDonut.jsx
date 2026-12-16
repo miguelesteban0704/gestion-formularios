@@ -23,9 +23,9 @@ import "./PrismDonut.css";
    Datos: [{ label, value }] (sessions/device).
    ──────────────────────────────────────────────────────────────────────── */
 const PALETTE = {
-  Desktop: { light: "#67e8f9", base: "#06b6d4", deep: "#0e7490" },
-  Mobile: { light: "#ffd687", base: "#ffb84d", deep: "#d97706" },
-  Tablet: { light: "#a5b4fc", base: "#7c6cc0", deep: "#5b4dab" },
+  Desktop: { light: "#6b9cff", base: "#001EFE", deep: "#0015c2" },
+  Mobile: { light: "#6b9cff", base: "#001EFE", deep: "#0015c2" },
+  Tablet: { light: "#6b9cff", base: "#001EFE", deep: "#0015c2" },
 };
 // Colores vibrantes y diferenciados para cualquier categoría que no esté en
 // PALETTE. Se rotan para que cada segmento tenga su propio tono vivo.
