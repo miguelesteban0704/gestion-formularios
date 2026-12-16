@@ -932,14 +932,14 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
             />
           </div>
           <div>
-            <Label className="text-xs">{t("value")}</Label>
+            <Label className="text-xs">{t("sameFieldConditionValue")}</Label>
             {isTextField(field.type) ? (
               <div>
                 <Input
                   label=""
                   value={cond.sameFieldCondition || ""}
                   onChange={(e) => patch({ sameFieldCondition: e.target.value })}
-                  placeholder={t("conditionValueTextPlaceholder")}
+                  placeholder={t("sameFieldConditionValueTextPlaceholder")}
                   className="h-9 col-span-2"
                 />
               </div>
@@ -950,7 +950,7 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
                   options={getSameFieldConditionOptions(language)}
                   value={cond.sameFieldCondition || ""}
                   onChange={(v) => patch({ sameFieldCondition: v })}
-                  placeholder={t("conditionValuePlaceholder")}
+                  placeholder={t("sameFieldConditionValuePlaceholder")}
                   className="col-span-2"
                 />
               </div>
