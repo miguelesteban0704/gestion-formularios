@@ -1,11 +1,9 @@
 import { ApiError } from "../utils/ApiError.js";
-import { openAccessContext } from "../utils/urlCrypto.js";
+import { openAccessContext, randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
 import * as accessUrlRepo from "../repositories/accessUrl.repo.js";
 import * as entityRepo from "../repositories/entity.repo.js";
 import * as userRepo from "../repositories/user.repo.js";
 import { ROLES } from "../middleware/rbac.js";
-import { query } from "../config/db.js";
-import { hasOtherAssignedUser } from "../utils/accessUrlAssignment.js";
 
 export { registerUse } from "../repositories/accessUrl.repo.js";
 
@@ -40,29 +38,45 @@ export async function resolveActiveAccessUrl(slug, suppliedContext) {
   return row;
 }
 
-/**
- * Correlación cuenta ↔ URL de acceso (punto único de validación).
- * Comprueba que el enlace exista, esté activo y corresponda a la entidad y
- * al rol del usuario que se está creando/editando. Es la garantía de que
- * «sin una URL de acceso válida para esa entidad y ese rol no hay cuenta».
- *
- * Además, cada URL es única para cada usuario: si ya está asignada a otra
- * cuenta se rechaza (409) aunque la petición fuerce el desplegable. Al
- * editar se pasa `excludeUserId` = cuenta destino, para que esa misma
- * cuenta pueda conservar su URL.
- */
-export async function assertAccessUrlFor({ accessUrlId, entityId, role, excludeUserId = null }) {
+export async function assertAccessUrlFor({ accessUrlId, entityId, role }) {
   const url = accessUrlId ? await accessUrlRepo.findAccessUrlById(accessUrlId) : null;
   if (!url || !url.isActive) throw ApiError.badRequest("La URL de acceso no existe o está inactiva");
   if (url.role !== role) throw ApiError.badRequest("La URL de acceso no corresponde al rol seleccionado");
   if ((url.entityId || null) !== (entityId || null)) {
     throw ApiError.badRequest("La URL de acceso no corresponde a la entidad seleccionada");
   }
-  const assignedUsers = await userRepo.findUsersByAccessUrlId(url._id);
-  if (hasOtherAssignedUser(assignedUsers, excludeUserId)) {
-    throw ApiError.conflict("Esta URL de acceso ya está asignada a otro usuario");
-  }
   return url;
+}
+
+function existingAccessUrlConflict(existingUrl) {
+  return ApiError.conflict("Ya existe una URL de acceso para esta entidad y rol", {
+    code: "access_url_exists",
+    existingUrl,
+    isActive: existingUrl.isActive,
+  });
+}
+
+export async function ensureAccessUrl({ entityId, role, createdBy }) {
+  const existing = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role);
+  if (existing) throw existingAccessUrlConflict(existing);
+
+  const entity = await entityRepo.findEntityById(entityId);
+  if (!entity || !entity.isActive) throw ApiError.badRequest("Entidad no válida");
+
+  const slug = randomAccessSlug();
+  const context = sealAccessContext({ entityId: entity._id, entityCode: entity.code, role, slug });
+  const url = await accessUrlRepo.insertAccessUrlIfAbsent({
+    entityId: entity._id,
+    role,
+    slug,
+    context,
+    createdBy,
+  });
+  if (url) return url;
+
+  const canonical = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role);
+  if (!canonical) throw ApiError.internal("No se pudo recuperar la URL de acceso canónica");
+  throw existingAccessUrlConflict(canonical);
 }
 
 export async function getAccessUrlContext(slug, suppliedContext) {
@@ -71,15 +85,6 @@ export async function getAccessUrlContext(slug, suppliedContext) {
   const registrationAvailable = row.role === ROLES.ENTITY &&
     !!entity?.isActive &&
     !(await userRepo.findEntityAdminByEntity(row.entityId));
-
-  // Buscar el usuario asociado a esta URL de acceso (para validación de email en recuperación de contraseña)
-  let userEmail = null;
-  let userName = null;
-  if (row._id) {
-    const user = await userRepo.findUserByAccessUrlId(row._id);
-    if (user?.email) userEmail = user.email;
-    if (user?.username) userName = user.username;
-  }
 
   return {
     accessUrl: row,
@@ -90,7 +95,6 @@ export async function getAccessUrlContext(slug, suppliedContext) {
       role: row.role,
       slug: row.slug,
       registrationAvailable,
-      user: userEmail ? { email: userEmail, username: userName } : null,
     },
   };
 }

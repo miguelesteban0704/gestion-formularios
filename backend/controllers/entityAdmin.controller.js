@@ -155,7 +155,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   // Nunca se cambia rol ni entidad desde este panel: la URL de acceso, si
   // cambia, debe seguir siendo de esta entidad y del rol creador.
   if (data.accessUrlId) {
-    await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role: ROLES.CREATOR, excludeUserId: target._id });
+    await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role: ROLES.CREATOR });
   }
   // Unicidad de correo/usuario si tocan identidad (mismo probe que el alta).
   if (data.email || data.username) {

@@ -40,6 +40,7 @@ test("el login acepta correo O usuario (la búsqueda cubre ambos)", () => {
   );
 });
 
-test("el contexto de la puerta expone el usuario de la cuenta asignada", () => {
-  assert.match(accessUrlService, /user: userEmail \? \{ email: userEmail, username: userName \} : null/);
+test("el contexto de la puerta compartida no expone la identidad de una cuenta", () => {
+  const context = accessUrlService.slice(accessUrlService.indexOf("export async function getAccessUrlContext("));
+  assert.equal(/findUserByAccessUrlId|user\s*:/.test(context), false);
 });

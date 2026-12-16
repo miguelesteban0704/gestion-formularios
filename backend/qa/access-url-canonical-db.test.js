@@ -9,6 +9,7 @@ dotenv.config();
 
 const originalDatabaseUrl = process.env.DATABASE_URL;
 const testDatabaseUrl = process.env.ACCESS_URL_TEST_DATABASE_URL;
+const originalUrlSecret = process.env.URL_SECRET;
 
 function parseDatabaseUrl(raw) {
   if (!raw) return null;
@@ -68,6 +69,7 @@ test("migration consolidates duplicate entity-role URLs and remains idempotent",
     const scopedUrl = new URL(testDatabaseUrl);
     scopedUrl.searchParams.set("options", `-csearch_path=${schema}`);
     process.env.DATABASE_URL = scopedUrl.toString();
+    process.env.URL_SECRET = "canonical-access-url-integration-test-secret";
 
     const db = await import("../config/db.js");
     pool = db.pool;
@@ -87,6 +89,7 @@ test("migration consolidates duplicate entity-role URLs and remains idempotent",
         context text NOT NULL,
         is_active boolean NOT NULL DEFAULT true,
         use_count integer NOT NULL DEFAULT 0,
+        created_by uuid,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       );
@@ -105,10 +108,18 @@ test("migration consolidates duplicate entity-role URLs and remains idempotent",
 
     const migration = await import("../db/migrations/accessUrlCanonical.js");
     const { rows: entityRows } = await pool.query(
-      `INSERT INTO entities (code, name) VALUES ('canonical-a', 'Canonical A'), ('canonical-b', 'Canonical B') RETURNING id, code`,
+      `INSERT INTO entities (code, name)
+       VALUES
+         ('canonical-a', 'Canonical A'),
+         ('canonical-b', 'Canonical B'),
+         ('canonical-c', 'Canonical C'),
+         ('canonical-d', 'Canonical D')
+       RETURNING id, code`,
     );
     const entityA = entityRows.find((entity) => entity.code === "canonical-a").id;
     const entityB = entityRows.find((entity) => entity.code === "canonical-b").id;
+    const entityC = entityRows.find((entity) => entity.code === "canonical-c").id;
+    const entityD = entityRows.find((entity) => entity.code === "canonical-d").id;
     const { rows: urls } = await pool.query(
       `INSERT INTO access_urls (entity_id, role, slug, context, is_active, use_count)
        VALUES
@@ -149,6 +160,76 @@ test("migration consolidates duplicate entity-role URLs and remains idempotent",
       activeUrl.id,
       activeUrl.id,
     ]);
+
+    const service = await import("../services/accessUrl.service.js");
+    const { sealAccessContext, openAccessContext } = await import("../utils/urlCrypto.js");
+    await service.assertAccessUrlFor({
+      accessUrlId: activeUrl.id,
+      entityId: entityA,
+      role: "form_creator",
+    });
+
+    const activeContext = sealAccessContext({
+      entityId: entityA,
+      entityCode: "canonical-a",
+      role: "form_creator",
+      slug: activeUrl.slug,
+    });
+    await pool.query(`UPDATE access_urls SET context = $1 WHERE id = $2`, [activeContext, activeUrl.id]);
+    const context = await service.getAccessUrlContext(activeUrl.slug, activeContext);
+    assert.deepEqual(Object.keys(context.data).sort(), [
+      "entity",
+      "registrationAvailable",
+      "role",
+      "slug",
+    ]);
+
+    assert.equal(typeof service.ensureAccessUrl, "function", "ensureAccessUrl must be exported");
+
+    await pool.query(`UPDATE access_urls SET is_active = false WHERE id = $1`, [activeUrl.id]);
+    await assert.rejects(
+      () => service.ensureAccessUrl({ entityId: entityA, role: "form_creator" }),
+      (error) => error.statusCode === 409
+        && error.details.code === "access_url_exists"
+        && error.details.existingUrl._id === activeUrl.id
+        && error.details.isActive === false,
+    );
+    await pool.query(`UPDATE access_urls SET is_active = true WHERE id = $1`, [activeUrl.id]);
+
+    await pool.query(`UPDATE entities SET is_active = false WHERE id = $1`, [entityB]);
+    await assert.rejects(
+      () => service.ensureAccessUrl({ entityId: entityB, role: "form_creator" }),
+      (error) => error.statusCode === 400,
+    );
+    await pool.query(`UPDATE entities SET is_active = true WHERE id = $1`, [entityB]);
+
+    const created = await service.ensureAccessUrl({ entityId: entityC, role: "form_creator" });
+    assert.equal(created.entityId, entityC);
+    assert.equal(created.role, "form_creator");
+    assert.deepEqual(openAccessContext(created.context), {
+      v: 1,
+      e: "canonical-c",
+      eid: entityC,
+      r: "form_creator",
+      s: created.slug,
+    });
+
+    const raceResults = await Promise.allSettled([
+      service.ensureAccessUrl({ entityId: entityD, role: "form_creator" }),
+      service.ensureAccessUrl({ entityId: entityD, role: "form_creator" }),
+    ]);
+    const successfulCreate = raceResults.find((result) => result.status === "fulfilled");
+    const conflict = raceResults.find((result) => result.status === "rejected");
+    assert.ok(successfulCreate, "one concurrent request should create the URL");
+    assert.ok(conflict, "the concurrent duplicate should receive a conflict");
+    assert.equal(conflict.reason.statusCode, 409);
+    assert.equal(conflict.reason.details.code, "access_url_exists");
+    assert.equal(conflict.reason.details.existingUrl._id, successfulCreate.value._id);
+    const { rows: racedUrls } = await pool.query(
+      `SELECT id FROM access_urls WHERE entity_id = $1 AND role = 'form_creator'`,
+      [entityD],
+    );
+    assert.equal(racedUrls.length, 1);
 
     const beforeRerun = await pool.query(
       `SELECT id, entity_id, role, slug FROM access_urls ORDER BY id`,
@@ -219,5 +300,7 @@ test("migration consolidates duplicate entity-role URLs and remains idempotent",
     await adminPool.end();
     if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = originalDatabaseUrl;
+    if (originalUrlSecret === undefined) delete process.env.URL_SECRET;
+    else process.env.URL_SECRET = originalUrlSecret;
   }
 });

@@ -1,44 +1,57 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { hasOtherAssignedUser } from "../utils/accessUrlAssignment.js";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const service = read("../services/accessUrl.service.js");
 
-// ── Lógica pura: única para cada usuario ────────────────────────────────────
+function sourceOfFunction(source, functionStart) {
+  const start = source.indexOf(functionStart);
+  assert.notEqual(start, -1, `${functionStart} should be defined`);
+  const end = source.indexOf("\n}", start);
+  assert.notEqual(end, -1, `${functionStart} should close`);
+  return source.slice(start, end + 2);
+}
 
-test("sin usuarios asignados la URL está libre; asignada a otro, ocupada", () => {
-  assert.equal(hasOtherAssignedUser([]), false);
-  assert.equal(hasOtherAssignedUser(undefined), false);
-  assert.equal(hasOtherAssignedUser([{ _id: "user-ana" }]), true);
-  assert.equal(hasOtherAssignedUser([{ _id: "user-ana" }], "otro-usuario"), true);
+test("assertAccessUrlFor validates entity and role without exclusive assignment checks", () => {
+  const assertion = sourceOfFunction(service, "export async function assertAccessUrlFor(");
+
+  assert.equal(/findAccessUrlById/.test(assertion), true, "must look up the selected URL");
+  assert.equal(/url\.isActive/.test(assertion), true, "must reject inactive URLs");
+  assert.equal(/url\.role !== role/.test(assertion), true, "must match the requested role");
+  assert.equal(/url\.entityId/.test(assertion), true, "must match the requested entity");
+  assert.equal(
+    /excludeUserId|assignedUsers|hasOtherAssignedUser|findUsersByAccessUrlId/.test(assertion),
+    false,
+    "sharing must not depend on how many users already use the URL",
+  );
 });
 
-test("al editar, la asignación propia no bloquea; compartir con otro, sí", () => {
-  const ana = { _id: "user-ana" };
-  assert.equal(hasOtherAssignedUser([ana], ana._id), false);
-  assert.equal(hasOtherAssignedUser([ana, { _id: "user-beto" }], ana._id), true);
+test("ensureAccessUrl uses the canonical lookup and conflict-safe insert", () => {
+  const ensure = sourceOfFunction(service, "export async function ensureAccessUrl(");
+
+  assert.equal(/findAccessUrlByEntityAndRole/.test(ensure), true, "must check the canonical row first");
+  assert.equal(/insertAccessUrlIfAbsent/.test(ensure), true, "must insert through the unique-key upsert");
+  assert.equal(/findEntityById/.test(ensure), true, "must validate the entity before creating");
+  assert.equal(/randomAccessSlug\(\)/.test(ensure), true, "must create a fresh slug");
+  assert.equal(/sealAccessContext\(/.test(ensure), true, "must seal the entity-role context");
+  assert.equal(/ApiError\.conflict/.test(service), true, "existing URLs should produce a conflict");
+  assert.equal(/code:\s*"access_url_exists"/.test(service), true, "conflict should have a stable code");
+  assert.equal(/existingUrl/.test(service), true, "conflict should include the canonical URL");
+  assert.equal(/isActive/.test(service), true, "conflict should expose the canonical URL's state");
 });
 
-// ── Cableado: el servicio es el punto único de validación ──────────────────
-
-test("assertAccessUrlFor rechaza una URL ya asignada a otro usuario (409)", () => {
-  const service = read("../services/accessUrl.service.js");
-  assert.match(service, /excludeUserId/);
-  assert.match(service, /findUsersByAccessUrlId/);
-  assert.match(service, /hasOtherAssignedUser\(assignedUsers, excludeUserId\)/);
-  assert.match(service, /ApiError\.conflict\("Esta URL de acceso ya está asignada a otro usuario"\)/);
+test("account URL edits no longer pass an exclusion identity", () => {
+  assert.equal(/excludeUserId\s*:/.test(read("../controllers/admin.controller.js")), false);
+  assert.equal(/excludeUserId\s*:/.test(read("../controllers/entityAdmin.controller.js")), false);
 });
 
-test("el repo lista TODOS los usuarios vinculados a una URL", () => {
-  const repo = read("../repositories/user.repo.js");
-  assert.match(repo, /export async function findUsersByAccessUrlId/);
-  assert.match(repo, /WHERE access_url_id = \$1/);
+test("the door context does not expose a user identity", () => {
+  const context = sourceOfFunction(service, "export async function getAccessUrlContext(");
+
+  assert.equal(/findUserByAccessUrlId|user\s*:/.test(context), false);
 });
 
-test("las ediciones pasan excludeUserId con la cuenta destino (conservar la propia)", () => {
-  const admin = read("../controllers/admin.controller.js");
-  assert.match(admin, /excludeUserId: target\._id/);
-  const entityAdmin = read("../controllers/entityAdmin.controller.js");
-  assert.match(entityAdmin, /excludeUserId: target\._id/);
+test("the obsolete per-user URL assignment helper is removed", () => {
+  assert.equal(existsSync(new URL("../utils/accessUrlAssignment.js", import.meta.url)), false);
 });

@@ -100,7 +100,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     nextRole === ROLES.SUPER;
   if (data.accessUrlId) {
     if (pairChanged || data.accessUrlId !== target.accessUrlId) {
-      await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId: nextEntityId, role: nextRole, excludeUserId: target._id });
+      await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId: nextEntityId, role: nextRole });
     }
   } else if (data.accessUrlId === null || pairChanged) {
     data.accessUrlId = null;
