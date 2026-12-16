@@ -109,10 +109,6 @@ export async function updateAccessUrl(id, { entityId, role, slug, context, isAct
   return mapUrl(rows[0]);
 }
 
-export async function deleteAccessUrl(id) {
-  await query(`DELETE FROM access_urls WHERE id = $1`, [id]);
-}
-
 /** Uso real de la URL: contador + última vez. Best-effort desde el resolver. */
 export async function registerUse(id) {
   await query(

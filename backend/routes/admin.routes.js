@@ -29,7 +29,6 @@ router.get("/access-urls", requireRole("super_admin"), admin.listAccessUrls);
 router.post("/access-urls", requireRole("super_admin"), admin.createAccessUrl);
 router.patch("/access-urls/:id", requireRole("super_admin"), admin.toggleAccessUrl);
 router.post("/access-urls/:id/regenerate", requireRole("super_admin"), admin.regenerateAccessUrl);
-router.delete("/access-urls/:id", requireRole("super_admin"), admin.deleteAccessUrl);
 
 router.get("/settings", requireRole("super_admin"), admin.getSettings);
 router.put("/settings", requireRole("super_admin"), admin.updateSettings);

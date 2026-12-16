@@ -46,6 +46,16 @@ test("account URL edits no longer pass an exclusion identity", () => {
   assert.equal(/excludeUserId\s*:/.test(read("../controllers/entityAdmin.controller.js")), false);
 });
 
+test("editing a user with an unchanged access URL does not revalidate its active state", () => {
+  const admin = read("../controllers/admin.controller.js");
+  const update = sourceOfFunction(admin, "export const updateUser =");
+
+  assert.ok(
+    /if \(pairChanged \|\| data\.accessUrlId !== target\.accessUrlId\) \{\s*await assertAccessUrlFor/.test(update),
+    "only changed URL/entity/role combinations should be validated",
+  );
+});
+
 test("the door context does not expose a user identity", () => {
   const context = sourceOfFunction(service, "export async function getAccessUrlContext(");
 

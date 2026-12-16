@@ -96,3 +96,9 @@ test("repository exposes entity-role lookup and atomic insert", () => {
   assert.match(repo, /export async function insertAccessUrlIfAbsent/);
   assert.match(repo, /ON CONFLICT \(entity_id, role\) DO NOTHING\s+RETURNING \*/);
 });
+
+test("repository does not expose access URL deletion", () => {
+  const repo = readFileSync(new URL("../repositories/accessUrl.repo.js", import.meta.url), "utf8");
+
+  assert.equal(/export async function deleteAccessUrl\s*\(/.test(repo), false);
+});

@@ -80,7 +80,7 @@ test("eliminar usuario captura el snapshot antes del DELETE (super y entidad)", 
   assert.ok(removeE.indexOf("userSnapshot(target)") < removeE.indexOf("deleteUser(target._id)"));
 });
 
-test("eliminar entidad/categoría/URL captura el nombre antes del DELETE", () => {
+test("eliminar entidad/categoría captura el nombre antes del DELETE", () => {
   const admin = read("../controllers/admin.controller.js");
   const delEntity = admin.slice(admin.indexOf("export const deleteEntity"), admin.indexOf("// ── Categorías"));
   assert.ok(delEntity.indexOf("findEntityById") < delEntity.indexOf("deleteEntity(req.params.id)"));
@@ -89,10 +89,6 @@ test("eliminar entidad/categoría/URL captura el nombre antes del DELETE", () =>
   const delCategory = admin.slice(admin.indexOf("export const deleteCategory"), admin.indexOf("// ── URLs de acceso"));
   assert.ok(delCategory.indexOf("SELECT * FROM form_categories") < delCategory.indexOf("DELETE FROM form_categories"));
   assert.match(delCategory, /\.\.\.categorySnapshot\(beforeRows\[0\]\)/);
-
-  const delUrl = admin.slice(admin.indexOf("export const deleteAccessUrl"), admin.indexOf("/**\n * Resolver público"));
-  assert.ok(delUrl.indexOf("findAccessUrlById") < delUrl.indexOf("deleteAccessUrl(req.params.id)"));
-  assert.match(delUrl, /accessUrlSnapshot\(before\)/);
 });
 
 test("crear usuario guarda nombre y correo en el detalle (localAuth y entityAdmin)", () => {

@@ -16,7 +16,7 @@ import { responsesToCsv } from "../utils/csv.js";
 import { countFormVisibility } from "../utils/formVisibilityCounts.js";
 import { normalizeAuditGroup } from "../utils/auditFilter.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
-import { getAccessUrlContext, assertAccessUrlFor } from "../services/accessUrl.service.js";
+import { getAccessUrlContext, assertAccessUrlFor, ensureAccessUrl } from "../services/accessUrl.service.js";
 import { isMailConfigured } from "../services/mail.service.js";
 import { resendWelcomeEmail } from "../services/welcome.service.js";
 import { sumPublicResponseCounts } from "../services/realtimeStats.js";
@@ -308,17 +308,9 @@ export const listAccessUrls = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: { urls, count: urls.length } });
 });
 
-async function buildAccessUrl({ entityId, role, createdBy }) {
-  const entity = await entityRepo.findEntityById(entityId);
-  if (!entity || !entity.isActive) throw ApiError.badRequest("Entidad no válida");
-  const slug = randomAccessSlug();
-  const context = sealAccessContext({ entityId: entity._id, entityCode: entity.code, role, slug });
-  return accessUrlRepo.createAccessUrl({ entityId: entity._id, role, slug, context, createdBy });
-}
-
 export const createAccessUrl = asyncHandler(async (req, res) => {
   const data = accessUrlSchema.parse(req.body);
-  const url = await buildAccessUrl({ ...data, createdBy: req.user._id });
+  const url = await ensureAccessUrl({ ...data, createdBy: req.user._id });
   await auditNow(req, "access_url.create", { entityType: "access_url", entityId: url._id, ...accessUrlSnapshot(url), role: data.role });
   sendSuccess(res, { statusCode: 201, message: "URL creada", data: { url } });
 });
@@ -352,14 +344,6 @@ export const regenerateAccessUrl = asyncHandler(async (req, res) => {
     newAccessUrlSlug: url.slug,
   });
   sendSuccess(res, { message: "Slug regenerado", data: { url } });
-});
-
-export const deleteAccessUrl = asyncHandler(async (req, res) => {
-  // Slug/entidad/rol ANTES de borrar: después solo quedaría el UUID.
-  const before = await accessUrlRepo.findAccessUrlById(req.params.id).catch(() => null);
-  await accessUrlRepo.deleteAccessUrl(req.params.id);
-  await auditNow(req, "access_url.delete", { entityType: "access_url", entityId: req.params.id, ...accessUrlSnapshot(before) });
-  sendSuccess(res, { message: "URL eliminada" });
 });
 
 /**
