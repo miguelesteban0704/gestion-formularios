@@ -159,6 +159,9 @@ CREATE TABLE access_urls (
 
 CREATE INDEX IF NOT EXISTS idx_access_urls_entity ON access_urls(entity_id, is_active);
 
+CREATE UNIQUE INDEX IF NOT EXISTS access_urls_entity_role_unique_idx
+  ON access_urls(entity_id, role);
+
 -- ── Auditoría ────────────────────────────────────────────────────────────────
 CREATE TABLE audit_logs (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch-path=./server.js --watch-path=./app.js --watch-path=./config --watch-path=./controllers --watch-path=./middleware --watch-path=./repositories --watch-path=./routes --watch-path=./services --watch-path=./utils --watch-path=./db server.js",
     "seed": "node utils/seed.js",
+    "test:access-url-canonical-db": "node --test qa/access-url-canonical-db.test.js",
     "test:mail": "node --test qa/mail-config.test.js qa/recovery-code-logging.test.js"
   },
   "keywords": [

@@ -394,6 +394,9 @@ async function migrate() {
     ON users(entity_id)
     WHERE role = 'entity_admin' AND entity_id IS NOT NULL
   `);
+
+  const { applyAccessUrlCanonicalMigration } = await import("../db/migrations/accessUrlCanonical.js");
+  await applyAccessUrlCanonicalMigration({ withTransaction });
 }
 
 export async function connectDB() {
