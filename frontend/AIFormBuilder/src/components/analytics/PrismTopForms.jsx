@@ -27,23 +27,29 @@ import "./PrismTopForms.css";
    history:[{date,count,peakHour}] }].
    ──────────────────────────────────────────────────────────────────────── */
 
-/* Paleta de referencia por nombre conocido (magenta→rosa, púrpura→índigo,
-   amatista→lavanda, naranja→ámbar, zafiro→azur, cian→teal). */
+/* Color primordial: #001EFE (azul brillante). light es una parada clara
+   para fondos/brillos y deep una parada oscura para profundidad/sombras. */
+const PRIMORDIAL = "#001EFE";
+const PRIMORDIAL_LIGHT = "#6b9cff";
+const PRIMORDIAL_DEEP = "#0015c2";
+
+/* Paleta de referencia por nombre conocido — todas las filas usan ahora el
+   mismo color primordial, sin distinción por título del formulario. */
 const REF_COLORS = [
-  { test: /newsletter/i, light: "#f0abfc", base: "#d946ef", deep: "#a21caf" },
-  { test: /restaurant/i, light: "#a5b4fc", base: "#8b5cf6", deep: "#4f46e5" },
-  { test: /feedback/i, light: "#c4b5fd", base: "#a78bfa", deep: "#7c3aed" },
-  { test: /research/i, light: "#fdba74", base: "#f97316", deep: "#c2410c" },
-  { test: /satisfaction/i, light: "#7dd3fc", base: "#3b82f6", deep: "#0369a1" },
-  { test: /conf|registr/i, light: "#67e8f9", base: "#22d3ee", deep: "#0d9488" },
+  { test: /newsletter/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { test: /restaurant/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { test: /feedback/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { test: /research/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { test: /satisfaction/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { test: /conf|registr/i, light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
 ];
 const FALLBACKS = [
-  { light: "#f0abfc", base: "#d946ef", deep: "#a21caf" },
-  { light: "#a5b4fc", base: "#8b5cf6", deep: "#4f46e5" },
-  { light: "#c4b5fd", base: "#a78bfa", deep: "#7c3aed" },
-  { light: "#fdba74", base: "#f97316", deep: "#c2410c" },
-  { light: "#7dd3fc", base: "#3b82f6", deep: "#0369a1" },
-  { light: "#67e8f9", base: "#22d3ee", deep: "#0d9488" },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
+  { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP },
 ];
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -329,7 +335,7 @@ export default function PrismTopForms({ data = [], total = 0, className, guestMo
                         style={{
                           height: `${hgt}px`,
                           ...(isPeak
-                            ? { background: "linear-gradient(180deg,#ffe29a,#ffb84d)", boxShadow: "0 0 10px rgba(255,197,88,0.85)" }
+                            ? { background: `linear-gradient(180deg, ${PRIMORDIAL_LIGHT}, ${PRIMORDIAL})`, boxShadow: `0 0 10px ${PRIMORDIAL}` }
                             : { background: `linear-gradient(180deg, ${active.pal.light}, ${active.pal.base})` }),
                         }}
                         title={`${h?.date ? dayMonthLabel(h.date, language) || h.date : ""}: ${c}`}

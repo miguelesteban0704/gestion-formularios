@@ -3,16 +3,26 @@ import { ChartCard } from "./ChartCard.jsx";
 import { PrismBars } from "./PrismBars.jsx";
 import { FluidTube } from "./FluidTube.jsx";
 import { cursorPointerProps } from "./cursorVars.js";
-import { PRISM_PALS } from "./PrismPalette.js";
 import { Tooltip } from "../ui/Tooltip.jsx";
 import { FIELD_DEFS } from "../../lib/fieldTypes.js";
 import { localizedStoredLabel } from "../../lib/i18n.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useTheme } from "../../hooks/useTheme.js";
 
-/* Paleta de «Sin responder» en el diseño del embudo: la pizarra de
-   PRISM_PALS, igual que las vistas del embudo y que PrismBars. */
-const MUTED_PAL = PRISM_PALS[PRISM_PALS.length - 1];
+/* Color primordial: #001EFE (azul brillante). light para fondos/brillos,
+   deep para profundidad/sombras. Se usa en TODO el desglose de preguntas. */
+const PRIMORDIAL = "#001EFE";
+const PRIMORDIAL_LIGHT = "#6b9cff";
+const PRIMORDIAL_DEEP = "#0015c2";
+const PRIMORDIAL_PAL = { light: PRIMORDIAL_LIGHT, base: PRIMORDIAL, deep: PRIMORDIAL_DEEP };
+
+/* «Sin responder» como fila neutra del desglose: tono claro del mismo
+   primordial para que no compita con las filas de datos. */
+const MUTED_PAL = { light: "#9db2ff", base: PRIMORDIAL, deep: PRIMORDIAL_DEEP };
+
+/* Paleta de un solo color primordial para PrismBars (desglose numérico):
+   todas las filas comparten el mismo color primordial. */
+const PRIMORDIAL_PALETTE = [PRIMORDIAL_PAL];
 
 /**
  * Renders the right visualization for one question's analytics.
@@ -202,6 +212,7 @@ function QuestionBody({ question }) {
           value: d.count,
           muted: d.isSkipped === true,
         }))}
+        palette={PRIMORDIAL_PALETTE}
       />
     </div>
   );
@@ -239,7 +250,7 @@ function ImportanciaBreakdown({ question, skipped = 0 }) {
     <div className={`pb-list fn-list qb-list ${isDark ? "pb-dark fn-dark" : "pb-light fn-light"}`}>
         {items.map((d, i) => {
           const isSkipped = d.isSkipped;
-          const pal = isSkipped ? MUTED_PAL : PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
+          const pal = isSkipped ? MUTED_PAL : PRIMORDIAL_PAL;
           const score = isSkipped
             ? null
             : d.averageScore != null
@@ -363,12 +374,12 @@ function LikertBreakdown({ question, skipped = 0 }) {
       <div className={`pb-list fn-list qb-list ${isDark ? "pb-dark fn-dark" : "pb-light fn-light"}`}>
         {items.map((d, i) => {
           const isSkipped = d.isSkipped;
-          const pal = isSkipped ? MUTED_PAL : PRISM_PALS[i % PRISM_PALS.length] || PRISM_PALS[0];
+          const pal = isSkipped ? MUTED_PAL : PRIMORDIAL_PAL;
           const score = !isSkipped && d.averageScore != null ? Number(d.averageScore) : null;
           const distribution = Array.isArray(d.distribution) ? d.distribution : [];
           const segments = distribution.map((seg) => ({
             pct: d.count > 0 ? (Number(seg.count) / d.count) * 100 : 0,
-            pal: PRISM_PALS[(Number(seg.value) - 1 + PRISM_PALS.length * 10) % PRISM_PALS.length] || PRISM_PALS[0],
+            pal: PRIMORDIAL_PAL,
           }));
           return (
             <div
@@ -455,7 +466,7 @@ function LikertBreakdown({ question, skipped = 0 }) {
       {columns.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
           {columns.map((column) => {
-            const segPal = PRISM_PALS[(Number(column.value) - 1 + PRISM_PALS.length * 10) % PRISM_PALS.length] || PRISM_PALS[0];
+            const segPal = PRIMORDIAL_PAL;
             return (
               <span key={column.value} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <span
