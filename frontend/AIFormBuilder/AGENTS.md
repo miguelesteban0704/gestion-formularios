@@ -1,5 +1,15 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-16 — URLs de acceso compartidas por entidad/rol y puerta sin identidad precargada
+
+**Modelo:** una URL canónica por entidad para `entity_admin` y otra para `form_creator`; todos los gestores de formularios de la entidad pueden asociarse a la misma URL. El selector muestra el número de cuentas vinculadas, sin impedir la selección por uso compartido. Las regeneraciones conservan la fila, rotan el slug y avisan que el cambio afecta a todos sus usuarios. No hay acción de borrado.
+
+**Cambio frontend:** `AccessUrlSelect.jsx` presenta uso compartido; `AccessUrls.jsx` permite crear/rotar las canónicas sin borrar; `EntityUsers.jsx` conserva URLs inactivas al editar, trata el conflicto `access_url_exists` y confirma la regeneración. `AccessLogin.jsx` inicia el identificador vacío, no consume identidad de la navegación/contexto y abre `RecoveryModal` sin `expectedEmail`; mantiene el ingreso de correo, `wrong_door` y el envío de `{ slug, ctx }`. `accessDoor.js` documenta la puerta por entidad/rol. La interfaz propia del portal super_admin no cambia.
+
+**Regresiones:** `qa/access-url-assignment.test.js`, `qa/access-url-shared.test.js` y `qa/new-user-login-identifier.test.js` (incluye que activación/portal super_admin aún pueden transportar y precargar su identidad).
+
+**Verificación y despliegue:** verificación final del plan en el registro raíz. **Es necesario reiniciar el backend** para ejecutar la migración canónica; después, recargar el frontend.
+
 ### 2026-12-15 — La columna Título de la tabla de la entidad usa el diseño de «Formularios publicados» (celda compartida)
 
 **Reporte del usuario:** aplicar a la tabla de formularios de la entidad (página de formularios del dashboard del gestor de entidad) el diseño bonito de la columna Título de la tabla «Formularios publicados» del super_admin. Al extraer la celda apareció en pantalla `shortId is not defined` y pidió arreglarlo.
@@ -4401,6 +4411,21 @@ const estilo = flex({ direction: "column", gap: 12 }); // objeto de estilo
 > Orden: **más reciente primero**. Cada entrada lleva fecha, archivos, qué cambió
 > y las puertas ejecutadas (ver §5).
 
+### 2026-12-17 — Plantillas al estilo del sitio con #001adb y la misma animación suave del filtro (incluida la destacada)
+
+**Objetivo (peticiones del usuario):** que `#001adb` predominara en todas las tarjetas, que la página de Plantillas dejara de verse «partida/sin estilos» y que el cambio entre sus 5 categorías —y la entrada/salida de la encuesta destacada— usara la misma animación suave con la que entran y salen los cards al moverse entre Publicados, Borradores, Favoritos y Archivados.
+
+**Causa raíz:** `Templates.jsx` ya tenía el marcado del diseño «Escaparate» (clases `tp-*`), pero no existía ninguna regla `.tp-*` en `index.css` ni en el historial: el markup estaba, la hoja de estilos no. Además, las tarjetas de métricas fijaban `--color-brand-600` y el acento por defecto seguía siendo cyan, así que el color pedido no gobernaba las superficies.
+
+**Cambio (solo frontend):**
+- `src/lib/accent.js` — `DEFAULT_ACCENT` y `MANAGED_ACCENT` pasan a `#001adb`, para que el acento por defecto y el forzado a gestores no introduzcan otro color.
+- `src/index.css` — `--color-brand-500: #001adb` y `--card-accent: var(--color-brand-500)`: todas las superficies `card-surface` siguen al color primordial. Se añaden los estilos `tp-*` que faltaban (hero, stats, toolbar/filtros/buscador, destacada, grid/tarjetas, ventana de preview, vacío, responsive y reduced-motion), con `--tp-accent: var(--color-brand-500)`; se retira el keyframe local `tp-in` para que no compita con la animación compartida.
+- `src/components/ui/Card.jsx` — `StatCard` usa `--card-accent: var(--color-brand-500)` en lugar de `--color-brand-600`.
+- `src/pages/Templates.jsx` — se conserva la lógica original (construcción, filtro, búsqueda, `applyTemplate` invitado/IDP y rutas) y todas las plantillas usan `BRAND = var(--color-brand-500)`. La rejilla **y la encuesta destacada** se renderizan con el mismo `FormsGrid`/`filterMotion` del filtro de formularios: fase de salida fundiéndose en su sitio, relevo a los 530 ms y entrada de 0,6 s escalonada, sin FLIP/`popLayout` ni solapes. La destacada entra y sale igual al cambiar de categoría o al buscar, en vez de montarse/desmontarse en seco.
+- `qa/templates-filter-animation.test.js` (nuevo, 4): comprueba que ambas superficies usan `FormsGrid`, que la destacada no se renderiza con el condicional antiguo, que no hay keyframes propios que compitan y que el acento sigue siendo la marca.
+
+**Verificación:** rojo antes (página sin estilos `tp-*`) · focalizado 8/8 (`templates-filter-animation` + `forms-filter-animation`) · `tsc` 0 · `oxlint` 0 en tocados · `build` 0 · `qa:brand` 0 conflictos semánticos (4 congelamientos: 1 preexistente en `HomeHeroSection.jsx` y 3 en `FieldPalette.jsx`, ajenos a este cambio; el script termina con 1 por los congelamientos) · `qa:routes` 124/2 (baseline). Sin cambios de backend; basta recargar el frontend.
+
 ### 2026-11-27 — Auditoría: botones «Reconectar» y «Ejecutar purga manual» con pressed-button-feedback
 
 **Objetivo (petición del usuario):** rediseñar los dos botones de cabecera de la página de Auditoría («Reconectar» y «Ejecutar purga manual») aplicando el skill `pressed-button-feedback`, para que cada uno tenga una respuesta física inmediata al presionar (táctil, profesional y corta).
@@ -6050,6 +6075,8 @@ Solo frontend. El correo a Mauricio se reenvió con el slug vigente.
 > para eso está «Reenviar correo».
 
 ### 2026-10-15 — Cada alta sale por su propia puerta (`/a/<slug>?token=`)
+
+> **Aclaración 2026-12-16:** «puerta propia» significa la URL canónica de la entidad y el rol, no una URL exclusiva por cuenta. Varios gestores de formularios de la misma entidad usan la misma puerta.
 
 **Objetivo (petición del usuario):** que el correo de alta (variante A) no mande a
 todos al portal fijo del super_admin, sino a la **puerta propia** del usuario.

@@ -5,6 +5,8 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const controller = read("../controllers/entityAdmin.controller.js");
 const routes = read("../routes/entityAdmin.routes.js");
+const registrationProbe = read("./entity-admin-registration-probe.js");
+const welcomeProbe = read("./welcome-mail-probe.js");
 
 function sourceOfFunction(source, functionStart) {
   const start = source.indexOf(functionStart);
@@ -45,4 +47,16 @@ test("entity-admin validates only newly selected access URLs", () => {
     update,
     /if \(data\.accessUrlId && data\.accessUrlId !== target\.accessUrlId\) \{\s*await assertAccessUrlFor/,
   );
+});
+
+test("the integration probes verify canonical creation, shared use and scoped regeneration", () => {
+  assert.match(welcomeProbe, /ensureAccessUrl/);
+  assert.match(welcomeProbe, /access_url_exists/);
+  assert.match(welcomeProbe, /sharedUser\.accessUrlId,\s*accessUrl\._id/);
+
+  assert.match(registrationProbe, /ensureAccessUrl/);
+  assert.match(registrationProbe, /\/entity-admin\/access-urls/);
+  assert.match(registrationProbe, /details\?\.code,\s*"access_url_exists"/);
+  assert.match(registrationProbe, /regeneratedEntityCreatorUrl\._id,\s*entityCreatorUrl\._id/);
+  assert.match(registrationProbe, /outsideScopeRegeneration\.status,\s*404/);
 });

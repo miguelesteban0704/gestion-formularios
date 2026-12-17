@@ -2,6 +2,22 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-16
+
+### URLs de acceso canónicas: una por entidad y rol, compartida entre gestores de formularios
+
+**Cambio (frontend + backend):** cada entidad tiene como máximo una URL `entity_admin` y una `form_creator`; varios gestores de formularios comparten la misma fila y conservan `users.access_url_id` como referencia no única. La migración consolida duplicados, reasigna usuarios y crea el índice único `(entity_id, role)` para entidades no nulas. Las altas usan `ensureAccessUrl` y devuelven `409 access_url_exists` con la URL existente; regenerar rota el slug/contexto en la misma fila. Se retiró el borrado de URL. El selector permite reutilizar URLs y muestra cuántas cuentas las comparten; la puerta de login no precarga ni revela identidad y recuperación usa el correo escrito.
+
+**Archivos clave:** `backend/db/migrations/accessUrlCanonical.js`, `backend/services/accessUrl.service.js`, `backend/repositories/accessUrl.repo.js`, controladores/rutas de administración, `frontend/AIFormBuilder/src/components/admin/AccessUrlSelect.jsx`, `src/pages/admin/AccessUrls.jsx`, `src/pages/entity-admin/EntityUsers.jsx`, `src/pages/AccessLogin.jsx` y `src/lib/accessDoor.js`.
+
+**Regresiones/probes:** `backend/qa/access-url-canonical-db.test.js`, `backend/qa/access-url-assignment.test.js`, `backend/qa/admin-access-url-routes.test.js`, `backend/qa/entity-admin-access-url-routes.test.js`, `backend/qa/new-user-username.test.js`, `backend/qa/welcome-mail-probe.js`, `backend/qa/entity-admin-registration-probe.js` y las pruebas frontend de URL compartida y login sin prefill.
+
+**Verificación:** backend focalizado 27/27; integración de migración en PostgreSQL aislado 2/2; probes de bienvenida y registro/alcance ejecutados contra DB y API locales desechables (URL canónica, `409 access_url_exists`, rotación en sitio y rechazo de regeneración fuera de entidad). El probe de correo se fijó a `127.0.0.1:1` y confirmó el fallo de entrega esperado; no se envió correo externo. Frontend focalizado 25/25; `node --check` OK; `tsc` 0; lint 0 errores (warnings existentes); build OK; `qa:brand` 0 conflictos semánticos (exit 1 por 4 congelamientos: 3 acentos de `FieldPalette` y 1 SVG de portada); `qa:routes` 124 comprobaciones, 2 fallos de baseline. No se conectó ni modificó la base de datos de la aplicación; no había autorización explícita para la verificación de rollout.
+
+**Rollout:** la migración corre al iniciar el backend. **Reiniciar el backend** para aplicarla; luego comprobar duplicados por entidad/rol, vínculos y asignaciones en el entorno objetivo con autorización explícita.
+
+> **Supersede:** la entrada «URLs de acceso: pastilla “Asignado/Sin asignar” y bloqueo de las ocupadas en Nuevo usuario» describía el modelo anterior exclusivo por usuario. El badge/bloqueo ya no aplica; las URLs canónicas sí se comparten.
+
 ## Registro de cambios — 2026-12-15
 
 ### La columna Título de la tabla de la entidad usa el diseño de «Formularios publicados»
@@ -296,6 +312,8 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ### Usuario nuevo: «Credenciales inválidas» constantes tras guardar la contraseña (escribía su nombre; la cuenta no tiene username)
 
+> **Supersedida 2026-12-16 en la puerta compartida:** el identificador de login ya no se precarga desde la URL/contexto; cada persona escribe su correo o username. El portal personal del super_admin conserva su precarga.
+
 **Reporte:** tras guardar la contraseña en «Establecer contraseña» y redirigir a Acceso, el toast «Credenciales inválidas» salía constantemente pese a escribir la contraseña correcta (usuario «mike», recién creado).
 
 **Causa raíz (confirmada en BD):** la cuenta nació sin `username` (el modal de alta no muestra ese campo —solo aparece al editar—, así que `username = NULL`) y el único identificador válido es el correo: `findUserWithSecret` busca por `LOWER(email)`/`LOWER(username)`, nunca por el nombre visible. Escribiendo «mike» no se encuentra ninguna cuenta y el backend responde el mismo «Credenciales inválidas» **sin** registrar intento fallido ni bloquear nunca — por eso salía constantemente. Verificado en la BD: `password_set_at` = 17:43 (la contraseña SÍ quedó guardada), `failed_login_attempts = 0`, cero auditorías `auth.local.failed` ese día y `findUserWithSecret('mike') → null`, `findUserWithSecret('miguel.gomez28903@gmail.com') → la cuenta`.
@@ -377,6 +395,8 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 **Verificación:** rojo antes del cambio · focalizado 11/11 (`admin-register-password` + `access-url-assignment`) · `node --check` 0 en tocados. Compatibilidad: quien sí envíe `password` explícita conserva el comportamiento anterior. **Hay que reiniciar el backend** para cargar el arreglo.
 
 ### URLs de acceso: pastilla «Asignado/Sin asignar» y bloqueo de las ocupadas en Nuevo usuario
+
+> **Supersedida 2026-12-16:** la URL no es exclusiva de una cuenta. Es canónica por entidad/rol y se comparte; no se bloquea por contar con usuarios asignados. Véase el registro de URLs canónicas al inicio.
 
 **Reporte:** «cada URL de acceso es única para cada usuario»: en el modal «Nuevo usuario», al elegir entidad y desplegar sus URLs, las ya asignadas a otros usuarios deben llevar un badge moderno (el diseño de la tabla de usuarios para el Estado) en rojo de la paleta con el texto «Asignado», y las libres «Sin asignar»; al intentar usar una asignada, cursor `not-allowed` con el tooltip moderno explicando que no se puede porque ya pertenece a otro usuario.
 

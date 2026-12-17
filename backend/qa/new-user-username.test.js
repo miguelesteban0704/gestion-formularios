@@ -5,7 +5,6 @@ import { deriveUsernameBase, uniqueUsernameCandidate } from "../utils/username.j
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const userRepo = read("../repositories/user.repo.js");
-const accessUrlService = read("../services/accessUrl.service.js");
 
 // El campo de acceso es «Correo o usuario»: el login ya aceptaba ambos
 // (`findUserWithSecret` busca por email O por username), pero una cuenta
@@ -40,7 +39,3 @@ test("el login acepta correo O usuario (la búsqueda cubre ambos)", () => {
   );
 });
 
-test("el contexto de la puerta compartida no expone la identidad de una cuenta", () => {
-  const context = accessUrlService.slice(accessUrlService.indexOf("export async function getAccessUrlContext("));
-  assert.equal(/findUserByAccessUrlId|user\s*:/.test(context), false);
-});

@@ -95,6 +95,7 @@ test("repository exposes entity-role lookup and atomic insert", () => {
   assert.match(repo, /u\.entity_id = \$1 AND u\.role = \$2/);
   assert.match(repo, /export async function insertAccessUrlIfAbsent/);
   assert.match(repo, /ON CONFLICT \(entity_id, role\) DO NOTHING\s+RETURNING \*/);
+  assert.doesNotMatch(repo, /lo normal es una sola/i);
 });
 
 test("repository does not expose access URL deletion", () => {

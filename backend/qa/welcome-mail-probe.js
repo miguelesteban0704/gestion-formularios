@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { connectDB, pool, query } from "../config/db.js";
-import * as accessUrlRepo from "../repositories/accessUrl.repo.js";
 import * as userRepo from "../repositories/user.repo.js";
 import * as settingsRepo from "../repositories/settings.repo.js";
 import { hashPassword, generateTempPassword } from "../utils/password.js";
 import { env } from "../config/env.js";
-import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
+import { ensureAccessUrl } from "../services/accessUrl.service.js";
 import {
   isCredentialVariant,
   activationTtlMinutes,
@@ -28,10 +27,8 @@ const createEntity = async (suffix) => {
   return { id: rows[0].id, code };
 };
 
-const createAccessUrl = async ({ entityId, entityCode, role }) => {
-  const slug = randomAccessSlug();
-  const context = sealAccessContext({ entityId, entityCode, role, slug });
-  const url = await accessUrlRepo.createAccessUrl({ entityId, role, slug, context });
+const createAccessUrl = async ({ entityId, role }) => {
+  const url = await ensureAccessUrl({ entityId, role });
   accessUrlIds.push(url._id);
   return url;
 };
@@ -82,16 +79,23 @@ try {
     "La variante debe seguir MAIL_SEND_CREDENTIALS",
   );
 
-  // 3. Fixture: entidad + URL de acceso + usuario con URL asociada.
+  // 3. Fixture: una URL canónica compartida por dos cuentas creadoras.
   // QA_MAIL_TO permite dirigir el envío real (p.ej. Gmail SMTP) a un buzón
   // concreto; por defecto usa una dirección no entregable de prueba.
   const mailTo = process.env.QA_MAIL_TO || `qa-${crypto.randomUUID()}@example.invalid`;
   const entity = await createEntity("active");
-  const accessUrl = await createAccessUrl({
-    entityId: entity.id,
-    entityCode: entity.code,
-    role: "form_creator",
-  });
+  const accessUrl = await createAccessUrl({ entityId: entity.id, role: "form_creator" });
+  let duplicateError;
+  try {
+    await ensureAccessUrl({ entityId: entity.id, role: "form_creator" });
+  } catch (error) {
+    duplicateError = error;
+  }
+  assert.equal(duplicateError?.statusCode, 409, "La segunda creación debe devolver conflicto");
+  assert.equal(duplicateError?.details?.code, "access_url_exists");
+  assert.equal(duplicateError?.details?.existingUrl?._id, accessUrl._id);
+  assert.equal(duplicateError?.details?.isActive, true);
+
   const user = await createUser({
     role: "form_creator",
     email: mailTo,
@@ -99,6 +103,14 @@ try {
     accessUrlId: accessUrl._id,
     passwordHash: await hashPassword("test-password-123"),
   });
+  const sharedUser = await createUser({
+    role: "form_creator",
+    email: `qa-${crypto.randomUUID()}@example.invalid`,
+    entityId: entity.id,
+    accessUrlId: accessUrl._id,
+    passwordHash: await hashPassword("test-password-123"),
+  });
+  assert.equal(sharedUser.accessUrlId, accessUrl._id, "Varias cuentas creadoras deben compartir la URL canónica");
   assert.equal(user.mustChangePassword, false, "Un alta normal no debe marcar cambio forzado");
 
   // 4. setTemporaryPassword marca el cambio forzado y la caducidad.

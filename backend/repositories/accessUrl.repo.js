@@ -25,10 +25,9 @@ const SELECT = `SELECT u.*, e.name AS entity_name, e.code AS entity_code
   FROM access_urls u LEFT JOIN entities e ON e.id = u.entity_id`;
 
 /**
- * Usuario(s) vinculado(s) a la URL: `users.access_url_id` es un LEFT JOIN
- * agregado (una URL creador podría compartirse entre varias cuentas, aunque
- * lo normal es una sola). El resto de consultas (`find*`) no lo traen: el
- * agregado solo interesa al listado del panel.
+ * Usuarios vinculados a la URL: `users.access_url_id` puede asociar varias
+ * cuentas creadoras a la misma URL. El agregado solo interesa al listado del
+ * panel; el resto de consultas (`find*`) no lo trae.
  */
 const SELECT_LIST = `SELECT u.*, e.name AS entity_name, e.code AS entity_code,
   COALESCE(

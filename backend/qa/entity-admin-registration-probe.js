@@ -4,6 +4,7 @@ import { connectDB, pool, query } from "../config/db.js";
 import * as accessUrlRepo from "../repositories/accessUrl.repo.js";
 import * as userRepo from "../repositories/user.repo.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
+import { ensureAccessUrl } from "../services/accessUrl.service.js";
 
 import * as sessionRepo from "../repositories/session.repo.js";
 import { generateJti, getTokenExpiryDate, signToken } from "../utils/token.js";
@@ -33,12 +34,9 @@ const createAdmin = async (entityId, suffix) => {
 };
 
 const createAccessUrl = async ({ entityId, role }) => {
-  const { rows } = await query(`SELECT code FROM entities WHERE id = $1`, [entityId]);
-  const slug = randomAccessSlug();
-  const context = sealAccessContext({ entityId, entityCode: rows[0].code, role, slug });
-  const url = await accessUrlRepo.createAccessUrl({ entityId, role, slug, context });
+  const url = await ensureAccessUrl({ entityId, role });
   accessUrlIds.push(url._id);
-  return { ...url, context };
+  return url;
 };
 
 const registrationPayload = (entityId, suffix) => ({
@@ -86,6 +84,42 @@ try {
   assert.equal(registered.data.user.role, "entity_admin", "El rol debe venir del contexto cifrado, no del body");
   assert.equal(registered.data.user.entityId, firstEntity, "La entidad debe venir del contexto cifrado, no del body");
   assert.ok(registered.data.token, "El registro debe devolver el token de inicio de sesión");
+  const entityAdminHeaders = {
+    authorization: `Bearer ${registered.data.token}`,
+    "content-type": "application/json",
+  };
+
+  const entityCreatorCreate = await fetch(`${API}/entity-admin/access-urls`, {
+    method: "POST",
+    headers: entityAdminHeaders,
+  });
+  assert.equal(entityCreatorCreate.status, 201, "El administrador debe crear la URL canónica de creador de su entidad");
+  const entityCreatorUrl = (await entityCreatorCreate.json()).data.url;
+  accessUrlIds.push(entityCreatorUrl._id);
+  const duplicateEntityCreatorCreate = await fetch(`${API}/entity-admin/access-urls`, {
+    method: "POST",
+    headers: entityAdminHeaders,
+  });
+  assert.equal(duplicateEntityCreatorCreate.status, 409, "La segunda URL canónica de creador debe conflictuar");
+  const duplicateEntityCreatorBody = await duplicateEntityCreatorCreate.json();
+  assert.equal(duplicateEntityCreatorBody.details?.code, "access_url_exists");
+  assert.equal(duplicateEntityCreatorBody.details?.existingUrl?._id, entityCreatorUrl._id);
+
+  const entityAdminRegeneration = await fetch(
+    `${API}/entity-admin/access-urls/${entityCreatorUrl._id}/regenerate`,
+    { method: "POST", headers: entityAdminHeaders },
+  );
+  assert.equal(entityAdminRegeneration.status, 200, "La regeneración de entidad debe funcionar en su propio scope");
+  const regeneratedEntityCreatorUrl = (await entityAdminRegeneration.json()).data.url;
+  assert.equal(regeneratedEntityCreatorUrl._id, entityCreatorUrl._id, "La regeneración debe conservar la fila canónica");
+  assert.notEqual(regeneratedEntityCreatorUrl.slug, entityCreatorUrl.slug, "La regeneración debe rotar el slug");
+
+  const outsideScopeRegeneration = await fetch(
+    `${API}/entity-admin/access-urls/${creatorUrl._id}/regenerate`,
+    { method: "POST", headers: entityAdminHeaders },
+  );
+  assert.equal(outsideScopeRegeneration.status, 404, "La regeneración debe forzar el scope de entidad y rol");
+
   const { rows: sessionRows } = await query(
     `SELECT COUNT(*)::int AS active_sessions FROM user_sessions WHERE user_id = $1 AND is_active = true`,
     [registered.data.user._id],
@@ -190,6 +224,19 @@ try {
     authorization: `Bearer ${superAdminToken}`,
     "content-type": "application/json",
   };
+
+  const adminRegeneration = await fetch(
+    `${API}/admin/access-urls/${entityAdminUrl._id}/regenerate`,
+    { method: "POST", headers: superAdminHeaders },
+  );
+  assert.equal(adminRegeneration.status, 200, "Super_admin debe poder regenerar el URL canónico");
+  const regeneratedAdminUrl = (await adminRegeneration.json()).data.url;
+  assert.equal(regeneratedAdminUrl._id, entityAdminUrl._id, "Super_admin debe regenerar la fila en sitio");
+  assert.notEqual(regeneratedAdminUrl.slug, entityAdminUrl.slug, "Super_admin debe rotar el slug");
+  const oldAdminDoor = await fetch(
+    `${API}/access/${entityAdminUrl.slug}?ctx=${encodeURIComponent(entityAdminUrl.context)}`,
+  );
+  assert.equal(oldAdminDoor.status, 404, "El slug previo debe quedar revocado tras la regeneración");
 
   const duplicateManagedCreate = await fetch(`${API}/auth/local/register`, {
     method: "POST",
