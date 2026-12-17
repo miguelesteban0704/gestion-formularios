@@ -3,11 +3,10 @@ import { accessLoginPath } from "./routes.js";
 /**
  * Puerta de acceso (`/a/<slug>`) que usó cada rol gestionado para entrar.
  *
- * El administrador de entidad y el creador entran con credenciales LOCALES por
- * su enlace `/a/<slug>` —no por el proveedor de identidad—, así que al cerrar
- * sesión no tiene sentido devolverlos al cierre del IDP (no tienen sesión
- * allí): se les devuelve a su propia puerta. El slug se recuerda por rol porque
- * cada uno tiene la suya y así el retorno es exacto aunque haya varias sesiones.
+ * El administrador de entidad y los creadores entran con credenciales LOCALES
+ * por el enlace `/a/<slug>` —no por el proveedor de identidad—. La URL es
+ * compartida por entidad y rol; al cerrar sesión se vuelve a la puerta usada
+ * más recientemente para ese rol.
  *
  * Se guarda en `localStorage` (igual que la sesión) para sobrevivir a la
  * recarga que provoca el propio cierre de sesión.

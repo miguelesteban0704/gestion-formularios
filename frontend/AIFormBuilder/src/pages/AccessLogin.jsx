@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Mail, KeyRound, UserRound, UserPlus, AlertCircle, UserCheck, ArrowLeft, ScrollText, ShieldAlert } from "lucide-react";
 import { accessApi, localAuthApi, adminApi } from "../services/index.js";
@@ -43,13 +43,6 @@ function notifyAuthSceneSubmit(submitting) {
 export default function AccessLogin() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-  /* Correo de la cuenta cuando se llega desde «Establecer contraseña»
-     (`localReset` lo devuelve y la página de activación lo pasa en el state):
-     precarga el identificador para que la persona solo teclee la contraseña. */
-  const navIdentifier =
-    (typeof location.state?.username === "string" ? location.state.username : "") ||
-    (typeof location.state?.email === "string" ? location.state.email : "");
   const { language, t } = useLanguage();
   const rt = useRoleT();
   const { loginLocal, restoreWithToken } = useAuth();
@@ -58,15 +51,12 @@ export default function AccessLogin() {
   const resetToken = new URLSearchParams(window.location.search).get("token");
   const ctxParam = new URLSearchParams(window.location.search).get("ctx");
   const [mode, setMode] = useState(resetToken ? "reset" : "login");
-  const [identifier, setIdentifier] = useState(() => (navIdentifier || ""));
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [registration, setRegistration] = useState({ name: "", email: "", username: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const registrationAvailable = ctx?.registrationAvailable;
-  // Estado para el email esperado del usuario asociado a esta URL de acceso
-  const [expectedRecoveryEmail, setExpectedRecoveryEmail] = useState("");
-
   // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
   const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
@@ -92,17 +82,6 @@ export default function AccessLogin() {
           return;
         }
         setCtx(data);
-        // Guardar el email real del usuario asociado a esta puerta de acceso
-        // para validar que el correo escrito en el RecoveryModal sea exactamente ese
-        if (data?.user?.email) {
-          setExpectedRecoveryEmail(data.user.email);
-          /* Esta puerta es personal (URL asignada a una sola cuenta): su
-             usuario (o, si no tuviera, su correo) precarga el campo. El acceso
-             acepta correo O usuario —el campo es editable y vale cualquiera
-             de los dos—; precargar evita teclear el identificador equivocado
-             («Credenciales inválidas» para siempre). */
-          setIdentifier((prev) => prev || data.user.username || data.user.email);
-        }
         if (!resetToken) {
           setMode(data.registrationAvailable && data.role === "entity_admin" ? "register" : "login");
         }
@@ -444,7 +423,6 @@ export default function AccessLogin() {
       open={recoveryOpen}
       onClose={() => setRecoveryOpen(false)}
       onBack={() => setRecoveryOpen(false)}
-      expectedEmail={expectedRecoveryEmail}
     />
 
     {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}

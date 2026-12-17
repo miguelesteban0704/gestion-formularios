@@ -4,57 +4,64 @@ import test from "node:test";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const accessLogin = read("../src/pages/AccessLogin.jsx");
+const accessDoor = read("../src/lib/accessDoor.js");
 const activar = read("../src/pages/Activar.jsx");
 const localLogin = read("../src/pages/LocalLogin.jsx");
 const usersPage = read("../src/pages/admin/Users.jsx");
+const recoveryModal = read("../src/components/auth/RecoveryModal.jsx");
+const services = read("../src/services/index.js");
 
-// El campo de acceso es «Correo o usuario»: acepta AMBOS identificadores.
-// Históricamente una cuenta nueva nacía SIN username (el modal de alta del
-// super_admin ocultaba el campo), así que solo funcionaba el correo y escribir
-// el usuario devolvía «Credenciales inválidas» para siempre. Ahora toda cuenta
-// nace CON usuario (el tecleado al crearla o uno derivado del correo en el
-// backend) y la puerta —personal, de una sola cuenta— precarga el identificador
-// con su usuario (o su correo si no tuviera): el campo sigue siendo editable
-// y vale cualquiera de los dos.
-test("la puerta de acceso precarga el identificador con el usuario del usuario asignado (o su correo)", () => {
-  assert.match(
-    accessLogin,
-    /setIdentifier\(\(prev\) => prev \|\| data\.user\.username \|\| data\.user\.email\)/,
-    "al resolver la puerta, el identifier se precarga con usuario∘correo si está vacío",
-  );
+function sourceBlock(source, start, end) {
+  const startIndex = source.indexOf(start);
+  assert.notEqual(startIndex, -1, `${start} should exist`);
+  const endIndex = source.indexOf(end, startIndex + start.length);
+  assert.notEqual(endIndex, -1, `${end} should follow ${start}`);
+  return source.slice(startIndex, endIndex);
+}
+
+test("the shared access door never prefills a user's identifier", () => {
+  assert.doesNotMatch(accessLogin, /location\.state\?\.(?:username|email)|navIdentifier|expectedRecoveryEmail|data\?\.user\?\.email|data\.user\.username/);
+  assert.doesNotMatch(accessLogin, /puerta es personal|puerta personal/);
+  assert.match(accessLogin, /const \[identifier, setIdentifier\] = useState\(""\)/);
+
+  const resolve = sourceBlock(accessLogin, ".then((data) => {", ".catch((err) => {");
+  assert.doesNotMatch(resolve, /setIdentifier/);
 });
 
-test("el modal de alta del super_admin muestra el campo Usuario también al crear (la contraseña sigue solo al editar)", () => {
+test("login and recovery retain the typed account identifier and door context", () => {
+  assert.match(accessLogin, /loginLocal\(identifier,\s*password,\s*\{\s*slug,\s*ctx:\s*ctxParam\s*\}\)/);
+  const recovery = sourceBlock(accessLogin, "<RecoveryModal", "/>");
+  assert.doesNotMatch(recovery, /expectedEmail/);
+  assert.match(recoveryModal, /id="recovery-email"/);
+  assert.match(recoveryModal, /localAuthApi\.forgot\(email\)/);
+  assert.match(services, /forgot: \(email\) =>\s*api\.post\("\/auth\/local\/forgot", \{ email \}/);
+});
+
+test("the access door is scoped to an entity and role rather than one account", () => {
+  assert.match(accessDoor, /compartida por entidad y rol/i);
+  assert.doesNotMatch(accessDoor, /puerta personal|su propia puerta/i);
+});
+
+test("the super-admin create form still exposes username while the password stays edit-only", () => {
   assert.match(
     usersPage,
     /<AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">\s*<AdminInput\s+id="adm-user-username"/,
-    "el grupo de campos se pinta siempre y el primero es Usuario",
   );
   assert.match(
     usersPage,
     /\{!isCreate && \(\s*<AdminInput\s+id="adm-user-password"/,
-    "solo la contraseña queda limitada a la edición",
   );
 });
 
-test("tras «Establecer contraseña», el usuario y el correo de la cuenta viajan a la puerta y la precargan", () => {
+test("activation may pass account identity to the personal super-admin portal, not the shared door", () => {
   assert.match(
     activar,
     /state: data\?\.email \|\| data\?\.username \? \{ email: data\.email, username: data\.username \} : undefined/,
-    "Activar pasa email y username devueltos por localReset en el state de la navegación",
   );
-  assert.match(accessLogin, /location\.state\?\.username/);
   assert.match(localLogin, /location\.state\?\.username/);
-});
-
-test("la puerta precarga también desde el state (llegada directa de la activación), usuario primero", () => {
-  assert.match(accessLogin, /useState\(\(\) => \(navIdentifier \|\| ""\)\)/);
   assert.match(localLogin, /useState\(\(\) => \(navIdentifier \|\| ""\)\)/);
 });
 
-test("el portal del super_admin precarga su correo configurado al cargarlo", () => {
-  assert.match(
-    localLogin,
-    /setIdentifier\(\(prev\) => prev \|\| \(data\?\.email \|\| ""\)\)/,
-  );
+test("the super-admin portal still prefills its configured email", () => {
+  assert.match(localLogin, /setIdentifier\(\(prev\) => prev \|\| \(data\?\.email \|\| ""\)\)/);
 });
