@@ -113,7 +113,6 @@ export interface AdminApi {
   createAccessUrl(payload: ApiValue): Promise<ApiValue>;
   toggleAccessUrl(id: string, isActive: boolean): Promise<ApiValue>;
   regenerateAccessUrl(id: string): Promise<ApiValue>;
-  deleteAccessUrl(id: string): Promise<ApiValue>;
   audit(params?: ApiParams): Promise<ApiValue>;
   publicForms(params?: ApiParams): Promise<ApiValue>;
   publicStats(params?: ApiParams): Promise<ApiValue>;
@@ -132,6 +131,7 @@ export interface EntityAdminApi {
   formStats(id: string): Promise<ApiValue>;
   accessUrls(params?: ApiParams): Promise<ApiValue>;
   createAccessUrl(): Promise<ApiValue>;
+  regenerateAccessUrl(id: string): Promise<ApiValue>;
   entityStats(): Promise<ApiValue>;
 }
 

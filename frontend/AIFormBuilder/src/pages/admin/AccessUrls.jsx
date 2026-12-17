@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { copyText } from "../../lib/clipboard.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,7 +16,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  Trash2,
   UserRound,
   UserShield,
 } from "lucide-react";
@@ -40,7 +39,6 @@ import {
   StatTile,
   useConfirm,
   notifySaved,
-  notifyDeleted,
   notifyError,
 } from "../../components/admin/AdminKit.jsx";
 import {
@@ -86,7 +84,7 @@ function assignedText(url) {
   return list.map((a) => a.name || a.email).filter(Boolean).join(", ");
 }
 
-/** CRUD de URLs de acceso por entidad y rol (slug aleatorio + contexto cifrado). */
+/** Gestión de URLs canónicas de acceso por entidad y rol. */
 export default function AccessUrls() {
   const rt = useRoleT();
   const { confirm } = useConfirm();
@@ -109,13 +107,15 @@ export default function AccessUrls() {
     mode: "onChange",
   });
 
-  const load = () =>
-    adminApi.accessUrls({ entityId, role }).then((d) => setUrls(d.urls)).catch((e) => notifyError(e));
+  const load = useCallback(
+    () => adminApi.accessUrls({ entityId, role }).then((d) => setUrls(d.urls)).catch((e) => notifyError(e)),
+    [entityId, role],
+  );
 
   useEffect(() => {
     adminApi.entities({}).then((d) => setEntities(d.entities)).catch(() => {});
   }, []);
-  useEffect(() => { load(); }, [entityId, role]);
+  useEffect(() => { load(); }, [load]);
 
   useSpotlightHotkey(spotlightOpen, setSpotlightOpen);
 
@@ -149,6 +149,16 @@ export default function AccessUrls() {
       reset({ entityId: "", role: "entity_admin" });
       load();
     } catch (err) {
+      if (err?.details?.code === "access_url_exists" && err.details.existingUrl) {
+        const existingUrl = err.details.existingUrl;
+        setEntityId(existingUrl.entityId || values.entityId);
+        setRole(existingUrl.role || values.role);
+        setQuery(existingUrl.slug || "");
+        setModal(false);
+        reset({ entityId: "", role: "entity_admin" });
+        notifyError(new Error(rt("accessUrlExists", existingUrl.isActive)));
+        return;
+      }
       notifyError(err);
     } finally {
       setBusy(false);
@@ -167,29 +177,13 @@ export default function AccessUrls() {
 
   const regen = async (u) => {
     const ok = await confirm({
-      title: "Regenerar el enlace",
-      description: `Se emitirá un slug nuevo para ${u.entityName || "esta entidad"}.`,
-      confirmText: "Regenerar",
+      title: rt("regenerate"),
+      description: rt("accessUrlRegenerateWarn"),
+      confirmText: rt("regenerate"),
       icon: RefreshCw,
-      detail: ["El enlace anterior deja de funcionar de inmediato y no puede recuperarse."],
       onConfirm: async () => {
         await adminApi.regenerateAccessUrl(u._id);
-        notifySaved("Slug regenerado");
-        load();
-      },
-    });
-    if (!ok) return;
-  };
-
-  const remove = async (u) => {
-    const ok = await confirm({
-      title: "Eliminar esta URL de acceso",
-      description: `El enlace de ${u.entityName || "esta entidad"} dejará de abrir el panel.`,
-      confirmText: "Eliminar URL",
-      detail: ["Si la URL estaba repartida, quien la guarde verá un error al entrar."],
-      onConfirm: async () => {
-        await adminApi.deleteAccessUrl(u._id);
-        notifyDeleted("URL de acceso");
+        notifySaved(rt("regenerate"));
         load();
       },
     });
@@ -361,6 +355,7 @@ export default function AccessUrls() {
               lastUsedLabel={rt("lastUsed")}
               assignedLabel={rt("assignedUser")}
               unassignedLabel={rt("unassignedUser")}
+              sharedLabel={(count) => rt("accessUrlShared", count)}
               actions={[
                 {
                   id: "copy",
@@ -383,13 +378,6 @@ export default function AccessUrls() {
                     ? <Check className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                     : <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
                   onClick: () => toggle(u),
-                },
-                {
-                  id: "delete",
-                  label: "Eliminar URL",
-                  icon: <Trash2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
-                  danger: true,
-                  onClick: () => remove(u),
                 },
               ]}
             />
@@ -480,10 +468,12 @@ function AccessUrlRow({
   lastUsedLabel,
   assignedLabel,
   unassignedLabel,
+  sharedLabel,
   actions,
 }) {
   const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "-");
   const assigned = assignedText(url);
+  const sharedUsers = Array.isArray(url?.assignedUsers) ? url.assignedUsers.length : 0;
 
   return (
     <RowShell id={`url-${url._id || index}`} index={index} density={density}>
@@ -496,8 +486,8 @@ function AccessUrlRow({
             <IconPill icon={Building2} title="Entidad">
               {url.entityName || "-"}
             </IconPill>
-            <IconPill icon={UserRound} title={assignedLabel}>
-              {assigned || <span className="text-muted">{unassignedLabel}</span>}
+            <IconPill icon={UserRound} title={assigned || assignedLabel}>
+              {sharedUsers ? sharedLabel(sharedUsers) : <span className="text-muted">{unassignedLabel}</span>}
             </IconPill>
           </MetaLine>
         </div>

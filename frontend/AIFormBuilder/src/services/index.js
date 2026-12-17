@@ -165,7 +165,6 @@ export const adminApi = {
   createAccessUrl: (payload) => api.post("/admin/access-urls", payload).then((r) => r.data.data.url),
   toggleAccessUrl: (id, isActive) => api.patch(`/admin/access-urls/${id}`, { isActive }).then((r) => r.data.data.url),
   regenerateAccessUrl: (id) => api.post(`/admin/access-urls/${id}/regenerate`).then((r) => r.data.data.url),
-  deleteAccessUrl: (id) => api.delete(`/admin/access-urls/${id}`).then((r) => r.data),
   audit: (params) => api.get("/admin/audit", { params }).then((r) => r.data.data),
   auditRetention: () => api.get("/admin/audit/retention").then((r) => r.data.data),
   auditRetentionPurge: () => api.post("/admin/audit/retention/purge").then((r) => r.data.data),
@@ -188,10 +187,10 @@ export const entityAdminApi = {
   forms: (params) => api.get("/entity-admin/forms", { params }).then((r) => r.data.data),
   formStats: (id) => api.get(`/entity-admin/forms/${id}/stats`).then((r) => r.data.data.analytics),
   accessUrls: (params) => api.get("/entity-admin/access-urls", { params }).then((r) => r.data.data),
-  /* Genera (siempre dentro de SU entidad y del rol `form_creator`) una URL de
-     acceso nueva: slug aleatorio + sello. El alta del creador la puede usar
-     recién creada. */
+  /* Obtiene o crea la URL canónica de creadores de SU entidad. */
   createAccessUrl: () => api.post("/entity-admin/access-urls").then((r) => r.data.data.url),
+  regenerateAccessUrl: (id) =>
+    api.post(`/entity-admin/access-urls/${id}/regenerate`).then((r) => r.data.data.url),
   /* Agregado de la entidad: ya existe como `GET /api/admin/entity-stats`
      (registrado para entity_admin); es la fuente de la página de Estadísticas. */
   entityStats: () => api.get("/admin/entity-stats").then((r) => r.data.data),

@@ -174,7 +174,10 @@ const STRINGS = {
     accessUrlAssigned: "Assigned",
     accessUrlUnassigned: "Unassigned",
     accessUrlShared: (count) => count === 1 ? "Used by 1 account" : `Shared by ${count} accounts`,
-    accessUrlExists: "An access URL already exists for this entity and role.",
+    accessUrlExists: (isActive) =>
+      isActive
+        ? "An access URL already exists for this entity and role. Use the existing row."
+        : "This access URL exists but is inactive. Ask a super admin to reactivate it.",
     accessUrlRegenerateWarn: "Regenerating this URL invalidates the current link for every user who shares it.",
     searchEntities: "Search entities…",
     noResults: "No results",
@@ -481,7 +484,10 @@ const STRINGS = {
     accessUrlAssigned: "Asignado",
     accessUrlUnassigned: "Sin asignar",
     accessUrlShared: (count) => count === 1 ? "La usa 1 cuenta" : `Compartida por ${count} cuentas`,
-    accessUrlExists: "Ya existe una URL de acceso para esta entidad y este rol.",
+    accessUrlExists: (isActive) =>
+      isActive
+        ? "Ya existe una URL de acceso para esta entidad y este rol. Usa la fila existente."
+        : "Esta URL de acceso existe, pero está inactiva. Pide a un super_admin que la reactive.",
     accessUrlRegenerateWarn: "Al regenerar esta URL, el enlace actual dejará de funcionar para todos los usuarios que la comparten.",
     searchEntities: "Buscar entidades…",
     noResults: "Sin resultados",

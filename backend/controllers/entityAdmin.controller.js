@@ -274,11 +274,12 @@ export const formStats = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: { analytics } });
 });
 
-// ── URLs de acceso (solo lectura; para elegir la del nuevo creador) ─────────
+// ── URLs canónicas de acceso para los creadores de la entidad ──────────────
 export const listAccessUrls = asyncHandler(async (req, res) => {
   const entityId = requireEntity(req);
-  // Únicamente las activas de su entidad y del rol creador (lo que puede usar).
-  const urls = await accessUrlRepo.listAccessUrls({ entityId, role: ROLES.CREATOR, active: true });
+  // Devuelve también inactivas para conservar la selección existente al editar;
+  // AccessUrlField solo permite elegir alternativas activas.
+  const urls = await accessUrlRepo.listAccessUrls({ entityId, role: ROLES.CREATOR });
   sendSuccess(res, { data: { urls, count: urls.length } });
 });
 

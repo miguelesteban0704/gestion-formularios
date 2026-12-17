@@ -17,6 +17,7 @@ import {
   Pencil,
   Power,
   PowerOff,
+  RefreshCw,
   Send,
   Settings,
   Trash2,
@@ -72,7 +73,7 @@ import { useOfflineGuard } from "../../lib/connectivity.js";
  * Acotado SIEMPRE a `req.user.entityId` por el backend: el rol se fuerza a
  * `form_creator` y la entidad es fija (la del administrador), así que aquí no
  * hay selectores de rol ni de entidad. Tras dar de alta una cuenta se ofrece
- * un botón para abrir su puerta `/a/<slug>` en una pestaña nueva: el login local
+ * un botón para abrir la puerta compartida `/a/<slug>` en una pestaña nueva: el login local
  * del creador vive en su propia ranura de sesión, de modo que abrirlo NO cierra
  * la sesión del administrador.
  */
@@ -114,7 +115,6 @@ export default function EntityUsers() {
   const entityName = user?.entity?.name || "-";
 
   const [users, setUsers] = useState([]);
-  const [accessUrls, setAccessUrls] = useState([]);
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', user}
   const [generated, setGenerated] = useState(null); // {slug, fullUrl} de la URL recién creada
   const [generating, setGenerating] = useState(false);
@@ -146,8 +146,6 @@ export default function EntityUsers() {
 
   useEffect(() => {
     load();
-    // Solo las URLs de acceso activas de SU entidad y del rol creador.
-    entityAdminApi.accessUrls({}).then((d) => setAccessUrls(d.urls)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -190,19 +188,46 @@ export default function EntityUsers() {
     setModal({ mode: "edit", user: target });
   };
 
-  /* Genera la URL de acceso de la entidad + rol creador que necesita la cuenta
-     (alta) o que puede sustituir la actual (edición): queda vinculada en el
-     estado oculto `accessUrlId` y su enlace visible/copiable debajo. Todo
-     dentro de SU entidad: el backend la fabrica con `req.user.entityId`. */
+  /* En altas obtiene la URL canónica; en edición rota la existente, lo que
+     actualiza el enlace compartido por todos los creadores de la entidad. */
   const generateUrl = async () => {
     setGenerating(true);
     try {
+      if (modal?.mode === "edit") {
+        const accessUrlId = modal.user?.accessUrlId;
+        if (!accessUrlId) throw new Error(rt("noAccessUrl"));
+        await confirm({
+          title: rt("regenerate"),
+          description: rt("accessUrlRegenerateWarn"),
+          confirmText: rt("regenerate"),
+          icon: RefreshCw,
+          onConfirm: async () => {
+            const url = await entityAdminApi.regenerateAccessUrl(accessUrlId);
+            setValue("accessUrlId", url._id, { shouldValidate: true });
+            setGenerated({ slug: url.slug });
+            notifySaved(rt("regenerate"));
+          },
+        });
+        return;
+      }
+
       const url = await entityAdminApi.createAccessUrl();
-      setAccessUrls((prev) => [url, ...prev.filter((u) => u._id !== url._id)]);
       setValue("accessUrlId", url._id, { shouldValidate: true });
       setGenerated({ slug: url.slug });
       notifySaved(rt("generateAccessUrl"));
     } catch (err) {
+      if (err?.details?.code === "access_url_exists" && err.details.existingUrl) {
+        const existingUrl = err.details.existingUrl;
+        if (existingUrl.isActive) {
+          setValue("accessUrlId", existingUrl._id, { shouldValidate: true });
+          setGenerated({ slug: existingUrl.slug });
+          notifySaved(rt("accessUrlExists", true));
+        } else {
+          setValue("accessUrlId", "", { shouldValidate: true });
+          notifyError(new Error(rt("accessUrlExists", false)));
+        }
+        return;
+      }
       notifyError(err);
     } finally {
       setGenerating(false);
@@ -570,8 +595,8 @@ export default function EntityUsers() {
             )}
           </AdminFieldGroup>
 
-          {/* URL de acceso: sin selector (la entidad es fija y la URL se genera
-              bajo demanda). En edición se ve la asignada y se puede regenerar. */}
+          {/* URL de acceso: el alta obtiene la canónica; en edición se conserva
+              la asignada y la regeneración rota el enlace compartido. */}
           <div className="space-y-1.5 pt-1">
             <FieldLabel label={rt("accessUrl")} required={isCreate} />
             <div className="flex flex-wrap items-center gap-2.5">
