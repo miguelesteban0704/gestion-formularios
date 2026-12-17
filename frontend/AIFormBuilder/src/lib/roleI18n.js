@@ -173,10 +173,9 @@ const STRINGS = {
     unassignedUser: "Unassigned",
     accessUrlAssigned: "Assigned",
     accessUrlUnassigned: "Unassigned",
-    accessUrlAssignedBlocked: (name) =>
-      name
-        ? `\u201C${name}\u201D already has this URL assigned, so it cannot be used here.`
-        : "This URL is already assigned to another user, so it cannot be used here.",
+    accessUrlShared: (count) => count === 1 ? "Used by 1 account" : `Shared by ${count} accounts`,
+    accessUrlExists: "An access URL already exists for this entity and role.",
+    accessUrlRegenerateWarn: "Regenerating this URL invalidates the current link for every user who shares it.",
     searchEntities: "Search entities…",
     noResults: "No results",
     loginWithAccount: "Sign in with your account",
@@ -481,10 +480,9 @@ const STRINGS = {
     unassignedUser: "Sin asignar",
     accessUrlAssigned: "Asignado",
     accessUrlUnassigned: "Sin asignar",
-    accessUrlAssignedBlocked: (name) =>
-      name
-        ? `\u00AB${name}\u00BB ya tiene esta URL asignada, así que no se puede usar aquí.`
-        : "Esta URL ya está asignada a otro usuario, así que no se puede usar aquí.",
+    accessUrlShared: (count) => count === 1 ? "La usa 1 cuenta" : `Compartida por ${count} cuentas`,
+    accessUrlExists: "Ya existe una URL de acceso para esta entidad y este rol.",
+    accessUrlRegenerateWarn: "Al regenerar esta URL, el enlace actual dejará de funcionar para todos los usuarios que la comparten.",
     searchEntities: "Buscar entidades…",
     noResults: "Sin resultados",
     loginWithAccount: "Inicia sesión con tu cuenta",

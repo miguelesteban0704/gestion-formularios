@@ -676,7 +676,6 @@ export default function Users() {
                 entityId={entityValue}
                 role={roleValue}
                 accessUrls={accessUrls}
-                currentUserId={modal?.mode === "edit" ? modal.user?._id : null}
                 label={rt("accessUrl")}
                 error={errors.accessUrlId?.message}
                 required={accessUrlRequired}

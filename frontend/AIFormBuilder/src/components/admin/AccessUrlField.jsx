@@ -10,9 +10,9 @@ import { useRoleT } from "../../lib/roleI18n.js";
 
    Toma de la base de datos las URLs de la entidad y el rol elegidos y solo
    ofrece las activas. La correlación es por rol: un entity_admin se vincula
-   a una URL de administrador y un form_creator a la suya. Si esa combinación
-   no tiene ninguna URL activa, avisa y bloquea el envío (el backend también
-   lo rechaza): «sin una URL de acceso no se puede crear el usuario».
+   a su URL y todos los form_creator de la entidad comparten la canónica. Si
+   esa combinación no tiene ninguna URL activa, avisa y bloquea el envío (el
+   backend también lo rechaza): «sin una URL de acceso no se puede crear el usuario».
 
    El valor lo registra `useController` (control + name); conserva visible un
    vínculo previo aunque su URL se haya desactivado (caso edición sin cambiar
@@ -25,7 +25,6 @@ export function AccessUrlField({
   entityId,
   role,
   accessUrls = [],
-  currentUserId = null,
   label,
   error,
   required,
@@ -62,7 +61,6 @@ export function AccessUrlField({
         onChange={field.onChange}
         onBlur={field.onBlur}
         options={options}
-        currentUserId={currentUserId}
         disabled={disabled}
         placeholder={placeholder}
         invalid={!!msg}

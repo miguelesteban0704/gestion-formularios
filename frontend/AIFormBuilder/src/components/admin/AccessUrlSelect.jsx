@@ -2,14 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link2, Check, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { useRoleT } from "../../lib/roleI18n.js";
-import {
-  assignedUserLabel,
-  firstEnabledIndex,
-  isAccessUrlAssigned,
-  isAccessUrlBlocked,
-  lastEnabledIndex,
-  stepEnabledIndex,
-} from "../../lib/accessUrlAssignment.js";
+import { sharedCount } from "../../lib/accessUrlAssignment.js";
 import { Pill } from "./AdminTable.jsx";
 import { BlackTip } from "../ui/BlackTip.jsx";
 import { CardSurface } from "../ui/CardSurface.jsx";
@@ -22,11 +15,8 @@ import "./admin.css";
    - Desplegable `card-surface` + `CardSurface` con filas ricas (slug, entidad
      y pastilla Activa/Inactiva) y navegación por teclado completa.
    - Controlado: `value` es el `_id` de la URL (o ""), `onChange(_id)`.
-   - Cada URL es única por usuario: las ya asignadas a otra cuenta llevan la
-     pastilla roja «Asignado» (`Pill` rose, la misma del Estado en Usuarios),
-     no se pueden elegir (cursor `not-allowed` + `BlackTip` con el motivo) y
-     el teclado las salta. Las libres llevan «Sin asignar» en verde. Al
-     editar, `currentUserId` deja elegir la URL propia de esa cuenta.
+   - Una URL canónica puede compartirse: cada opción muestra cuántas cuentas
+     la usan y conserva selección/clic/navegación por teclado sin bloqueos.
 
    Caben pocas URLs por entidad+rol, así que no lleva buscador (a diferencia
    de EntitySelect, que agrupa 80+ entidades).
@@ -38,7 +28,6 @@ export function AccessUrlSelect({
   onChange,
   onBlur,
   options = [],
-  currentUserId = null,
   disabled,
   placeholder,
   invalid,
@@ -64,17 +53,11 @@ export function AccessUrlSelect({
     return () => document.removeEventListener("pointerdown", onDoc);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
+  const openMenu = () => {
     const i = options.findIndex((o) => o._id === value);
-    // Si lo seleccionado está bloqueado (asignado a otro), el foco activo
-    // nace en la primera URL elegible, no en una que no se puede usar.
-    setActive(
-      i >= 0 && !isAccessUrlBlocked(options[i], currentUserId)
-        ? i
-        : firstEnabledIndex(options, currentUserId),
-    );
-  }, [open, options, value, currentUserId]);
+    setActive(i >= 0 ? i : 0);
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (open && options[active]) {
@@ -88,7 +71,6 @@ export function AccessUrlSelect({
   };
 
   const choose = (opt) => {
-    if (isAccessUrlBlocked(opt, currentUserId)) return;
     onChange?.(opt._id);
     closeMenu(true);
   };
@@ -98,7 +80,7 @@ export function AccessUrlSelect({
     if (!open) {
       if (["ArrowDown", "Enter", " "].includes(event.key)) {
         event.preventDefault();
-        setOpen(true);
+        openMenu();
       }
       return;
     }
@@ -107,16 +89,16 @@ export function AccessUrlSelect({
       closeMenu(true);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActive((i) => stepEnabledIndex(options, i, 1, currentUserId));
+      setActive((i) => Math.min(i + 1, Math.max(options.length - 1, 0)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActive((i) => stepEnabledIndex(options, i, -1, currentUserId));
+      setActive((i) => Math.max(i - 1, 0));
     } else if (event.key === "Home") {
       event.preventDefault();
-      setActive(firstEnabledIndex(options, currentUserId));
+      setActive(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setActive(lastEnabledIndex(options, currentUserId));
+      setActive(Math.max(options.length - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (options[active]) choose(options[active]);
@@ -135,7 +117,7 @@ export function AccessUrlSelect({
         aria-controls={listboxId}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        onClick={() => (open ? closeMenu(false) : setOpen(true))}
+        onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
         className={cn(
@@ -159,7 +141,7 @@ export function AccessUrlSelect({
             <span className="font-medium text-muted">{placeholder}</span>
           )}
         </span>
-        {selected && <AssignmentBadge assigned={isAccessUrlAssigned(selected)} />}
+        {selected && <AssignmentBadge count={sharedCount(selected)} />}
         {selected && selected.isActive === false && <StateBadge inactive label={rt("inactive")} />}
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 text-muted transition-transform duration-200", open && "rotate-180")}
@@ -187,38 +169,29 @@ export function AccessUrlSelect({
             )}
             {options.map((opt, i) => {
               const isSel = opt._id === value;
-              const assigned = isAccessUrlAssigned(opt);
-              const blocked = isAccessUrlBlocked(opt, currentUserId);
-              const blockedLabel = blocked
-                ? rt("accessUrlAssignedBlocked", assignedUserLabel(opt))
-                : null;
+              const count = sharedCount(opt);
+              const sharedLabel = count ? rt("accessUrlShared", count) : rt("accessUrlUnassigned");
               const optionButton = (
                 <button
                   key={opt._id}
                   id={`${listboxId}-option-${i}`}
                   type="button"
                   role="option"
-                  aria-selected={isSel && !blocked}
-                  aria-disabled={blocked || undefined}
+                  aria-selected={isSel}
                   tabIndex={-1}
                   onMouseMove={() => setActive(i)}
                   onClick={() => choose(opt)}
                   className={cn(
                     "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm text-fg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/60",
-                    blocked
-                      ? "cursor-not-allowed opacity-75 hover:bg-danger/5"
-                      : "hover:bg-surface-2",
-                    i === active && !blocked && "bg-surface-2",
-                    i === active && blocked && "bg-danger/5",
-                    isSel && !blocked && "font-semibold"
+                    "hover:bg-surface-2",
+                    i === active && "bg-surface-2",
+                    isSel && "font-semibold"
                   )}
                 >
                   <span
                     className={cn(
                       "grid h-8 w-8 shrink-0 place-items-center rounded-lg border",
-                      blocked
-                        ? "border-danger/25 bg-danger/10 text-danger"
-                        : "border-brand-500/15 bg-brand-500/10 text-brand-600 dark:text-brand-300"
+                      "border-brand-500/15 bg-brand-500/10 text-brand-600 dark:text-brand-300"
                     )}
                     aria-hidden="true"
                   >
@@ -227,18 +200,14 @@ export function AccessUrlSelect({
                   <span className="min-w-0 flex-1">
                     <span className="adm-mono block truncate font-semibold">{`/a/${opt.slug}`}</span>
                     {opt.entityName && <span className="mt-0.5 block truncate text-xs text-muted">{opt.entityName}</span>}
-                    {blocked && <span className="sr-only">{blockedLabel}</span>}
                   </span>
-                  <AssignmentBadge assigned={assigned} />
+                  <AssignmentBadge count={count} />
                   {opt.isActive === false && <StateBadge inactive label={rt("inactive")} />}
-                  {isSel && !blocked && <Check className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" strokeWidth={1.8} aria-hidden="true" />}
+                  {isSel && <Check className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" strokeWidth={1.8} aria-hidden="true" />}
                 </button>
               );
-              // Ocupada por otra cuenta: el ancla del BlackTip ES la fila, así
-              // el cursor not-allowed y el tooltip se sienten sobre toda la
-              // opción al pasar el ratón (o al intentar usarla con clic).
-              return blocked ? (
-                <BlackTip key={opt._id} label={blockedLabel} delay={200} side="top" className="flex w-full">
+              return count ? (
+                <BlackTip key={opt._id} label={sharedLabel} delay={200} side="top" className="flex w-full">
                   {optionButton}
                 </BlackTip>
               ) : (
@@ -252,15 +221,14 @@ export function AccessUrlSelect({
   );
 }
 
-/* «Asignado / Sin asignar» con el diseño de la tabla de usuarios: la misma
-   `Pill` (cristal teñido, filo y punto) que marca el Estado allí —rojo
-   `rose`/`danger` si la URL ya tiene cuenta, verde si está libre—. Sin
-   interacción propia dentro de la fila (`pointer-events-none`). */
-function AssignmentBadge({ assigned }) {
+/* Conteo de cuentas que comparten la URL, en la misma pastilla informativa
+   que usa la tabla. */
+function AssignmentBadge({ count }) {
   const rt = useRoleT();
+  const label = count ? rt("accessUrlShared", count) : rt("accessUrlUnassigned");
   return (
-    <Pill tone={assigned ? "rose" : "green"} dot className="pointer-events-none shrink-0">
-      {assigned ? rt("accessUrlAssigned") : rt("accessUrlUnassigned")}
+    <Pill tone={count ? "brand" : "green"} dot className="pointer-events-none shrink-0">
+      {label}
     </Pill>
   );
 }
