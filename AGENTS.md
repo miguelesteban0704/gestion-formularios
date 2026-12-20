@@ -16,6 +16,16 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 **Verificación:** focalizado 35/35 vecinos + 3/3 nueva · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (fallos ajenos a este cambio, procedentes del trabajo sin commitear de títulos/puerta). Sin cambios de backend ni reinicio; basta recargar el frontend.
 
+### Rail: el ThemeToggle vuelve a un solo icono al cambiar de tema
+
+**Reporte:** con el rail recogido, cambiar el tema desde su botón dejaba el interruptor con la pista y la etiqueta del header hasta que se movía el cursor.
+
+**Causa raíz:** los selectores de estado recogido usaban `:focus-within`, y el foco que deja un clic de ratón mantenía el rail expandido (`index.css` también mostraba la etiqueta con esa misma pseudo-clase). Además, `html.theme-switching *` anula TODAS las transiciones durante el volteo, así que el regreso al círculo podía hacerse de golpe.
+
+**Cambio (solo frontend):** los estados recogidos pasan a `:has(:focus-visible)` —solo el teclado ensancha el rail— en `ThemeToggle.css` e `index.css`; `.sb-foot` anima altura y radio con la misma curva del rail; durante `theme-switching` se reabren únicamente `width`/`height`/`border-radius`/`transform` del medallón (sin fondo/color/sombra, que son lo que encarecía el cambio), con guardia de `prefers-reduced-motion`. Regresión ampliada en `qa/theme-toggle-rail-spacing.test.js` (7).
+
+**Verificación:** focalizado 7/7 (19/19 junto a las regresiones vecinas de Plantillas, formularios y etiqueta) · `tsc` 0 · `oxlint` 0 errores · `build` 0 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin cambios de backend ni reinicio; basta recargar el frontend.
+
 ## Registro de cambios — 2026-12-16
 
 ### URLs de acceso canónicas: una por entidad y rol, compartida entre gestores de formularios
