@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useRoleT } from "../lib/roleI18n.js";
 import { ACTIVATION_PATH, SUPER_ADMIN_LOGIN_PATH } from "../lib/routes.js";
@@ -9,6 +10,9 @@ import { AuthCard } from "../components/auth/AuthCard.jsx";
 import { localAuthApi } from "../services/index.js";
 import SetPasswordForm from "../components/auth/SetPasswordForm.jsx";
 import { PageLoader } from "../components/ui/Feedback.jsx";
+import { StatusModal } from "../components/ui/Modal.tsx";
+import { Button } from "../components/ui/Button.jsx";
+import { copyText } from "../lib/clipboard.js";
 
 // Roles que el enlace del correo puede traer (`?role=…`). Solo eligen el
 // escenario visual: quien valida la cuenta es siempre el token.
@@ -57,6 +61,7 @@ export default function Activar() {
      sin `?role=` (correos anteriores al parámetro) es lo que lo decide todo. */
   const [ctx, setCtx] = useState(null);
   const [ctxFailed, setCtxFailed] = useState(false);
+  const [accessUrlNoticeDismissed, setAccessUrlNoticeDismissed] = useState(false);
   useEffect(() => {
     if (!token) return undefined;
     let mounted = true;
@@ -80,6 +85,28 @@ export default function Activar() {
   const ctxRole = ACTIVATION_ROLES.has(ctx?.role) ? ctx.role : null;
   const role = ctxRole || linkedRole;
   const entity = ctx?.entity || null;
+  const accessUrlPath = ctx
+    ? role === "super_admin"
+      ? SUPER_ADMIN_LOGIN_PATH
+      : ctx.door
+    : null;
+  const accessUrl = accessUrlPath?.startsWith("/") && !accessUrlPath.startsWith("//")
+    ? `${window.location.origin}${accessUrlPath}`
+    : "";
+  const accessRoleLabel = role === "super_admin"
+    ? rt("roleSuper")
+    : role === "entity_admin"
+      ? rt("roleEntity")
+      : rt("roleCreator");
+
+  const handleCopyAccessUrl = async () => {
+    const copied = await copyText(accessUrl);
+    if (copied) {
+      toast.success(t("accessUrlNoticeCopied"));
+    } else {
+      toast.error(t("accessUrlNoticeCopyFailed"));
+    }
+  };
 
   /* Enlace roto o caducado: pantalla neutra, sin el escenario de ningún rol
      (tampoco el del super_admin, que antes era el que se veía aquí). */
@@ -151,6 +178,44 @@ export default function Activar() {
     />
   );
 
+  const accessUrlNotice = (
+    <StatusModal
+      open={Boolean(accessUrl) && !accessUrlNoticeDismissed}
+      title={t("accessUrlNoticeTitle")}
+      description={t("accessUrlNoticeDescription")}
+      tone="warning"
+      actionText={t("accessUrlNoticeContinue")}
+      onAction={() => setAccessUrlNoticeDismissed(true)}
+      size="md"
+    >
+      <div className="space-y-4">
+        <div className="rounded-xl border border-border bg-app/70 p-3">
+          <p className="mb-2 text-xs font-medium text-muted">
+            {t("accessUrlNoticeUrlLabel")}
+          </p>
+          <p
+            className="break-all font-mono text-sm leading-relaxed text-fg select-all"
+            dir="ltr"
+          >
+            {accessUrl}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={handleCopyAccessUrl}
+        >
+          <Copy className="h-4 w-4" aria-hidden="true" />
+          {t("accessUrlNoticeCopy")}
+        </Button>
+        <p className="text-sm leading-relaxed text-muted">
+          {t("accessUrlNoticeWarning", { role: accessRoleLabel })}
+        </p>
+      </div>
+    </StatusModal>
+  );
+
   /* Super_admin: su escenario único, distinto del de los gestores. */
   if (role === "super_admin") {
     return (
@@ -161,6 +226,7 @@ export default function Activar() {
         role={role}
       >
         {form}
+        {accessUrlNotice}
       </SuperAdminStage>
     );
   }
@@ -179,6 +245,7 @@ export default function Activar() {
       }
     >
       {form}
+      {accessUrlNotice}
     </AuthCard>
   );
 }

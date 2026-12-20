@@ -69,6 +69,10 @@ export const env = {
   localLoginMaxAttempts: parseInt(process.env.LOCAL_LOGIN_MAX_ATTEMPTS) || 8,
   localLoginLockMinutes: parseInt(process.env.LOCAL_LOGIN_LOCK_MINUTES) || 15,
   passwordResetTtlMinutes: parseInt(process.env.PASSWORD_RESET_TTL_MINUTES) || 60,
+  // Cifrado AES-GCM para payloads durables de recuperación por correo.
+  // Debe ser Base64 de exactamente 32 bytes aleatorios; nunca se valida ni se
+  // carga aquí como recurso de proveedor/base de datos.
+  recoveryOutboxEncryptionKey: process.env.RECOVERY_OUTBOX_ENCRYPTION_KEY || null,
 
   // ── Política de sesiones (idle + vida absoluta por rol) ───────────────
   // Minutos de INACTIVIDAD real (sin interacción del usuario) antes de cerrar

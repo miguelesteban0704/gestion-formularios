@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyAccent,
@@ -11,6 +12,7 @@ import {
 // es la MISMA decisión que aplica `@custom-variant dark` en index.css, así que
 // no se duplica el literal en el JS.
 import { themeClass } from "@/shared/styles/index";
+import { runThemeTransition } from "../lib/themeTransition.js";
 
 export const ThemeContext = createContext(null);
 
@@ -128,51 +130,62 @@ export function ThemeProvider({ children }) {
   }, [theme]);
 
   /**
-   * Volteo de tema instantáneo y sin freno: se paran TODAS las transiciones.
+   * Volteo de tema con revelado circular desde el ThemeToggle.
    *
-   * Voltear `.dark` disparaba las transiciones de TODOS los elementos a la
-   * vez (background-color, color, bordes, box-shadow…): repintar el sitio
-   * entero durante 160–340 ms, frame a frame por encima del presupuesto —
-   * la página se sentía lenta al cambiar de tema. Un fundido con View
-   Transitions se probó y se vio peor (la página partida, snapshots
-   mezclados): descartado el mismo día.
+   * Voltear `.dark` con las transiciones de elemento activas repintaba el sitio
+   * entero durante 160–340 ms (cientos de transiciones a la vez). Por eso el
+   * volteo se hace con `theme-switching` (apaga esas transiciones) y, encima,
+   * `runThemeTransition` anima UNA captura del tema nuevo con `clip-path`
+   * (View Transitions API): coste de GPU, sin repintar el DOM por frame. El
+   * fundido cruzado que se descartó partía la página; el revelado circular no
+   * mezcla capas. Sin soporte o con `prefers-reduced-motion` el cambio es el
+   * instantáneo de siempre. Si el tema RESUELTO no cambia (system oscuro →
+   * dark, p. ej.) no hay volteo ni animación.
    *
-   * La solución: `theme-switching` primero (apaga las transiciones de
-   * elemento), volteo de clase y de estado después, y la supresión se
-   * retira tras dos frames, con el tema nuevo ya pintado. El navegador
-   * repinta una sola vez y el cambio entra de golpe, sin tormenta. Si el
-   * tema RESUELTO no cambia (system oscuro → dark, p. ej.) no hay volteo.
+   * `origin` ({x, y} o un evento con clientX/clientY) es el punto del que sale
+   * el círculo; sin él, el centro de la pantalla.
    */
   const flipTheme = useCallback(
-    (next) => {
+    (next, origin) => {
       const root = document.documentElement;
       const nextDark = next === "dark" || (next === "system" && systemDark);
       if (nextDark === root.classList.contains("dark")) {
         setTheme(next);
         return;
       }
-      root.classList.add("theme-switching");
-      root.classList.toggle("dark", nextDark);
-      setTheme(next);
+      runThemeTransition(() => {
+        // Dentro de la transición: `.dark` y el estado de React deben quedar
+        // aplicados de forma SÍNCRONA, o la captura "nueva" saldría a medias.
+        root.classList.add("theme-switching");
+        root.classList.toggle("dark", nextDark);
+        flushSync(() => setTheme(next));
+      }, origin, nextDark);
+      // Camino sin animación: retira la supresión tras dos frames. Con la
+      // transición activa la retira ella al terminar (`theme-vt` presente).
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => root.classList.remove("theme-switching"))
+        requestAnimationFrame(() => {
+          if (!root.classList.contains("theme-vt")) root.classList.remove("theme-switching");
+        })
       );
     },
     [systemDark]
   );
 
   const changeTheme = useCallback(
-    (next) => {
-      if (THEME_MODES.includes(next)) flipTheme(next);
+    (next, origin) => {
+      if (THEME_MODES.includes(next)) flipTheme(next, origin);
     },
     [flipTheme]
   );
 
   /** Alterna el ciclo: system → dark → light → system */
-  const toggle = useCallback(() => {
-    const next = THEME_MODES[(THEME_MODES.indexOf(theme) + 1) % THEME_MODES.length];
-    flipTheme(next);
-  }, [theme, flipTheme]);
+  const toggle = useCallback(
+    (origin) => {
+      const next = THEME_MODES[(THEME_MODES.indexOf(theme) + 1) % THEME_MODES.length];
+      flipTheme(next, origin);
+    },
+    [theme, flipTheme]
+  );
 
   /**
    * Cambia el color de acento (recolorea la marca en vivo y persiste).

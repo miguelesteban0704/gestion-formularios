@@ -138,8 +138,8 @@ export const localAuthApi = {
     api.post(`/auth/local/register-by-access/${encodeURIComponent(slug)}`, payload, NO_LOGOUT).then((r) => r.data.data),
   logout: () => api.post("/auth/local/logout").then((r) => r.data),
   register: (payload) => api.post("/auth/local/register", payload, NO_LOGOUT).then((r) => r.data.data),
-  forgot: (email) =>
-    api.post("/auth/local/forgot", { email }, NO_LOGOUT).then((r) => r.data.data),
+  forgot: (email, door = {}) =>
+    api.post("/auth/local/forgot", { email, ...door }, NO_LOGOUT).then((r) => r.data.data),
   /* Correo esperado del Super Admin para validar la recuperación de acceso.
      Endpoint público: no requiere sesión, se consulta antes de autenticar. */
   getSuperAdminEmail: () =>

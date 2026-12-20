@@ -1,9 +1,8 @@
-export function recoveryCodeLogMessage({ nodeEnv, email, code }) {
-  if (nodeEnv !== "development") return null;
-  return `[local-auth] código de recuperación (sin correo) para ${email}: ${code}`;
+export function recoveryCodeLogMessage() {
+  return null;
 }
 
-export function recoveryResponseData({ nodeEnv, code, mailed }) {
+export function recoveryResponseData({ nodeEnv, code, queued }) {
   if (nodeEnv === "production") return {};
-  return { code, mailed };
+  return queued ? { code, queued: true } : { queued: false };
 }

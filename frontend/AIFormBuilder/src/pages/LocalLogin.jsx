@@ -309,12 +309,15 @@ export default function LocalLogin() {
          El interceptor de api.js no abre diálogos de correo para ninguna
          llamada; el resultado se confirma con un toast. */
       await localAuthApi.forgot(email);
-      /* Sin modal de resultado: el envío se confirma con un toast y se entra
-         al paso del código. */
-      toast.success(t("accessCodeSentTitle"), { description: t("accessCodeSentBody") });
+      toast.success(t("recoveryRequestReceivedTitle"), {
+        description: t("recoveryRequestReceivedBody"),
+      });
       handleForgotAccept();
     } catch (err) {
-      toast.error(err.message);
+      const queueUnavailable =
+        err?.response?.data?.details?.code === "recovery_queue_unavailable" ||
+        err?.details?.code === "recovery_queue_unavailable";
+      toast.error(queueUnavailable ? t("recoveryQueueUnavailable") : err.message);
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LogIn } from "lucide-react";
+import { ArrowRight, LogIn } from "lucide-react";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { normalizeAccessDoorUrl } from "../../lib/accessDoor.js";
 
 const TICKS = 48;
 
@@ -19,9 +20,11 @@ const TICKS = 48;
  *   onSignIn   - se llama al pulsar "Iniciar sesión de nuevo" (navega al login)
  *   reason     - "idle" | "absolute" | "manual"
  */
-export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }) {
+export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle", isManagerDoor = false }) {
   const { t, language } = useLanguage();
   const isSpanish = language === "es";
+  const [accessUrl, setAccessUrl] = useState("");
+  const [accessUrlError, setAccessUrlError] = useState("");
 
   const uid = useId();
   const cardRef = useRef(null);
@@ -38,6 +41,16 @@ export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }
   const handleSignIn = useCallback(() => {
     onSignIn?.();
   }, [onSignIn]);
+
+  const handleAccessDoor = useCallback(() => {
+    const path = normalizeAccessDoorUrl(accessUrl, window.location.origin);
+    if (!path) {
+      setAccessUrlError(t("sessionExpiredAccessUrlInvalid"));
+      return;
+    }
+    setAccessUrlError("");
+    window.location.assign(path);
+  }, [accessUrl, t]);
 
   const handleClose = useCallback(() => {
     onClose?.();
@@ -68,7 +81,7 @@ export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }
         return;
       }
       if (e.key !== "Tab") return;
-      const focusables = cardRef.current?.querySelectorAll("button:not(:disabled)");
+      const focusables = cardRef.current?.querySelectorAll("button:not(:disabled), input:not(:disabled)");
       if (!focusables?.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -183,15 +196,59 @@ export function SessionExpiredModal({ open, onClose, onSignIn, reason = "idle" }
           </p>
 
           <div className="sx-actions">
-            <button
-              ref={primaryRef}
-              type="button"
-              onClick={handleSignIn}
-              className="btn-primary btn-relief btn-hi btn-press btn-focus group/btn inline-flex w-full items-center justify-center gap-2 rounded-[14px] border px-5 py-3.5 text-sm font-semibold"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              {t("sessionExpiredSignIn")}
-            </button>
+            {isManagerDoor ? (
+              <form
+                className="sx-door-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleAccessDoor();
+                }}
+              >
+                <label className="sx-door-label" htmlFor={`${uid}-access-url`}>
+                  {t("sessionExpiredAccessUrlLabel")}
+                </label>
+                <div className="sx-door-field">
+                  <input
+                    ref={primaryRef}
+                    id={`${uid}-access-url`}
+                    type="text"
+                    value={accessUrl}
+                    onChange={(event) => {
+                      setAccessUrl(event.target.value);
+                      if (accessUrlError) setAccessUrlError("");
+                    }}
+                    placeholder={t("sessionExpiredAccessUrlPlaceholder")}
+                    aria-invalid={Boolean(accessUrlError)}
+                    aria-describedby={`${uid}-door-hint${accessUrlError ? ` ${uid}-door-error` : ""}`}
+                    autoComplete="url"
+                    spellCheck="false"
+                  />
+                  <button type="submit" className="sx-door-go" aria-label={t("sessionExpiredAccessUrlGo")}>
+                    <span>{t("sessionExpiredAccessUrlGo")}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {accessUrlError ? (
+                  <p id={`${uid}-door-error`} className="sx-door-error" role="alert">
+                    {accessUrlError}
+                  </p>
+                ) : (
+                  <p id={`${uid}-door-hint`} className="sx-door-hint">
+                    {t("sessionExpiredAccessUrlHint")}
+                  </p>
+                )}
+              </form>
+            ) : (
+              <button
+                ref={primaryRef}
+                type="button"
+                onClick={handleSignIn}
+                className="btn-primary btn-relief btn-hi btn-press btn-focus group/btn inline-flex w-full items-center justify-center gap-2 rounded-[14px] border px-5 py-3.5 text-sm font-semibold"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                {t("sessionExpiredSignIn")}
+              </button>
+            )}
 
             <button
               type="button"

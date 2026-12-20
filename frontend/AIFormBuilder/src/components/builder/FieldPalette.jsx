@@ -164,7 +164,7 @@ function PaletteItem({ type, onAdd, language, t, accent, index }) {
       </span>
       <span className="fp-label">{getLabel()}</span>
       <span className="fp-act" aria-hidden="true">
-        <Plus className="fp-plus h-3.5 w-3.5" strokeWidth={2.5} />
+        <Plus className="fp-plus h-3.5 w-3.5" strokeWidth={3} />
         <GripVertical className="fp-grip h-3.5 w-3.5" />
       </span>
     </button>

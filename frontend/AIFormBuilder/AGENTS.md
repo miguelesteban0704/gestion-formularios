@@ -1,5 +1,119 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-18 — 502 en endpoints de acceso: clave de recuperación ya no bloquea el backend
+
+Los endpoints de acceso devolvían 502 cuando el backend no alcanzaba a iniciar.
+La causa en el código era que `server.js` decodificaba
+`RECOVERY_OUTBOX_ENCRYPTION_KEY` antes de abrir el servidor y abortaba todo el
+proceso si faltaba o era inválida. El valor configurado en el entorno de la
+instancia no se inspeccionó, así que la clave faltante/inválida es la causa
+probable confirmada en el flujo, no una verificación de su entorno concreto.
+
+Ahora el API puede iniciar sin esa clave: registra un error explícito y no
+arranca el worker. La recuperación devuelve el mismo `503
+recovery_queue_unavailable` para cualquier correo, antes de consultar cuentas;
+el login y los demás endpoints siguen disponibles. Los mensajes pendientes
+permanecen intactos hasta configurar la clave correcta y reiniciar el backend.
+
+**Regresión:** `backend/qa/password-recovery-runtime.test.js` y caso de
+disponibilidad uniforme en `backend/qa/password-recovery-scope.test.js`.
+
+**Verificación:** backend focalizado 41/41 · `npm run test:mail` 12/12 ·
+frontend focalizado 8/8 · `tsc` 0 · lint/build correctos (warnings preexistentes).
+No se conectó a PostgreSQL ni se contactó un proveedor. Reiniciar el backend
+para cargar el cambio; si los 502 continúan, revisar el error de arranque y la
+conectividad/configuración de PostgreSQL del proceso.
+
+### 2026-12-17 — Recuperación de contraseña acotada a la puerta y encolada
+
+La solicitud de recuperación desde `/a/<slug>` envía el `slug` y el contexto
+cifrado de esa puerta; el backend resuelve la URL activa y solo acepta una
+cuenta activa con contraseña local, rol, entidad y `access_url_id` canónico
+coincidentes. Así se conserva que varios `form_creator` de una entidad
+compartan la URL canónica sin habilitar recuperaciones desde otra puerta.
+El portal sin slug queda restringido a `super_admin` (y a la cuenta legacy
+solo si coincide con `SUPER_ADMIN_EMAIL`). La respuesta pública es neutra e
+idéntica para cuentas elegibles y no elegibles; errores de cola/cifrado usan
+`recovery_queue_unavailable` sin datos de cuenta. El modal ya no consulta
+`/health` antes del POST.
+
+El endpoint persiste el reset y un trabajo outbox en una misma transacción,
+cifrando destinatario y código con AES-256-GCM. Un worker los entrega fuera
+de la transacción, revalida vencimiento/uso, aplica lease y reintentos y limpia
+el payload cifrado al finalizar. Es entrega al menos una vez: una interrupción
+entre la aceptación del proveedor y el registro local podría repetir el mismo
+código. La latencia de respuesta de la app ya no espera al proveedor; el
+tiempo de aceptación y entrega final sigue dependiendo de red y proveedor y
+no se garantiza.
+
+**Configuración operativa:** establece `RECOVERY_OUTBOX_ENCRYPTION_KEY` en el
+gestor de secretos del backend como Base64 de exactamente 32 bytes aleatorios
+(por ejemplo, generar con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
+No guardes el valor en el repositorio ni lo registres en logs. Todas las
+instancias deben usar la misma clave. Si falta o no es válida, el backend
+registra un error de configuración, sigue atendiendo el resto de la API y
+deshabilita la recuperación: el endpoint devuelve `503 recovery_queue_unavailable`
+de forma uniforme, sin consultar cuentas ni revelar si existen. Los trabajos
+pendientes no se procesan hasta restaurar la clave. Antes de rotarla, deja que
+los trabajos pendientes terminen o caduquen; no existe rotación automática.
+Reinicia el backend después de configurar la clave para habilitar el worker.
+**No se ha hecho rollout ni se ha
+conectado a una base de datos de aplicación o de prueba en esta tarea**; hay que
+validar la migración/arranque en el entorno objetivo con autorización antes de
+desplegar.
+
+**Verificación local:** 41 pruebas backend focalizadas · `npm run test:mail`
+12/12 · pruebas frontend focalizadas 8/8. No se conectó a PostgreSQL ni se
+envió correo real.
+
+### 2026-12-17 — Restablecer contraseña: campos editables, texto legible y etiqueta corregida
+
+En `RecoveryModal`, el componente `Field` recibía `onInput`, mientras el paso de
+código y contraseñas le pasaba `onChange`; los valores controlados no se
+actualizaban. Ahora el campo reenvía `onChange` (con compatibilidad para el
+campo de correo) y el validador de contraseña devuelve un booleano correcto,
+por lo que el botón de guardar se habilita con credenciales válidas. El texto y
+el icono de estado «Válido» usan `--color-success-ink`, con contraste adecuado
+para el tema; se corrigió además el valor español corrupto de `password`.
+
+**Regresión:** `qa/recovery-modal-input-regression.test.js`.
+
+**Verificación:** QA focalizado 16/16 · `tsc` 0 · build OK · smoke Chromium:
+código y ambas contraseñas escribibles, etiquetas correctas, tinta de éxito
+calculada y botón de guardar habilitado; submit simulado cerró el modal. Suite
+frontend completa 311/324; 13 fallos preexistentes en otras pruebas.
+
+### 2026-12-17 — Sesión expirada: puerta pegable para gestores y 404 documental
+
+Cuando `SessionExpiredModal` detecta `entity_admin` o `form_creator`, sustituye
+el botón «Iniciar sesión de nuevo» por un campo premium que acepta una URL
+absoluta del mismo origen o una ruta `/a/<slug>`. Solo navega a puertas
+locales válidas y muestra un error localizado si la dirección no corresponde.
+El rol se pasa desde `AuthContext`; el super_admin conserva el acceso directo
+existente. Las cadenas ES/EN están en `LanguageContext`.
+
+`/login` deja de presentarse como una página de autenticación cuando no existe
+como ruta conocida: ahora cae al título `CubaGob - Página no encontrada`
+(`CubaGob - Page not found` en inglés). El resto de rutas conocidas conserva
+su título documental; el normalizador rechaza orígenes externos.
+
+**Regresión:** `qa/session-expired-access-door.test.js`.
+
+### 2026-12-17 — Activación: URL de acceso copiable y aviso de seguridad
+
+Al abrir un enlace válido de «Establecer contraseña», `Activar.jsx` espera el
+contexto público del token y muestra el `StatusModal` existente antes de
+continuar con el formulario. Presenta la puerta vigente en el dominio abierto,
+un botón para copiarla (`copyText`, con confirmación/error explícitos) y un
+aviso localizado sobre guardarla y compartirla solo con personas autorizadas
+para el rol. El super_admin ve su portal fijo; los gestores, la URL de su
+entidad/rol. La advertencia y los controles tienen claves ES/EN en
+`LanguageContext.jsx`; no se modificó el contrato backend.
+
+**Regresiones:** `qa/set-password-access-url.test.js`; `backend/qa/set-password-role-context.test.js` fija que el contexto válido incluya la ruta vigente.
+
+**Verificación:** focalizado 12/12 · `tsc` 0 · build OK · smoke visual en Chromium: modal con URL, rol traducido, copia confirmada y cierre con «Continuar». El suite frontend completo aún presenta fallos preexistentes y por cambios locales no relacionados; ver el reporte de esta sesión.
+
 ### 2026-12-16 — URLs de acceso compartidas por entidad/rol y puerta sin identidad precargada
 
 **Modelo:** una URL canónica por entidad para `entity_admin` y otra para `form_creator`; todos los gestores de formularios de la entidad pueden asociarse a la misma URL. El selector muestra el número de cuentas vinculadas, sin impedir la selección por uso compartido. Las regeneraciones conservan la fila, rotan el slug y avisan que el cambio afecta a todos sus usuarios. No hay acción de borrado.
@@ -4410,6 +4524,43 @@ const estilo = flex({ direction: "column", gap: 12 }); // objeto de estilo
 
 > Orden: **más reciente primero**. Cada entrada lleva fecha, archivos, qué cambió
 > y las puertas ejecutadas (ver §5).
+
+### 2026-12-17 — Fix: ThemeToggle importaba un CSS inexistente (500 en la portada de acceso)
+
+**Reporte:** al abrir la página de acceso del super_admin salía en consola
+`Failed to load resource: 500` y, acto seguido, el error de Vite
+`Failed to resolve import "./ThemeToggle.css" from "src/components/ui/ThemeToggle.jsx"`.
+
+**Causa raíz:** el rediseño «Celestial Track» del `ThemeToggle` ya había sustituido
+las clases utilitarias por las clases `tt-*` y añadido `import "./ThemeToggle.css"`,
+pero el archivo no existía. Vite respondía 500 al pedir el módulo, y el navegador
+lo mostraba como un resource 500 genérico: no era un fallo del backend ni de la BD
+(los endpoints públicos de la puerta respondieron 200 al sondearlos directamente;
+`/auth/me` y `/auth/sessions` devuelven 401 sin token, como corresponde).
+
+**Cambio (solo frontend):** nuevo `src/components/ui/ThemeToggle.css` con la piel
+que usaba el componente: pista de 4,75 rem con paisaje vivo (día, noche, sistema
+mitad y mitad), ficha móvil con sol/luna/monitor, puntos de estado, foco visible
+y `prefers-reduced-motion`. El archivo se creó con una primera versión «Celestial
+Glass» y el usuario la sustituyó por «Celestial Track» durante el trabajo: la
+definitiva es esta última. De paso, el interruptor del header autenticado quedaba
+pegado entre Notificaciones e Idioma. El primer intento con sólo
+`.tt-btn--header { margin-inline: .5rem }` no cambió lo que se veía: medido por
+CDP, el botón seguía en 44 px (`w-11`) mientras la pista de la nueva piel mide
+76 px (`--tt-w: 4.75rem`), así que la pista desbordaba 32 px por la derecha y
+llegaba a x=671 con el selector de idioma empezando en x=655 (16 px de solape).
+El arreglo definitivo añade `width: auto` a `.tt-btn--header` para que el botón
+crezca con la pista (76 px) y el margen aporte el espacio. Medido tras el cambio:
+pista x=563–639, idioma x=655, **16 px de hueco real**, en todas las páginas
+autenticadas porque el header es compartido. Sin tocar el rail ni el de acceso.
+
+**Verificación:** módulo y CSS servidos por Vite 200/200 (antes el módulo era 500)
+· sonda CDP con recarga dura: solape de 16 px → hueco de 16 px · regresión nueva
+`qa/theme-toggle-header-spacing.test.js` (3) + `auth-theme-toggle` (2) 5/5 ·
+`tsc` 0 · `oxlint` 0 errores en los tocados (1 warning preexistente en
+`DashboardLayout.jsx:289`) · `build` 0 · `qa:brand` 0 conflictos semánticos (4
+congelamientos y 2 fallos de `qa:routes`, ambos baseline). Sin cambios de backend
+ni reinicio: basta recargar el frontend.
 
 ### 2026-12-17 — Plantillas al estilo del sitio con #001adb y la misma animación suave del filtro (incluida la destacada)
 

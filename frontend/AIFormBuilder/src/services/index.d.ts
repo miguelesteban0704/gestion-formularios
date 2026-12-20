@@ -95,7 +95,7 @@ export interface LocalAuthApi {
   registerByAccess(slug: string, payload: ApiValue): Promise<ApiValue>;
   logout(): Promise<ApiValue>;
   register(payload: ApiValue): Promise<ApiValue>;
-  forgot(email: string): Promise<ApiValue>;
+  forgot(email: string, door?: { slug?: string; ctx?: string | null }): Promise<ApiValue>;
   reset(token: string, password: string): Promise<ApiValue>;
 }
 

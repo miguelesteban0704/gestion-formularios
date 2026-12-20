@@ -143,7 +143,7 @@ export function StatCard({ icon: Icon, label, value, sublabel, tooltip, classNam
       /* Como `Card`: sin `backdrop-filter`. Estas tarjetas viven sobre el
          fondo sólido de la app (el desenfoque no tiene nada que desenfocar)
          y siete raíces de composición con blur se notaban al desplazarse. */
-      style={{ "--card-accent": "var(--color-brand-600)", "--card-backdrop": "none" }}
+      style={{ "--card-accent": "var(--color-brand-500)", "--card-backdrop": "none" }}
     >
       <CardSurface />
 

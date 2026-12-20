@@ -1,5 +1,29 @@
 import { accessLoginPath } from "./routes.js";
 
+/** Convierte una puerta pegada por el usuario a una ruta local segura.
+ *  Solo admite `/a/<slug>` o una URL absoluta del mismo origen. */
+export function normalizeAccessDoorUrl(value, origin = globalThis.location?.origin) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const raw = value.trim();
+
+  try {
+    if (raw.startsWith("/")) {
+      const parsed = new URL(raw, origin);
+      if (parsed.origin !== new URL(origin).origin) return null;
+      return /^\/a\/[^/?#]+\/?$/.test(parsed.pathname)
+        ? parsed.pathname.replace(/\/$/, "")
+        : null;
+    }
+
+    const parsed = new URL(raw);
+    if (parsed.origin !== new URL(origin).origin) return null;
+    if (!/^\/a\/[^/?#]+\/?$/.test(parsed.pathname)) return null;
+    return parsed.pathname.replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Puerta de acceso (`/a/<slug>`) que usó cada rol gestionado para entrar.
  *

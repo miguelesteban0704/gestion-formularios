@@ -353,7 +353,11 @@ const KNOWN_LABEL_KEYS = {
 };
 
 export function localizedStoredLabel(label, type, t) {
-  const raw = typeof label === "string" ? label.trim() : "";
+  // Se conserva el valor tal como fue escrito para preservar espacios en la
+  // etiqueta de la pregunta. El matching contra claves conocidas y los
+  // rótulos por defecto usa normalizeLabelText (que sí recorta espacios)
+  // por separado, por lo que no es necesario hacer trim aquí.
+  const raw = typeof label === "string" ? label : "";
   const typeKey = type ? `field_${type}` : null;
   const typeName = typeKey && t ? t(typeKey) : null;
   const typeLocalized = typeName && typeName !== typeKey ? typeName : null;

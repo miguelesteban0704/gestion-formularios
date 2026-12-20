@@ -47,6 +47,7 @@ test("existe un contexto público por token: rol + entidad de la cuenta (sin con
   assert.match(controller, /findValidPasswordReset\(token\)/);
   assert.match(controller, /findUserEntityContext\(row\.user_id\)/);
   assert.match(controller, /role:\s*ctx\.role/);
+  assert.match(controller, /door:\s*ctx\.accessUrlSlug\s*\?\s*`\/a\/\$\{ctx\.accessUrlSlug\}`\s*:\s*null/);
   const resetContextBody = controller.slice(
     controller.indexOf("export const localResetContext"),
     controller.indexOf("export const localReset ="),

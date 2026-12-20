@@ -1,0 +1,47 @@
+/* ── Transición de tema "Eclipse" (pegar en index.css, junto a `theme-switching`) ──
+   1) Se neutraliza el fundido cruzado del navegador: la página nueva se dibuja
+      limpia encima de la vieja, recortada por el círculo (lo anima el JS).
+   2) El anillo de luz (.theme-ring) es un elemento con su propio grupo de
+      transición; --tr-r (radio) lo anima el JS con la misma curva que el círculo. */
+@property --tr-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(root) { animation: none; }
+  ::view-transition-image-pair(root) { isolation: auto; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; mix-blend-mode: normal; display: block; }
+  ::view-transition-old(root) { z-index: 1; }
+  ::view-transition-new(root) { z-index: 2; }
+
+  ::view-transition-group(theme-ring) { animation: none; }
+  ::view-transition-image-pair(theme-ring) { isolation: auto; }
+  ::view-transition-old(theme-ring) { display: none; }
+  ::view-transition-new(theme-ring) { animation: none; mix-blend-mode: normal; }
+}
+
+.theme-ring {
+  --tr-core: #e0e7ff; --tr-in: rgb(129 140 248 / .30); --tr-out: rgb(99 102 241 / .55);
+  position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; view-transition-name: theme-ring;
+  background: radial-gradient(
+    circle at var(--tr-x, 50%) var(--tr-y, 50%),
+    transparent calc(var(--tr-r) - 80px),
+    var(--tr-in) calc(var(--tr-r) - 4px),
+    var(--tr-core) calc(var(--tr-r) - 1.5px),
+    var(--tr-core) calc(var(--tr-r) + 1px),
+    var(--tr-out) calc(var(--tr-r) + 5px),
+    transparent calc(var(--tr-r) + 90px)
+  );
+}
+/* Hacia claro: luz cálida de amanecer */
+.theme-ring[data-to="light"] { --tr-core: #fffbeb; --tr-in: rgb(251 191 36 / .28); --tr-out: rgb(251 146 60 / .50); }
+
+/* Destello de ignición en el interruptor */
+.theme-ring::after {
+  content: ""; position: absolute; left: var(--tr-x, 50%); top: var(--tr-y, 50%); width: 18rem; height: 18rem; margin: -9rem 0 0 -9rem; border-radius: 50%;
+  background: radial-gradient(circle, var(--tr-core) 0%, var(--tr-out) 28%, transparent 68%);
+  animation: tr-bloom 800ms cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes tr-bloom { 0% { opacity: .95; transform: scale(.15); } 100% { opacity: 0; transform: scale(1.4); } }
+
+/* Mientras dura, la página no recibe clics a medias (la captura es una imagen) */
+html.theme-vt { cursor: progress; }

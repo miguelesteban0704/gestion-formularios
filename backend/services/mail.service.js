@@ -29,7 +29,7 @@ export function isMailConfigured() {
   return hasKey;
 }
 
-function getApiMailer() {
+function getApiMailer({ quiet = false } = {}) {
   if (apimailer) return apimailer;
 
   const apiKey = process.env.APIMAILER_API_KEY || env.apiMailerKey;
@@ -37,7 +37,7 @@ function getApiMailer() {
     throw new Error("APIMAILER_API_KEY no está configurada");
   }
 
-  console.log("[mail.service] Inicializando APIMailer con clave:", apiKey.substring(0, 10) + "...");
+  if (!quiet) console.log("[mail.service] Inicializando APIMailer con clave:", apiKey.substring(0, 10) + "...");
   apimailer = new APIMailer({ apiKey });
   return apimailer;
 }
@@ -125,55 +125,78 @@ async function sendMail({
   attachments,
   fromName,
   fromEmail,
+  redactDiagnostics = false,
 }) {
   const provider = getMailProvider();
-  console.log("[mail.service] sendMail → provider:", provider, "to:", to);
+  if (!redactDiagnostics) {
+    console.log("[mail.service] sendMail → provider:", provider, "to:", to);
+  }
 
   if (provider === "smtp") {
     const transport = getSmtpTransport();
-    const info = await transport.sendMail({
-      from: `"${fromName || process.env.MAIL_FROM_NAME || "Formularios con IA"}" <${fromEmail || env.mailFrom || env.smtpUser || "no-reply@example.com"}>`,
-      to,
-      subject,
-      html,
-      text,
-      attachments: attachments?.length
-        ? attachments.map((a) => ({
-            filename: a.filename,
-            content: a.content ?? undefined,
-            path: a.path ?? undefined,
-            cid: a.cid,
-          }))
-        : [],
-    });
-    console.log("[mail.service] SMTP enviado correctamente, messageId:", info.messageId);
-    return {
-      messageId: info.messageId || "smtp-ok",
-      preview: null,
-    };
+    try {
+      const info = await transport.sendMail({
+        from: `"${fromName || process.env.MAIL_FROM_NAME || "Formularios con IA"}" <${fromEmail || env.mailFrom || env.smtpUser || "no-reply@example.com"}>`,
+        to,
+        subject,
+        html,
+        text,
+        attachments: attachments?.length
+          ? attachments.map((a) => ({
+              filename: a.filename,
+              content: a.content ?? undefined,
+              path: a.path ?? undefined,
+              cid: a.cid,
+            }))
+          : [],
+      });
+      if (!redactDiagnostics) {
+        console.log("[mail.service] SMTP enviado correctamente, messageId:", info.messageId);
+      }
+      return {
+        messageId: redactDiagnostics ? "sent" : info.messageId || "smtp-ok",
+        preview: null,
+      };
+    } catch (error) {
+      if (redactDiagnostics) {
+        const safeError = new Error("Mail provider failure");
+        safeError.code = "provider_failure";
+        throw safeError;
+      }
+      throw error;
+    }
   }
 
   // APIMailer (por defecto)
-  const mailLogs = [];
-  mailLogs.push("--- INICIANDO ENVÍO DE CORREO ---");
-  mailLogs.push(`MAIL_PROVIDER actual: ${process.env.MAIL_PROVIDER || env.mailProvider || "(vacío)"}`);
-  mailLogs.push(`¿Existe API Key?: ${!!process.env.APIMAILER_API_KEY}`);
+  const mailLogs = redactDiagnostics ? null : [];
+  if (mailLogs) {
+    mailLogs.push("--- INICIANDO ENVÍO DE CORREO ---");
+    mailLogs.push(`MAIL_PROVIDER actual: ${process.env.MAIL_PROVIDER || env.mailProvider || "(vacío)"}`);
+    mailLogs.push(`¿Existe API Key?: ${!!process.env.APIMAILER_API_KEY}`);
+  }
 
-  const mailer = getApiMailer();
+  const mailer = getApiMailer({ quiet: redactDiagnostics });
   try {
-    mailLogs.push(`Llamando a mailer.send() de APIMailer para: ${to}`);
+    if (mailLogs) mailLogs.push(`Llamando a mailer.send() de APIMailer para: ${to}`);
     const result = await mailer.send({
       to,
       subject,
       body: html || text,
     });
-    mailLogs.push(`✅ APIMailer respondió con éxito: ${JSON.stringify(result)}`);
+    if (mailLogs) mailLogs.push(`✅ APIMailer respondió con éxito: ${JSON.stringify(result)}`);
     return {
-      messageId: result?.id || result?.data?.messageId || result?.messageId || "apimailer-ok",
+      messageId: redactDiagnostics
+        ? "sent"
+        : result?.id || result?.data?.messageId || result?.messageId || "apimailer-ok",
       preview: null,
-      logs: mailLogs,
+      logs: mailLogs || [],
     };
   } catch (error) {
+    if (redactDiagnostics) {
+      const safeError = new Error("Mail provider failure");
+      safeError.code = "provider_failure";
+      throw safeError;
+    }
     mailLogs.push(`🚨 ERROR CRÍTICO AL ENVIAR CORREO: ${error?.message ?? String(error)}`);
     mailLogs.push(`Detalles del error: ${JSON.stringify(error, null, 2)}`);
     mailLogs.push(`Código: ${error?.code} Status: ${error?.status} Mensaje: ${error?.message} Response: ${error?.response}`);
@@ -189,8 +212,6 @@ export async function sendPasswordResetCode({
   ttlMinutes,
   language = "es",
 }) {
-  console.log("[mail.service] sendPasswordResetCode iniciado para:", to);
-
   const logo = brandLogo();
   const rendered = resetEmail({
     language,
@@ -199,21 +220,21 @@ export async function sendPasswordResetCode({
     logoUrl: logo.logoUrl,
   });
 
-  const result = await withRetry(() =>
+  await withRetry(() =>
     sendMail({
       to,
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
       attachments: [],
+      redactDiagnostics: true,
     }),
   );
 
-  console.log("[mail.service] sendPasswordResetCode completado:", result.messageId);
   return {
-    messageId: result?.messageId || "apimailer-ok",
+    messageId: "sent",
     preview: null,
-    logs: result?.logs ?? [],
+    logs: [],
   };
 }
 

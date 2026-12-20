@@ -46,17 +46,17 @@ export default function AccessLogin() {
   const { language, t } = useLanguage();
   const rt = useRoleT();
   const { loginLocal, restoreWithToken } = useAuth();
-  const [ctx, setCtx] = useState(null);
+  const [accessContext, setAccessContext] = useState(null);
   const [status, setStatus] = useState("loading");
   const resetToken = new URLSearchParams(window.location.search).get("token");
-  const ctxParam = new URLSearchParams(window.location.search).get("ctx");
+  const ctx = new URLSearchParams(window.location.search).get("ctx");
   const [mode, setMode] = useState(resetToken ? "reset" : "login");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [registration, setRegistration] = useState({ name: "", email: "", username: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const registrationAvailable = ctx?.registrationAvailable;
+  const registrationAvailable = accessContext?.registrationAvailable;
   // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
   const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
@@ -81,7 +81,7 @@ export default function AccessLogin() {
           setStatus(resetToken ? "ready" : "invalid");
           return;
         }
-        setCtx(data);
+        setAccessContext(data);
         if (!resetToken) {
           setMode(data.registrationAvailable && data.role === "entity_admin" ? "register" : "login");
         }
@@ -123,12 +123,12 @@ export default function AccessLogin() {
     setBusy(true);
     notifyAuthSceneSubmit(true);
     try {
-      const user = await loginLocal(identifier, password, { slug, ctx: ctxParam });
+      const user = await loginLocal(identifier, password, { slug, ctx });
       rememberAccessDoor(user?.role, slug);
       notifyAuthAlert({
         name: user?.name,
         role: user?.role,
-        entityName: user?.entity?.name || ctx?.entity?.name,
+        entityName: user?.entity?.name || accessContext?.entity?.name,
         method: "local",
         t,
       });
@@ -138,7 +138,7 @@ export default function AccessLogin() {
         await loadAuditRetentionStatus();
       }
 
-      const entitySlug = ctx?.entity?.code;
+      const entitySlug = accessContext?.entity?.code;
       navigate(homePathForRole(user, language, entitySlug), { replace: true });
     } catch (err) {
       if (err?.details?.code === "wrong_door") {
@@ -166,7 +166,7 @@ export default function AccessLogin() {
       const user = await restoreWithToken(account.token);
       rememberAccessDoor((user || account.user)?.role, slug);
       toast.success(t("accessAccountCreated"));
-      const entitySlug = ctx?.entity?.code;
+      const entitySlug = accessContext?.entity?.code;
       navigate(homePathForRole(user || account.user, language, entitySlug), { replace: true });
     } catch (err) {
       toast.error(err.message);
@@ -241,8 +241,8 @@ export default function AccessLogin() {
         eyebrow={t("accessPortalEyebrow")}
         title={t("accessSetPasswordTitle")}
         subtitle={t("accessSetPasswordSubtitle")}
-        entity={ctx?.entity}
-        role={ctx?.role}
+        entity={accessContext?.entity}
+        role={accessContext?.role}
         footer={
           <div className="flex items-center justify-between">
             <Link to="/" className="transition hover:text-fg">{rt("backToSite")}</Link>
@@ -283,11 +283,11 @@ export default function AccessLogin() {
       eyebrow={language === "es" ? "Acceso" : "Access"}
       title={mode === "register" ? t("accessCreateAccount") : rt("loginWithAccount")}
       subtitle={mode === "register" ? t("accessRegisterSubtitle") : undefined}
-      entity={ctx?.entity}
-      role={ctx?.role}
+      entity={accessContext?.entity}
+      role={accessContext?.role}
       footer={<Link to="/" className="transition hover:text-fg">{rt("backToSite")}</Link>}
     >
-      {!registrationAvailable && mode === "login" && ctx?.role === "super_admin" && (
+      {!registrationAvailable && mode === "login" && accessContext?.role === "super_admin" && (
         <div className="mb-4 flex items-center gap-2 px-1">
           <div className="flex items-center gap-2 rounded-xl bg-brand-500/10 px-3 py-2 border border-brand-500/20">
             <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-brand-500/20">
@@ -423,6 +423,7 @@ export default function AccessLogin() {
       open={recoveryOpen}
       onClose={() => setRecoveryOpen(false)}
       onBack={() => setRecoveryOpen(false)}
+      accessDoor={{ slug, ctx }}
     />
 
     {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}

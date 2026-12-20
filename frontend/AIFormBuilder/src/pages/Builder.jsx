@@ -442,7 +442,7 @@ export default function Builder() {
         <SaveIndicator state={saveState} t={t} />
 
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto scrollbar-thin sm:gap-3">
-          <LanguageSwitcher className="mr-1 hidden sm:flex" />
+          <LanguageSwitcher className="mr-5 hidden sm:flex" />
           <BlackTip label={`${t("undo")} (Ctrl+Z)`}>
             <Button variant="ghost" size="icon" onClick={() => { undo(); markDirty(); }} aria-label={t("undo")}>
               <Undo2 className="h-4.5 w-4.5" />

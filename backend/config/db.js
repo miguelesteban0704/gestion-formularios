@@ -306,6 +306,42 @@ async function migrate() {
   `);
 
   await query(`
+    CREATE TABLE IF NOT EXISTS password_reset_mail_outbox (
+      id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      password_reset_id uuid NOT NULL UNIQUE REFERENCES password_resets(id) ON DELETE CASCADE,
+      ciphertext        text,
+      nonce             text,
+      tag               text,
+      state             text NOT NULL DEFAULT 'pending'
+                          CHECK (state IN ('pending', 'processing', 'sent', 'cancelled', 'expired', 'failed')),
+      attempts          integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+      next_attempt_at   timestamptz NOT NULL DEFAULT now(),
+      lease_until       timestamptz,
+      expires_at        timestamptz NOT NULL,
+      error_code        text,
+      created_at        timestamptz NOT NULL DEFAULT now(),
+      updated_at        timestamptz NOT NULL DEFAULT now(),
+      CHECK (
+        (ciphertext IS NULL AND nonce IS NULL AND tag IS NULL)
+        OR (ciphertext IS NOT NULL AND nonce IS NOT NULL AND tag IS NOT NULL)
+      ),
+      CHECK (
+        state NOT IN ('sent', 'cancelled', 'expired', 'failed')
+        OR (ciphertext IS NULL AND nonce IS NULL AND tag IS NULL)
+      ),
+      CHECK (
+        state NOT IN ('pending', 'processing')
+        OR (ciphertext IS NOT NULL AND nonce IS NOT NULL AND tag IS NOT NULL)
+      )
+    );
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_password_reset_mail_outbox_claim
+    ON password_reset_mail_outbox (next_attempt_at, created_at)
+    WHERE state IN ('pending', 'processing');
+  `);
+
+  await query(`
     CREATE TABLE IF NOT EXISTS site_settings (
       key        text PRIMARY KEY,
       value      jsonb NOT NULL DEFAULT '{}'::jsonb,

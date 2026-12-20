@@ -1,0 +1,137 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   THEME TOGGLE — "Celestial Track"
+   Interruptor de 3 posiciones con paisaje vivo:
+     system (izq.) → mitad día / mitad noche
+     dark   (centro) → noche con estrellas y luna
+     light  (der.) → día con nubes y sol
+   data-mode="system" | "dark" | "light"
+   ═══════════════════════════════════════════════════════════════════════ */
+.tt-btn {
+  --tt-w: 4.75rem; --tt-h: 2.25rem; --tt-pad: .2rem; --tt-th: calc(var(--tt-h) - var(--tt-pad) * 2);
+  --tt-x: var(--tt-pad);
+  --tt-ease: cubic-bezier(.34, 1.4, .5, 1);
+  position: relative; display: inline-flex; align-items: center; gap: .65rem; padding: 0; border: 0; cursor: pointer; background: none; color: var(--fg, #0f172a);
+  font: inherit; -webkit-tap-highlight-color: transparent; border-radius: 999px;
+  transition: transform 150ms var(--ease-premium, ease);
+}
+.tt-btn[data-mode="dark"]  { --tt-x: calc((var(--tt-w) - var(--tt-th)) / 2); }
+.tt-btn[data-mode="light"] { --tt-x: calc(var(--tt-w) - var(--tt-th) - var(--tt-pad)); }
+.tt-btn:active { transform: scale(.96); }
+.tt-btn:focus-visible { outline: 0; }
+.tt-btn:focus-visible .tt-track { box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--color-brand-500, #6366f1), 0 10px 22px -10px rgb(0 0 0 / .5); }
+
+/* En el header autenticado el interruptor queda entre Notificaciones e Idioma.
+   El utilitario w-11 del header dejaba el botón en 44px mientras la pista mide
+   4.75rem (76px): la pista desbordaba 32px y llegaba a solaparse con el selector
+   de idioma. El ancho automático da cabida a la pista y el margen aporta el
+   espacio visible; sin `width:auto` la regla no layer de Tailwind gana. */
+.tt-btn--header { width: auto; margin-inline: .5rem; }
+
+/* Pista */
+.tt-track { position: relative; isolation: isolate; overflow: hidden; flex: none; width: var(--tt-w); height: var(--tt-h); border-radius: 999px;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .18), 0 10px 20px -12px rgb(15 23 42 / .55);
+  transition: box-shadow 150ms; }
+.tt-btn:hover .tt-track { box-shadow: inset 0 2px 5px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .3), 0 12px 24px -10px rgb(15 23 42 / .6); }
+
+/* Capas de cielo: se funden según el modo */
+.tt-sky { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 400ms ease; }
+.tt-sky--day { background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 55%, #fde68a 130%); }
+.tt-sky--night { background: radial-gradient(120% 100% at 80% 120%, #4338ca 0%, transparent 60%), linear-gradient(180deg, #0b1020, #1e1b4b); }
+.tt-sky--sys { background: linear-gradient(115deg, #1e1b4b 0 50%, #7dd3fc 50% 100%); }
+.tt-btn[data-mode="light"] .tt-sky--day,
+.tt-btn[data-mode="dark"] .tt-sky--night,
+.tt-btn[data-mode="system"] .tt-sky--sys { opacity: 1; }
+.tt-btn[data-mode="system"] .tt-sky--sys::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 46%, rgb(255 255 255 / .55) 50%, transparent 54%); }
+
+.tt-star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px 1px rgb(255 255 255 / .7); animation: tt-twinkle 2.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.tt-star--lg { width: 3px; height: 3px; }
+.tt-cloud { position: absolute; width: var(--w, 1.4rem); height: .7rem; border-radius: 999px; background: #fff; box-shadow: -.35rem -.2rem 0 -.05rem #fff, .2rem -.3rem 0 0 #fff; animation: tt-float 5s ease-in-out infinite alternate; }
+
+/* Ficha móvil: sol / luna / monitor */
+.tt-thumb { position: absolute; top: var(--tt-pad); left: 0; z-index: 1; display: grid; place-items: center; width: var(--tt-th); height: var(--tt-th); border-radius: 50%;
+  transform: translateX(var(--tt-x)); transition: transform 450ms var(--tt-ease), background 300ms, box-shadow 300ms, color 300ms; }
+.tt-btn[data-mode="light"] .tt-thumb {
+  color: #b45309; background: radial-gradient(circle at 35% 30%, #fff7b0, #fbbf24 55%, #f59e0b);
+  box-shadow: 0 0 14px 4px rgb(251 191 36 / .75), inset 0 -2px 4px rgb(180 83 9 / .3);
+  animation: tt-sun 3s ease-in-out infinite alternate; }
+.tt-btn[data-mode="dark"] .tt-thumb {
+  color: #475569; background: radial-gradient(circle at 35% 30%, #ffffff, #e2e8f0 55%, #94a3b8);
+  box-shadow: 0 0 12px 2px rgb(199 210 254 / .55), inset -3px -3px 6px rgb(71 85 105 / .35); }
+.tt-btn[data-mode="system"] .tt-thumb {
+  color: #0f172a; background: linear-gradient(115deg, #f1f5f9 0 50%, #cbd5e1 50%);
+  box-shadow: 0 4px 10px -2px rgb(0 0 0 / .45), inset 0 1px 0 #fff; }
+
+/* Texto y puntos de estado */
+.tt-label { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; line-height: 1; white-space: nowrap; }
+.tt-label b { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; }
+.tt-dots { display: inline-flex; gap: .2rem; }
+.tt-dots i { width: .3rem; height: .3rem; border-radius: 999px; background: var(--fg-muted, #64748b); opacity: .35; transition: width 250ms var(--tt-ease), opacity 150ms, background 150ms; }
+.tt-dots i.is-on { width: .9rem; opacity: 1; background: var(--color-brand-500, #6366f1); }
+
+.tt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Rail flotante: recogido se ve como un único icono (el mismo medallón y los
+   mismos tonos del modo, sin la pista de 4.75rem que desbordaba la columna de
+   46px). Al expandir el rail con hover/foco, vuelve la pista completa del
+   header: no se duplica el componente, sólo cambia la piel por CSS. */
+.tt-btn--rail .tt-track {
+  transition:
+    width 0.4s var(--sb-ease, var(--ease-premium, ease)),
+    height 0.4s var(--sb-ease, var(--ease-premium, ease)),
+    border-radius 0.4s var(--sb-ease, var(--ease-premium, ease)),
+    box-shadow 150ms;
+}
+
+.tt-btn--rail .tt-thumb {
+  transition:
+    transform 450ms var(--tt-ease), background 300ms, box-shadow 300ms, color 300ms,
+    width 0.4s var(--sb-ease, var(--ease-premium, ease)),
+    height 0.4s var(--sb-ease, var(--ease-premium, ease)),
+    border-radius 0.4s var(--sb-ease, var(--ease-premium, ease));
+}
+
+/* El envoltorio del icono del menú (.sb-icon) mide 48px para las filas del
+   rail. Dentro del medallón (44px recogido, 29.6px en la pista) ese ancho
+   empujaba el icono 2px/9.2px a la derecha del centro. Ocupando todo el
+   medallón, `place-items: center` lo centra de verdad en los dos estados. */
+.tt-btn--rail .tt-thumb .sb-icon {
+  width: 100%;
+  height: 100%;
+}
+
+/* Recogido: círculo compacto de 36px (el medallón de 44px se veía grande en la
+   columna del rail). El marco del pie se reduce a 38px —36px de pista + 1px de
+   borde a cada lado— para que no quede una caja vacía alrededor. */
+.sb:not(:hover):not(:focus-within) .sb-foot {
+  height: 38px;
+  border-radius: 50%;
+}
+
+.sb:not(:hover):not(:focus-within) .tt-btn--rail .tt-track {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sb:not(:hover):not(:focus-within) .tt-btn--rail .tt-sky {
+  display: none;
+}
+
+.sb:not(:hover):not(:focus-within) .tt-btn--rail[data-mode] .tt-thumb {
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  transform: none;
+}
+
+@keyframes tt-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.2); } }
+@keyframes tt-float { to { transform: translateX(-.35rem); } }
+@keyframes tt-sun { to { box-shadow: 0 0 20px 6px rgb(251 191 36 / .85), inset 0 -2px 4px rgb(180 83 9 / .3); } }
+@media (prefers-reduced-motion: reduce) {
+  .tt-star, .tt-cloud, .tt-btn[data-mode="light"] .tt-thumb { animation: none; }
+  .tt-thumb, .tt-sky, .tt-dots i, .tt-btn { transition-duration: .01ms; }
+}

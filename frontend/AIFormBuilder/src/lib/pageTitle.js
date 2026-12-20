@@ -36,10 +36,12 @@ export function resolveDocumentTitle({ pathname, search = "", t, authPhase = nul
   const conMarca = (clave) => `${BRAND} - ${t(clave)}`;
 
   // Traspaso con el IDP: el destino es la pantalla de acceso o el panel.
-  if (authPhase === "login") return conMarca("logIn");
+  if (authPhase === "login" && pathname === "/" ) return conMarca("logIn");
   if (authPhase === "logout") return conMarca("panelHome");
 
-  if (pathname === LOGIN_PATH) return conMarca("logIn");
+  // `/login` ya no lleva al sitio: es una ruta desconocida legada y debe
+  // rotularse exactamente como 404, incluso cuando venció una sesión.
+  if (pathname === LOGIN_PATH) return conMarca("pageNotFound");
   if (pathname.startsWith(CALLBACK_PATH)) return conMarca("panelHome");
 
   // «Establecer contraseña»: la página de activación del correo (`/activar`)

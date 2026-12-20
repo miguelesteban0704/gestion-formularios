@@ -93,7 +93,7 @@
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.025em;
-  text-shadow: 0 0 12px color-mix(in srgb, var(--card-accent) 30%, transparent);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--color-brand-600) 30%, transparent);
   white-space: nowrap;
   transition:
     transform 150ms ease-out,
@@ -566,6 +566,151 @@
   line-height: 1;
   letter-spacing: 0.02em;
   box-shadow: inset 0 1px 0 0 color-mix(in srgb, #ffffff 45%, transparent);
+}
+
+/* ── Tabla «Aurora» (AdminTable.jsx) ────────────────────────────────────
+   Reglas acotadas a `.adm-table`: las utilidades `adm-th` / `adm-td` /
+   `adm-tr*` de arriba NO se tocan porque otras tablas del panel las usan
+   por su cuenta. Son CSS normal (sin capa), así que ganan a esas utilidades.
+
+   Modelo de tabla `border-collapse: separate`: es lo que permite que una
+   fila tenga esquinas redondeadas y se enmarque al hover, algo que el modo
+   `collapse` no deja. Por eso la raya entre filas va como `box-shadow` inset
+   de cada celda (los bordes de `tr` no se pintan en este modelo) y se apaga en
+   la fila bajo el cursor, que se dibuja con su propio marco de acento.
+
+   Todo el color sale de `--card-accent` (el del panel) y de los tokens
+   `--border` / `--surface-2` / `--fg-muted`: claro, oscuro y acento en vivo
+   funcionan sin clases extra. */
+.adm-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  --adm-rule: color-mix(in srgb, var(--border) 70%, transparent);
+  --adm-ring: color-mix(in srgb, var(--card-accent) 26%, var(--border));
+  --adm-wash: color-mix(in srgb, var(--card-accent) 7%, transparent);
+}
+
+.dark .adm-table {
+  --adm-ring: color-mix(in srgb, var(--card-accent) 34%, var(--border));
+  --adm-wash: color-mix(in srgb, var(--card-accent) 11%, transparent);
+}
+
+/* Cabecera: cristal con filete de acento. `sticky` va en cada `th` (Safari no
+   respeta `thead`), y solo se queda fija si el contenedor limita su altura. */
+.adm-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--surface-2) 96%, transparent),
+      color-mix(in srgb, var(--surface-2) 86%, transparent));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--card-accent) 18%, var(--border));
+  transition: color 150ms ease;
+}
+
+.adm-table thead th:hover { color: var(--fg); }
+
+.adm-table thead th:first-child { border-top-left-radius: calc(var(--card-radius) - 2px); }
+.adm-table thead th:last-child { border-top-right-radius: calc(var(--card-radius) - 2px); }
+
+/* Filas: la tabla las deja sin borde ni fondo propios (las pinta cada celda). */
+.adm-table .adm-row {
+  border-bottom: 0;
+  background-color: transparent;
+  animation: adm-row-in 480ms var(--ease-premium) both;
+  animation-delay: calc(min(var(--r, 0), 12) * 26ms);
+}
+
+.adm-table .adm-row:hover { background-color: transparent; }
+
+.adm-table .adm-row .adm-td {
+  position: relative;
+  box-shadow: inset 0 -1px 0 var(--adm-rule);
+  transition:
+    background-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.adm-table .adm-row:last-child .adm-td { box-shadow: none; }
+
+.adm-table .adm-row .adm-td:first-child { border-radius: 14px 0 0 14px; }
+.adm-table .adm-row .adm-td:last-child { border-radius: 0 14px 14px 0; }
+
+/* Fila activa (cursor o foco de teclado dentro de ella): se tiñe y se enmarca. */
+.adm-table .adm-row:hover .adm-td,
+.adm-table .adm-row:focus-within .adm-td {
+  background-color: var(--adm-wash);
+  box-shadow:
+    inset 0 1px 0 var(--adm-ring),
+    inset 0 -1px 0 var(--adm-ring);
+}
+
+.adm-table .adm-row:hover .adm-td:first-child,
+.adm-table .adm-row:focus-within .adm-td:first-child {
+  box-shadow:
+    inset 0 1px 0 var(--adm-ring),
+    inset 0 -1px 0 var(--adm-ring),
+    inset 1px 0 0 var(--adm-ring);
+}
+
+.adm-table .adm-row:hover .adm-td:last-child,
+.adm-table .adm-row:focus-within .adm-td:last-child {
+  box-shadow:
+    inset 0 1px 0 var(--adm-ring),
+    inset 0 -1px 0 var(--adm-ring),
+    inset -1px 0 0 var(--adm-ring);
+}
+
+/* Barra de luz a la izquierda de la fila activa. */
+.adm-table .adm-row .adm-td:first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 24%;
+  bottom: 24%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--card-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--card-accent) 75%, transparent);
+  transform: scaleY(0);
+  transition: transform 380ms var(--ease-premium);
+  pointer-events: none;
+}
+
+.adm-table .adm-row:hover .adm-td:first-child::before,
+.adm-table .adm-row:focus-within .adm-td:first-child::before {
+  transform: scaleY(1);
+}
+
+/* Acciones: atenuadas en reposo, plenas con la fila. Nunca `display: none` ni
+   `opacity: 0`: en táctil no hay hover y el teclado debe poder llegar. */
+.adm-table .adm-td[data-actions] > * {
+  opacity: 0.72;
+  transition: opacity 200ms ease;
+}
+
+.adm-table .adm-row:hover .adm-td[data-actions] > *,
+.adm-table .adm-row:focus-within .adm-td[data-actions] > * {
+  opacity: 1;
+}
+
+@keyframes adm-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-table .adm-row { animation: none; }
+
+  .adm-table .adm-row .adm-td,
+  .adm-table .adm-row .adm-td:first-child::before,
+  .adm-table .adm-td[data-actions] > *,
+  .adm-table thead th {
+    transition: none;
+  }
 }
 
 /* ── Live search bar (premium) ──────────────────────────────────────────

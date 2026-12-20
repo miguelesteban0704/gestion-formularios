@@ -79,8 +79,10 @@ export function useOfflineGuard() {
    * Verifica la conectividad y lanza un error si no hay conexión.
    * El error incluye el mensaje localizado para mostrar en un modal.
    */
-  const guard = async (context) => {
-    const { online, message: _message } = await checkConnectivity();
+  const guard = async (context, { skipHealthProbe = false } = {}) => {
+    const { online, message: _message } = skipHealthProbe
+      ? { online: navigator.onLine, message: navigator.onLine ? "online" : "offline" }
+      : await checkConnectivity();
     if (!online) {
       const error = new Error(getOfflineMessage(context));
       // Adjuntar metadatos para que el componente sepa que es un error de conectividad

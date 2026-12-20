@@ -90,7 +90,7 @@ export function FabSpeedDial({
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const accent = theme?.accent ?? "var(--color-brand-600)";
+  const accent = theme?.accent ?? "#001EFE";
   const accentVars = { "--fab-accent": accent } as CSSProperties;
 
   const close = (returnFocus = true) => {

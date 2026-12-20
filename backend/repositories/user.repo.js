@@ -1,5 +1,7 @@
-import { query } from "../config/db.js";
+import { query, withTransaction } from "../config/db.js";
 import { deriveUsernameBase, uniqueUsernameCandidate } from "../utils/username.js";
+import { hashPasswordResetToken } from "../utils/passwordResetToken.js";
+import { randomBytes } from "node:crypto";
 
 function mapUser(row) {
   if (!row) return null;
@@ -201,6 +203,69 @@ export async function findUserWithSecret(emailOrUsername) {
   };
 }
 
+function mapRecoveryUser(row) {
+  if (!row) return null;
+  return {
+    _id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash || null,
+    role: row.role || null,
+    entityId: row.entity_id || null,
+    accessUrlId: row.access_url_id || null,
+    isActive: row.is_active !== false,
+  };
+}
+
+export function createRecoveryUserLookups({ query: runQuery }) {
+  if (typeof runQuery !== "function") {
+    throw new TypeError("Recovery user lookups require a query function");
+  }
+
+  return {
+    async findAccessRecoveryUser({ email, accessUrlId, role, entityId }) {
+      const { rows } = await runQuery(
+        `SELECT id, email, password_hash, role, entity_id, access_url_id, is_active
+         FROM users
+         WHERE LOWER(email) = LOWER($1)
+           AND access_url_id = $2
+           AND role = $3
+           AND entity_id = $4
+           AND password_hash IS NOT NULL
+         LIMIT 1`,
+        [email, accessUrlId, role, entityId],
+      );
+      return mapRecoveryUser(rows[0]);
+    },
+
+    async findSuperAdminRecoveryUser({ email, configuredEmail = null }) {
+      const { rows } = await runQuery(
+        `SELECT id, email, password_hash, role, entity_id, access_url_id, is_active
+         FROM users
+         WHERE LOWER(email) = LOWER($1)
+           AND password_hash IS NOT NULL
+           AND (
+             ($2::text IS NULL AND role = 'super_admin')
+             OR (
+               $2::text IS NOT NULL
+               AND LOWER(email) = LOWER($2)
+               AND (role = 'super_admin' OR role IS NULL)
+             )
+           )
+         LIMIT 1`,
+        [email, configuredEmail],
+      );
+      return mapRecoveryUser(rows[0]);
+    },
+  };
+}
+
+const recoveryUserLookups = createRecoveryUserLookups({ query });
+
+export const findAccessRecoveryUser = (...args) =>
+  recoveryUserLookups.findAccessRecoveryUser(...args);
+export const findSuperAdminRecoveryUser = (...args) =>
+  recoveryUserLookups.findSuperAdminRecoveryUser(...args);
+
 export async function findEntityAdminByEntity(entityId, excludeUserId = null) {
   const params = [entityId];
   let excludeClause = "";
@@ -340,17 +405,12 @@ export async function countByRole(role) {
 }
 
 // ── Recuperación de contraseña (tokens de un solo uso, con caducidad) ───────
-import crypto from "node:crypto";
 
-function sha256(value) {
-  return crypto.createHash("sha256").update(String(value)).digest("hex");
-}
-
-export async function createPasswordReset(userId, ttlMinutes, token = crypto.randomBytes(32).toString("hex")) {
+export async function createPasswordReset(userId, ttlMinutes, token = randomBytes(32).toString("hex")) {
   const expiresAt = new Date(Date.now() + ttlMinutes * 60000).toISOString();
   await query(
     `INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-    [userId, sha256(token), expiresAt],
+    [userId, hashPasswordResetToken(token), expiresAt],
   );
   return token;
 }
@@ -361,11 +421,20 @@ export async function findValidPasswordReset(token) {
      JOIN users u ON u.id = pr.user_id
      WHERE pr.token_hash = $1 AND pr.used_at IS NULL AND pr.expires_at > now()
      LIMIT 1`,
-    [sha256(token)],
+    [hashPasswordResetToken(token)],
   );
   return rows[0] || null;
 }
 
 export async function markPasswordResetUsed(id) {
-  await query(`UPDATE password_resets SET used_at = now() WHERE id = $1`, [id]);
+  await withTransaction(async (client) => {
+    await client.query(`UPDATE password_resets SET used_at = now() WHERE id = $1`, [id]);
+    await client.query(
+      `UPDATE password_reset_mail_outbox
+       SET state = 'cancelled', ciphertext = NULL, nonce = NULL, tag = NULL,
+           lease_until = NULL, error_code = NULL, updated_at = now()
+       WHERE password_reset_id = $1 AND state IN ('pending', 'processing')`,
+      [id],
+    );
+  });
 }

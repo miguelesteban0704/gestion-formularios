@@ -11,14 +11,16 @@ import * as userRepo from "../repositories/user.repo.js";
 import * as sessionRepo from "../repositories/session.repo.js";
 import * as entityRepo from "../repositories/entity.repo.js";
 import { env } from "../config/env.js";
-import { isMailConfigured, sendPasswordResetCode } from "../services/mail.service.js";
-import { safeMailErrorCode } from "../utils/mailConfiguration.js";
-import { recoveryCodeLogMessage, recoveryResponseData } from "../utils/recoveryPolicy.js";
+import { isMailConfigured } from "../services/mail.service.js";
+import { recoveryResponseData } from "../utils/recoveryPolicy.js";
 import { sendWelcomeForNewUser, tempPasswordExpiry, isCredentialVariant } from "../services/welcome.service.js";
 import { resolveActiveAccessUrl, registerUse, assertAccessUrlFor } from "../services/accessUrl.service.js";
 import { ROLES, MANAGEABLE_ROLES } from "../middleware/rbac.js";
 import { auditNow } from "../middleware/rbac.js";
 import { userSnapshot } from "../utils/auditTarget.js";
+import { createPasswordRecoveryService } from "../services/passwordRecovery.service.js";
+import { enqueuePasswordResetMail } from "../repositories/passwordResetMailOutbox.repo.js";
+import { isRecoveryOutboxKeyValid } from "../utils/recoveryOutboxCrypto.js";
 
 /**
  * Autenticación local paralela (email/usuario + contraseña, bcrypt).
@@ -343,47 +345,48 @@ export const localLogout = asyncHandler(async (req, res) => {
   sendSuccess(res, { message: "Sesión cerrada" });
 });
 
-// Recuperación por código numérico: respuesta idéntica exista o no el correo
-// (no enumerar). El código caduca en passwordResetTtlMinutes y es de un solo uso.
-export const localForgot = asyncHandler(async (req, res) => {
-  const { email } = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
-  const user = await userRepo.findUserWithSecret(email);
-  if (!user?.passwordHash) {
-    sendSuccess(res, {
-      message: "Si el correo existe, se envió un código de recuperación",
-      data: {},
-    });
-    return;
-  }
-
-  const code = String(crypto.randomInt(100000, 1000000));
-  await userRepo.createPasswordReset(user._id, env.passwordResetTtlMinutes, code);
-  await auditNow(req, "auth.local.forgot", { entityType: "user", entityId: user._id });
-
-  let mailed = false;
-  console.log("[local-auth] Intentando enviar correo de recuperación a:", user.email);
-  try {
-    const { preview } = await sendPasswordResetCode({
-      to: user.email,
-      code,
-      ttlMinutes: env.passwordResetTtlMinutes,
-    });
-    mailed = true;
-    console.log("[local-auth] Correo enviado correctamente, preview:", preview);
-  } catch (e) {
-    console.error("[local-auth] FALLO al enviar correo de recuperación:", e);
-    console.error("[local-auth] código:", e?.code, "status:", e?.status, "mensaje:", e?.message, "response:", e?.response);
-  }
-  const recoveryLog = !mailed && recoveryCodeLogMessage({ nodeEnv: env.nodeEnv, email, code });
-  if (recoveryLog) console.log(recoveryLog);
-
-  /* Sin logs de diagnóstico en la respuesta: el diagnóstico del proveedor se
-     queda en la consola del servidor; el cliente solo recibe el resultado. */
-  sendSuccess(res, {
-    message: "Si el correo existe, se envió un código de recuperación",
-    data: { ...recoveryResponseData({ nodeEnv: env.nodeEnv, code, mailed }) },
-  });
+const passwordRecovery = createPasswordRecoveryService({
+  resolveActiveAccessUrl,
+  findAccessRecoveryUser: userRepo.findAccessRecoveryUser,
+  findSuperAdminRecoveryUser: ({ email }) =>
+    userRepo.findSuperAdminRecoveryUser({ email, configuredEmail: env.superAdminEmail }),
+  enqueuePasswordResetMail: (job) =>
+    enqueuePasswordResetMail({ ...job, key: env.recoveryOutboxEncryptionKey }),
+  generateRecoveryCode: () => String(crypto.randomInt(100000, 1000000)),
+  auditRecoveryRequest: ({ req, user }) =>
+    auditNow(req, "auth.local.forgot", { entityType: "user", entityId: user._id }),
+  superAdminEmail: env.superAdminEmail,
+  ttlMinutes: env.passwordResetTtlMinutes,
+  recoveryAvailable: isRecoveryOutboxKeyValid(env.recoveryOutboxEncryptionKey),
 });
+
+export function createLocalForgotController({
+  requestPasswordRecovery,
+  nodeEnv = "production",
+}) {
+  return async function localForgotHandler(req, res) {
+    const { email, slug, ctx } = z
+      .object({
+        email: z.string().trim().toLowerCase().email(),
+        slug: z.string().trim().min(1).max(64).nullish(),
+        ctx: z.string().trim().min(1).max(2048).nullish(),
+      })
+      .parse(req.body);
+
+    const { queued, code } = await requestPasswordRecovery({ email, slug, ctx, req });
+    sendSuccess(res, {
+      message: "If the email is associated with an account that can access this page, instructions will arrive shortly",
+      data: { ...recoveryResponseData({ nodeEnv, code, queued }) },
+    });
+  };
+}
+
+// El reset y el mensaje de correo se confirman juntos en el outbox; la petición
+// no espera al proveedor externo y nunca devuelve un oráculo de pertenencia.
+export const localForgot = asyncHandler(createLocalForgotController({
+  requestPasswordRecovery: passwordRecovery.requestPasswordRecovery,
+  nodeEnv: env.nodeEnv,
+}));
 
 /* Contexto de la cuenta dueña de un token de activación/restablecimiento.
    Público y SIN consumir el token: solo dice qué rol (y entidad) tiene la

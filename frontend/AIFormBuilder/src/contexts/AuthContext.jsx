@@ -352,6 +352,7 @@ export function AuthProvider({ children }) {
         open={sessionExpired.active}
         onClose={handleSessionExpiredClose}
         onSignIn={handleSessionExpiredSignIn}
+        isManagerDoor={isEntityAdmin(user) || isCreator(user)}
         reason={sessionExpired.reason}
       />
     </AuthContext.Provider>

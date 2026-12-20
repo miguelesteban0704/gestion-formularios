@@ -882,11 +882,7 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
               value: q.id,
               label: String(q.label || q.type).slice(0, 60),
             })),
-            /* La matriz Likert no ofrece «Misma Pregunta»: su respuesta es un
-               mapa fila→valor y la condición genérica nunca coincidiría. */
-            ...(field.type === "likert_matrix"
-              ? []
-              : [{ value: "__same_field__", label: t("sameQuestion") || "Misma Pregunta" }]),
+            { value: "__same_field__", label: t("sameQuestion") || "Misma Pregunta" },
           ]}
           value={cond.sameFieldCondition !== undefined ? "__same_field__" : cond.questionId}
           onChange={(v) => {

@@ -3,6 +3,17 @@ import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { runBootstrap } from "./utils/bootstrap.js";
 import { startAuditRetentionScheduler, stopAuditRetentionScheduler } from "./services/auditRetention.service.js";
+import {
+  claimPasswordResetMailJobs,
+  finishPasswordResetMail,
+  getPasswordResetMailEligibility,
+  markPasswordResetMailSent,
+  retryPasswordResetMail,
+  renewPasswordResetMailLease,
+} from "./repositories/passwordResetMailOutbox.repo.js";
+import { sendPasswordResetCode } from "./services/mail.service.js";
+import { createConfiguredPasswordResetMailWorker } from "./services/passwordResetMailRuntime.service.js";
+import { decryptRecoveryMailPayload } from "./utils/recoveryOutboxCrypto.js";
 import https from "https";
 import http from "http";
 import fs from "fs";
@@ -49,6 +60,21 @@ function loadCerts() {
 async function start() {
   await connectDB();
   await runBootstrap();
+  const recoveryWorker = createConfiguredPasswordResetMailWorker({
+    encryptionKey: env.recoveryOutboxEncryptionKey,
+    repo: {
+      claimPasswordResetMailJobs,
+      renewPasswordResetMailLease,
+      markPasswordResetMailSent,
+      getPasswordResetMailEligibility,
+      retryPasswordResetMail,
+      finishPasswordResetMail,
+    },
+    sendPasswordResetCode,
+    decryptPayload: decryptRecoveryMailPayload,
+    logger: console,
+  });
+  if (recoveryWorker) await recoveryWorker.start();
   // Iniciar scheduler de retención de bitácora (auto-purga cada 60 días)
   await startAuditRetentionScheduler();
 
@@ -76,6 +102,7 @@ async function start() {
 
   // Apagado graceful: detener scheduler de retención
   const shutdown = () => {
+    recoveryWorker?.stop();
     stopAuditRetentionScheduler();
     server.close(() => process.exit(0));
   };
@@ -83,7 +110,10 @@ async function start() {
   process.on("SIGINT", shutdown);
 }
 
-start();
+start().catch((error) => {
+  console.error("Backend startup failed:", error.message);
+  process.exitCode = 1;
+});
 
 process.on("unhandledRejection", (reason) => {
   console.error("Unhandled Rejection:", reason);

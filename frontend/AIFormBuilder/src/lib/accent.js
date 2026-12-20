@@ -4,7 +4,7 @@
  */
 
 export const ACCENT_KEY = "formly_accent";
-export const DEFAULT_ACCENT = "#00D2FF";
+export const DEFAULT_ACCENT = "#001adb";
 
 /**
  * Acento impuesto al gestor de entidad y al gestor de formularios
@@ -12,7 +12,7 @@ export const DEFAULT_ACCENT = "#00D2FF";
  * tienen la pestaña Apariencia, no pueden cambiarlo. El super_admin no se
  * toca: conserva su propio acento.
  */
-export const MANAGED_ACCENT = "#473ce2";
+export const MANAGED_ACCENT = "#001adb";
 
 /**
  * El ÚNICO formato de acento que existe en el sistema: `#RRGGBB` en minúsculas.

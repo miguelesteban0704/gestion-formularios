@@ -14,6 +14,7 @@ const MESSAGES = {
   "Form deleted": "Formulario eliminado",
   "Response recorded": "Respuesta registrada",
   "Response deleted": "Respuesta eliminada",
+  "If the email is associated with an account that can access this page, instructions will arrive shortly": "Si el correo está asociado a una cuenta con acceso a esta página, recibirás instrucciones en breve",
   "Authentication required": "Autenticación requerida",
   "Invalid or expired token": "La sesión no es válida o ha caducado",
   "User no longer exists": "El usuario ya no existe",

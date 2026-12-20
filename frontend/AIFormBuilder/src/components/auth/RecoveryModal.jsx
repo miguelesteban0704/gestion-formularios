@@ -13,7 +13,6 @@ import {
 import { z } from "zod";
 import { toast } from "sonner";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
-import { useRoleT } from "../../lib/roleI18n.js";
 import { Button } from "../ui/Button.jsx";
 import { localAuthApi } from "../../services/index.js";
 import { cn } from "../../lib/utils.js";
@@ -36,10 +35,9 @@ import { useOfflineGuard } from "../../lib/connectivity.js";
  * - `expectedEmail` (string) — email obligatorio que debe escribir el usuario.
  *   Si se proporciona, el campo se validará para asegurar que sea exactamente ese correo.
  */
-export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) {
+export default function RecoveryModal({ open, onClose, onBack, expectedEmail, accessDoor = {} }) {
   const { language, t } = useLanguage();
   const es = language === "es";
-  const rt = useRoleT();
 
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -116,15 +114,14 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
     setBusy(true);
     try {
       /* Verificar conectividad antes de enviar el correo de recuperación. */
-      await guard("forgot");
+      await guard("forgot", { skipHealthProbe: true });
       /* `localAuthApi.forgot` responde igual exista o no el correo: nunca
          revela si una dirección está registrada (seguridad). */
-      await localAuthApi.forgot(email);
+      await localAuthApi.forgot(email, accessDoor);
       setEmailSent(email);
-      /* Sin modal verde de resultado: el envío se confirma con un toast (si el
-         correo está registrado, llegaron las instrucciones) y se pasa
-         directamente al paso del código. */
-      toast.success(rt("recoverySentTitle"), { description: rt("recoverySentBody", email) });
+      toast.success(t("recoveryRequestReceivedTitle"), {
+        description: t("recoveryRequestReceivedBody"),
+      });
       setAwaitingCode(true);
     } catch (err) {
       if (err?.offline) {
@@ -133,9 +130,12 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
           description: err.message,
         });
       } else {
-        toast.error(
-          err?.message || (es ? "No se pudo enviar. Inténtalo de nuevo." : "Could not send. Try again."),
-        );
+        const queueUnavailable =
+          err?.response?.data?.details?.code === "recovery_queue_unavailable" ||
+          err?.details?.code === "recovery_queue_unavailable";
+        toast.error(queueUnavailable
+          ? t("recoveryQueueUnavailable")
+          : err?.message || (es ? "No se pudo enviar. Inténtalo de nuevo." : "Could not send. Try again."));
       }
     } finally {
       setBusy(false);
@@ -188,8 +188,8 @@ export default function RecoveryModal({ open, onClose, onBack, expectedEmail }) 
     const result = /^.{8,}$/.test(value) ? "" : t("recoveryPasswordShort");
     setPasswordError(result);
     if (!result && confirmValue) validateConfirm(confirmValue, value);
-    return result.success;
-  }, [password, confirmPassword, t]);
+    return !result;
+  }, [password, confirmPassword, t, validateConfirm]);
 
   /* El código que llega por correo puede traer espacios, guiones o saltos
      de línea ("123 456", "123-456"). Se sanitiza a dígitos puros al escribir
@@ -540,6 +540,7 @@ function Field({
   label,
   icon: Icon,
   value,
+  onChange,
   onInput,
   onPaste,
   error,
@@ -568,7 +569,7 @@ function Field({
         <Icon
           className={cn(
             "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors duration-200",
-            showError ? "text-danger" : showSuccess ? "text-success" : "text-muted group-focus-within:text-brand-500",
+            showError ? "text-danger" : showSuccess ? "text-[var(--color-success-ink)]" : "text-muted group-focus-within:text-brand-500",
           )}
           strokeWidth={1.6}
           aria-hidden="true"
@@ -583,7 +584,7 @@ function Field({
           id={id}
           type={type}
           value={value}
-          onInput={onInput}
+          onChange={onChange || onInput}
           onPaste={onPaste}
           required
           autoComplete={autoComplete}
@@ -609,7 +610,7 @@ function Field({
         </p>
       )}
       {showSuccess && !showError && (
-        <p className="flex items-center gap-1.5 text-xs text-success">
+        <p className="flex items-center gap-1.5 text-xs text-[var(--color-success-ink)]">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {successText}
         </p>

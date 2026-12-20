@@ -393,9 +393,9 @@ export function DashboardLayout({ children }) {
 
         <ThemeToggle
           showLabel
-          className="sb-item sb-foot"
+          className="sb-item sb-foot tt-btn--rail"
           iconWrapClassName="sb-icon"
-          iconClassName="h-5 w-5"
+          iconClassName="h-4 w-4"
           labelClassName="sb-label"
         />
       </aside>
@@ -423,7 +423,7 @@ export function DashboardLayout({ children }) {
                 con ⌘K/Ctrl+K (listener global de este layout). */}
             <NotificationBell />
 
-            <ThemeToggle className={iconButton} iconClassName="h-[18px] w-[18px]" />
+            <ThemeToggle className={cn(iconButton, "tt-btn--header")} iconClassName="h-[18px] w-[18px]" />
 
             <LanguageSwitcher />
             {/* Mientras la sesión se restaura no se pinta NADA: si no, la

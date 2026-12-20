@@ -16,7 +16,6 @@ import { BlackTip } from "../ui/BlackTip.jsx";
 import { Pill } from "./AdminTable.jsx";
 import { EmptyState } from "./AdminKit.jsx";
 import { cn } from "@/shared/skills";
-import { accents } from "@/shared/styles/tokens";
 import "./admin.css";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -35,21 +34,10 @@ const IS_MAC =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 
-// Paleta de acentos alternada por posición: la misma del FormCard, para que
-// cada fila de la lista gane ritmo visual sin traer su propio color.
-// Los colores que coinciden con la paleta de tarjeta del bento vienen de
-// `@/shared/styles/tokens` (var(--accent-*)); el resto son tonos propios de
-// la lista (no del sitio) y se dejan como están.
-const STRIP = [
-  { color: "var(--color-brand-600)" },
-  { color: "#4f7cc0" },
-  { color: accents.purple },
-  { color: "#c79235" },
-  { color: accents.coral },
-  { color: accents.teal },
-  { color: "#5e7fb8" },
-  { color: "#b06ca0" },
-];
+// Color primordial del sitio: azul de marca, usado en todas las filas
+// para mantener una identidad visual coherente en todo el panel. Se
+// retira el STRIP alternado para evitar la mezcla de colores por posición.
+const BRAND_BLUE = "var(--color-brand-500)";
 
 /* ── Chip de filtro activo ──────────────────────────────────────────────
    Muestra un filtro concreto con su "x" y lo limpia al pulsarlo. */
@@ -440,7 +428,7 @@ export function RowShell({ id, index = 0, density = "a", accent, className, chil
       hover
       id={id}
       className={cn("group/card relative scroll-mt-24 overflow-visible", className)}
-      style={{ "--card-accent": accent ?? STRIP[index % STRIP.length].color }}
+      style={{ "--card-accent": accent ?? BRAND_BLUE }}
     >
       <div className="p-4 sm:p-5">{children}</div>
     </Card>
