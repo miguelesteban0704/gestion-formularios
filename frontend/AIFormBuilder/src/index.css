@@ -10736,3 +10736,404 @@ html.theme-vt {
     flex-wrap: wrap;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   LanguageSwitcher · «Lente prismática»  (components/layout/LanguageSwitcher.jsx)
+   Cápsula de cristal con una lente líquida que se desliza entre ES y EN,
+   banderas-moneda que giran al elegirlas, hilo de luz en el borde y foco que
+   sigue al puntero. Prefijo `ls-`.
+
+   Reglas:
+   · Solo tokens del sistema (`--surface`, `--surface-2`, `--border`, `--fg`,
+     `--fg-muted`, `--color-brand-*`, `--color-brand-gradient-*`,
+     `--color-on-brand-gradient`): el acento en vivo (lib/accent.js) tiñe la
+     lente, el hilo y el foco sin tocar nada aquí. Los únicos colores a fuego
+     son los de las banderas (datos, no marca) y están en el JSX.
+   · Va dentro de `@layer components`: gana a la regla de radio de
+     `@layer base` para `<button>` (los `ls-opt` declaran su propio radio) y
+     pierde frente a las utilidades de Tailwind, así que un
+     `className="h-9 rounded-xl"` desde fuera sigue mandando.
+   · Claro/oscuro con `.dark`; `prefers-reduced-motion`: estado final visible,
+     sin animación.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Ángulo del hilo de luz. `@property` va fuera de las capas. */
+@property --ls-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@layer components {
+  .ls {
+    --ls-pad: 0.375rem;
+    --ls-gap: 0.25rem;
+
+    position: relative;
+    box-sizing: border-box;
+    isolation: isolate;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--ls-gap);
+    align-items: stretch;
+    height: 2.75rem;
+    padding: var(--ls-pad);
+    border-radius: var(--radius-2xl, 1.125rem);
+    background: linear-gradient(180deg,
+        color-mix(in srgb, var(--surface) 94%, transparent),
+        color-mix(in srgb, var(--surface-2) 72%, transparent));
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    box-shadow:
+      0 0 0 1px var(--border),
+      inset 0 1px 0 rgb(255 255 255 / 0.7),
+      inset 0 -6px 12px -8px color-mix(in srgb, var(--fg) 14%, transparent),
+      0 10px 24px -16px color-mix(in srgb, var(--fg) 40%, transparent);
+    transition: box-shadow var(--motion-ui, 220ms) var(--ease-ui, ease);
+  }
+
+  .dark .ls {
+    background: linear-gradient(180deg,
+        color-mix(in srgb, var(--surface-2) 78%, transparent),
+        color-mix(in srgb, var(--surface) 82%, transparent));
+    box-shadow:
+      0 0 0 1px var(--border),
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 -6px 12px -8px rgb(0 0 0 / 0.55),
+      0 12px 28px -16px rgb(0 0 0 / 0.7);
+  }
+
+  /* Hilo de luz que recorre el borde (conic girando; máscara de anillo de 1px). */
+  .ls::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--ls-a),
+        transparent 0deg,
+        color-mix(in srgb, var(--color-brand-400) 90%, transparent) 50deg,
+        color-mix(in srgb, var(--color-brand-gradient-end) 70%, transparent) 90deg,
+        transparent 150deg,
+        transparent 360deg);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0.45;
+    transition: opacity 0.4s;
+    animation: ls-orbit 7s linear infinite;
+  }
+
+  .ls:hover::before,
+  .ls:focus-within::before {
+    opacity: 1;
+  }
+
+  /* Foco bajo el puntero. */
+  .ls-spot {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(7rem circle at var(--ls-mx, 50%) 50%,
+        color-mix(in srgb, var(--color-brand-500) 20%, transparent),
+        transparent 70%);
+    transition: opacity 0.35s;
+  }
+
+  .ls:hover .ls-spot {
+    opacity: 1;
+  }
+
+  /* ── Lente líquida ─────────────────────────────────────────────────── */
+  .ls-thumb {
+    position: absolute;
+    z-index: 1;
+    top: var(--ls-pad);
+    bottom: var(--ls-pad);
+    left: var(--ls-pad);
+    width: calc((100% - 2 * var(--ls-pad) - var(--ls-gap)) / 2);
+    overflow: hidden;
+    border-radius: calc(var(--radius-2xl, 1.125rem) - var(--ls-pad) + 0.1rem);
+    pointer-events: none;
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / 0.4), transparent 60%),
+      linear-gradient(135deg,
+        var(--color-brand-gradient-start),
+        var(--color-brand-gradient-end));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.6),
+      inset 0 -9px 14px -9px rgb(0 0 0 / 0.28),
+      0 0 0 1px color-mix(in srgb, var(--color-brand-600) 40%, transparent),
+      0 12px 24px -10px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+    /* Para cambios externos (la URL, otra pestaña) que no pasan por el selector. */
+    transition:
+      transform 0.55s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)),
+      opacity 0.3s;
+  }
+
+  .ls[data-lang="en"] .ls-thumb {
+    transform: translateX(calc(100% + var(--ls-gap)));
+  }
+
+  .ls[data-lang="none"] .ls-thumb {
+    opacity: 0;
+  }
+
+  .ls-thumb[data-anim="en"] {
+    animation: ls-to-en 0.72s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
+  .ls-thumb[data-anim="es"] {
+    animation: ls-to-es 0.72s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
+  /* Destello diagonal que cruza la lente durante el trayecto. */
+  .ls-thumb-shine {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg,
+        transparent 30%,
+        rgb(255 255 255 / 0.6) 48%,
+        transparent 66%);
+    transform: translateX(-130%);
+  }
+
+  .ls-thumb[data-anim] .ls-thumb-shine {
+    animation: ls-shine 0.9s 0.05s ease-out both;
+  }
+
+  /* ── Opciones ──────────────────────────────────────────────────────── */
+  .ls-opt {
+    position: relative;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.4rem;
+    padding: 0 0.45rem;
+    border-radius: 0.8rem;
+    /* propio: no hereda el de `@layer base` */
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    line-height: 1;
+    color: var(--fg-muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--motion-ui, 220ms) var(--ease-ui, ease);
+  }
+
+  @media (min-width: 1024px) {
+    .ls-opt {
+      padding: 0 0.85rem;
+    }
+  }
+
+  .ls-opt:hover {
+    color: var(--fg);
+  }
+
+  .ls-opt[aria-checked="true"] {
+    color: var(--color-on-brand-gradient);
+  }
+
+  .ls-opt:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-brand-500) 85%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* Texto solo en escritorio (lg), igual que antes. */
+  .ls-code {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .ls-code {
+      display: inline;
+    }
+  }
+
+  /* Bandera-moneda. */
+  .ls-flag {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    overflow: hidden;
+    opacity: 0.78;
+    filter: saturate(0.55);
+    box-shadow:
+      0 0 0 1px rgb(15 23 42 / 0.2),
+      0 3px 7px -2px rgb(15 23 42 / 0.4);
+    transition:
+      filter 0.35s,
+      opacity 0.35s,
+      transform 0.45s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+      box-shadow 0.35s;
+  }
+
+  .ls-flag svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Brillo de cristal sobre la bandera. */
+  .ls-flag::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(90% 70% at 30% 12%, rgb(255 255 255 / 0.55), transparent 55%),
+      linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 0.14));
+  }
+
+  .ls-opt:hover .ls-flag {
+    opacity: 1;
+    filter: none;
+    transform: translateY(-1px) scale(1.07);
+  }
+
+  .ls-opt:active .ls-flag {
+    transform: scale(0.9);
+  }
+
+  .ls-opt[aria-checked="true"] .ls-flag {
+    opacity: 1;
+    filter: none;
+    box-shadow:
+      0 0 0 1.5px rgb(255 255 255 / 0.9),
+      0 5px 11px -3px rgb(0 0 0 / 0.45);
+  }
+
+  .ls-flag[data-flip] {
+    animation: ls-coin 0.85s var(--ease-premium, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
+  /* ── Movimiento ──────────────────────────────────────────────────── */
+  @keyframes ls-orbit {
+    to {
+      --ls-a: 360deg;
+    }
+  }
+
+  /* La lente se estira en el trayecto y se asienta con un leve rebote. */
+  @keyframes ls-to-en {
+    0% {
+      transform: translateX(0) scale(1, 1);
+    }
+
+    40% {
+      transform: translateX(calc(55% + var(--ls-gap))) scale(1.3, 0.9);
+    }
+
+    72% {
+      transform: translateX(calc(104% + var(--ls-gap))) scale(0.94, 1.04);
+    }
+
+    100% {
+      transform: translateX(calc(100% + var(--ls-gap))) scale(1, 1);
+    }
+  }
+
+  @keyframes ls-to-es {
+    0% {
+      transform: translateX(calc(100% + var(--ls-gap))) scale(1, 1);
+    }
+
+    40% {
+      transform: translateX(calc(45% + var(--ls-gap) * 0.5)) scale(1.3, 0.9);
+    }
+
+    72% {
+      transform: translateX(-4%) scale(0.94, 1.04);
+    }
+
+    100% {
+      transform: translateX(0) scale(1, 1);
+    }
+  }
+
+  @keyframes ls-shine {
+    from {
+      transform: translateX(-130%);
+    }
+
+    to {
+      transform: translateX(130%);
+    }
+  }
+
+  @keyframes ls-coin {
+    0% {
+      transform: perspective(180px) rotateY(0deg) scale(1);
+    }
+
+    40% {
+      transform: perspective(180px) rotateY(200deg) scale(1.2);
+    }
+
+    100% {
+      transform: perspective(180px) rotateY(360deg) scale(1);
+    }
+  }
+
+  /* Sin movimiento: lente en su sitio, moneda quieta, hilo estático. */
+  @media (prefers-reduced-motion: reduce) {
+
+    .ls::before,
+    .ls-thumb,
+    .ls-thumb-shine,
+    .ls-flag {
+      animation: none !important;
+    }
+
+    .ls-thumb,
+    .ls-flag,
+    .ls-spot,
+    .ls-opt {
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Alto contraste: contorno explícito y la opción activa se distingue por borde. */
+  @media (forced-colors: active) {
+    .ls {
+      border: 1px solid CanvasText;
+      box-shadow: none;
+    }
+
+    .ls::before,
+    .ls-spot,
+    .ls-thumb-shine {
+      display: none;
+    }
+
+    .ls-thumb {
+      background: Highlight;
+      box-shadow: none;
+    }
+
+    .ls-opt[aria-checked="true"] {
+      color: HighlightText;
+    }
+  }
+}
