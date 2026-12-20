@@ -1,5 +1,21 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-20 — La etiqueta de pregunta admite espacios y «Misma pregunta» sale del LanguageContext
+
+**Reporte:** (1) al renombrar una pregunta en el builder no se podía escribir el nombre con espacios; (2) en la configuración de «Matriz de opciones» la opción del selector de condición decía «Misma Pregunta» y debe decir «Misma pregunta», con el texto gobernado por el LanguageContext.
+
+**Causa raíz:** (1) el input de «Etiqueta de la pregunta» es controlado y su `value` pasa por `localizedStoredLabel` (`src/lib/i18n.js`), que hacía `.trim()` del texto guardado: el espacio final escrito desaparecía en cuanto React repintaba. (2) el valor español de la clave `sameQuestion` era «Misma Pregunta» y, además, el `ConditionEditor` excluía esa opción cuando `field.type === "likert_matrix"`.
+
+**Cambio (solo frontend):**
+- `src/lib/i18n.js` — `localizedStoredLabel` conserva la etiqueta tal cual fue escrita (los espacios ya no se recortan). El emparejamiento con rótulos conocidos y defaults sigue usando `normalizeLabelText`, que sí normaliza espacios, así que las traducciones de plantillas/IA no cambian.
+- `src/contexts/LanguageContext.jsx` — `sameQuestion` en español pasa a «Misma pregunta» (en inglés se mantiene «Same Question»).
+- `src/components/builder/FieldSettings.jsx` — el selector «Pregunta» del `ConditionEditor` ofrece `__same_field__` para todos los tipos, incluida la Matriz de opciones, con la etiqueta resuelta desde `t("sameQuestion")`.
+- Regresión nueva: `qa/question-label-spaces-and-same-question.test.js` (3): espacios preservados en es/en, valor de `sameQuestion` y opción `__same_field__` construida desde la clave traducida sin exclusión de matriz.
+
+> **Supersede:** la nota de la entrada de «Matriz Likert (`likert_matrix`)» que decía ««Misma Pregunta» no se ofrece en la matriz (su respuesta es un mapa y la condición genérica nunca coincidiría)». Ahora sí se ofrece en esa configuración.
+
+**Verificación:** focalizado 35/35 vecinos + 3/3 nueva · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (4 fallos ajenos, de los cambios sin commitear de títulos/puerta; este cambio no toca rutas). Sin cambios de backend; basta recargar el frontend.
+
 ### 2026-12-18 — 502 en endpoints de acceso: clave de recuperación ya no bloquea el backend
 
 Los endpoints de acceso devolvían 502 cuando el backend no alcanzaba a iniciar.
