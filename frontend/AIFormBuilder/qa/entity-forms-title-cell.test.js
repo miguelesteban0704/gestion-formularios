@@ -129,7 +129,7 @@ test("theSharedCellRendersWithoutReferenceErrors", async () => {
     assert.ok(withSlug.includes("#ABC123"), "the short id pill renders from the cell's own shortId");
     assert.ok(withSlug.includes("encuesta-de-prueba"), "the entity slug renders beside the pill");
     assert.ok(withSlug.includes("Creado") && withSlug.includes("Modificado"), "the timeline labels render in Spanish");
-    assert.ok(withSlug.includes("Ana Pérez") && withSlug.includes("Luis Gómez"), "both authors render with their credits");
+    assert.ok(withSlug.includes("AP") && withSlug.includes("LG"), "both authors render as initials badges; the full name lives in the BlackTip tooltip on hover");
 
     const withoutSlug = renderCell(LanguageProvider, FormTitleCell, { form });
     assert.ok(withoutSlug.includes("#ABC123"), "published forms render the pill too");

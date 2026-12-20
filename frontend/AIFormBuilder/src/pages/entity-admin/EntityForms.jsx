@@ -322,7 +322,6 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
       index={index}
       density={density}
       accent={formCardAccent(form)}
-      spotlight={false}
     >
       <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-3", ENTITY_FORMS_COLS)}>
         {/* Columna Título: la misma celda de «Formularios publicados» del

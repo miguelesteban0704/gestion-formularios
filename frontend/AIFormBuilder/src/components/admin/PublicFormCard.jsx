@@ -93,17 +93,14 @@ function initialsOf(name) {
   );
 }
 
-/* Autor de un evento (creado/modificado) con su avatar de iniciales. El
-   nombre se trunca en la columna estrecha; el nombre completo va en el
-   tooltip negro premium. */
+/* Autor de un evento (creado/modificado): solo el badge de iniciales, con
+   el nombre completo en el tooltip negro premium al pasar el mouse. La
+   columna estrecha no alcanza para el nombre de texto. */
 function AuthorCredit({ name }) {
   return (
     <BlackTip label={name} className="max-w-full min-w-0">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span aria-hidden="true" className="adm-avatar">
-          {initialsOf(name)}
-        </span>
-        <span className="truncate font-medium text-ink-muted">{name}</span>
+      <span aria-hidden="true" className="adm-avatar">
+        {initialsOf(name)}
       </span>
     </BlackTip>
   );
@@ -308,11 +305,16 @@ export function PublicFormCard({
 
   // Densidad "b": fila conectada dentro del panel único que monta PublicStats
   // (separadores `divide-y`, hover de fila y esquinas redondeadas en los extremos).
+  // Recibe `--card-accent` igual que la espaciada para que `FormTitleCell`
+  // pinte el hilo, el punto y el borde del acento del formulario (teal =
+  // borrador, dorado = plantilla, azul = desde cero) en vez de caer en azul
+  // por defecto en todas las filas.
   if (density === "b") {
     return (
       <li
         id={anchorId}
         className="group/card relative scroll-mt-24 px-4 py-3.5 transition-colors duration-200 hover:bg-surface-2 sm:px-5 first:rounded-t-[var(--card-radius)] last:rounded-b-[var(--card-radius)]"
+        style={{ "--card-accent": accent }}
       >
         {inner}
       </li>

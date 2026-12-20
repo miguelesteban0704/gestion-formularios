@@ -949,11 +949,14 @@
    y el bento del hero consume la misma definición: un solo sitio decide cómo
    se ve una tarjeta.
 
-   Dos exenciones, sin tocar su aspecto:
+   Una exención, sin tocar su aspecto:
    - `.dashboard-nav-card`: los cinco bentos del panel del gestor y las
      tarjetas de formularios (Aperture), con su propio sistema de capas.
-   - `.card-surface--plain`: las filas de formularios de la entidad que nacen de
-     `Card`, marcadas desde el componente para conservar su diseño. Las filas de «Formularios publicados» sí consumen esta superficie.
+
+   Las filas de formularios de la entidad (`EntityForms`) y las filas de
+   «Formularios publicados» (`PublicFormCard`) sí consumen esta superficie:
+   en densidad espaciada cada fila es una `Card` independiente con su acento,
+   y en densidad compacta viven dentro del único panel `card-surface`.
 
    La superficie de los desplegables también recibe el diseño, pero NO la
    entrada: ya llegan con `animate-scale-in` y dos animaciones se pelearían.

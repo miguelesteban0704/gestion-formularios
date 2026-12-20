@@ -423,6 +423,7 @@ export function RowShell({ id, index = 0, density = "a", accent, spotlight = tru
           "group/card relative scroll-mt-24 px-4 py-3.5 transition-colors duration-200 hover:bg-surface-2 sm:px-5 first:rounded-t-[var(--card-radius)] last:rounded-b-[var(--card-radius)]",
           className,
         )}
+        style={{ "--card-accent": accent }}
       >
         {children}
       </li>

@@ -133,8 +133,14 @@ test("los cinco bentos del panel y las tarjetas de formulario quedan intactos", 
   assert.doesNotMatch(publicFormCard, /spotlight=\{false\}/, "las filas de publicados ya no optan out");
   assert.match(rowShell, /spotlight = true/);
   assert.match(rowShell, /spotlight=\{spotlight\}/);
-  // La fila de formularios de la entidad es la única de `RowShell` que opta out.
-  assert.match(entityForms, /accent=\{formCardAccent\(form\)\}\s+spotlight=\{false\}/);
+  // La fila de formularios de la entidad también consume la superficie
+  // compartida (ya no opta out): ni spotlight={false} ni card-surface--plain.
+  assert.match(entityForms, /accent=\{formCardAccent\(form\)\}\s*\n\s*>/);
+  assert.doesNotMatch(
+    entityForms,
+    /spotlight=\{false\}/,
+    "la fila de formularios de la entidad ya no opta out del spotlight",
+  );
   for (const file of ["AdminKit.jsx", "FormFields.jsx", "AccessUrlSelect.jsx", "EntitySelect.jsx"]) {
     assert.match(read(`src/components/admin/${file}`), /card-surface card-surface--menu/);
   }
