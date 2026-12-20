@@ -1,5 +1,45 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-20 — Filas de «Formularios publicados» con el spotlight del hero
+
+**Reporte:** aplicar el diseño nuevo de los cards del hero a las filas de la tabla «Formularios publicados», sin tocar nada más.
+
+**Cambio (solo frontend):** en `PublicFormCard.jsx` se retira `spotlight={false}` de la `Card` que envuelve cada fila en densidad «a»; la fila pasa a consumir `card-surface` y, por tanto, el halo, los filetes, la elevación, la entrada y el tilt del gestor delegado, sin añadir listeners por fila. La densidad «b» no cambia: sus `li` viven dentro del panel `card-surface` que ya tiene el tratamiento. Quedan intactos el toolbar, la cabecera, los filtros, los bentos del panel, las tarjetas de formularios, `EntityForms` y el resto de páginas. El comentario de exenciones en `index.css` aclara que `card-surface--plain` queda reservado a las filas de la entidad.
+
+> **Supersede:** la nota del rollout anterior que decía «`PublicFormCard` y la fila de `EntityForms` optan out con `spotlight={false}`». Solo sigue optando out la fila de la entidad.
+
+**Regresión:** `qa/card-surface-spotlight.test.js` conserva sus 6 pruebas; la de exenciones deja de exigir el opt-out de publicados y la de `Card` añade un SSR real de `PublicFormCard` (con `LanguageProvider` y `MemoryRouter`) que comprueba `card-surface`, ausencia de `card-surface--plain` y ausencia del hover antiguo `hover:-translate-y-0.5`. Vista en rojo antes del cambio (fila con `plain` y hover viejo).
+
+**Verificación:** enfocado 6/6 · vecinas de tabla/tarjetas sin nuevos fallos (el único fallo es el baseline de `entityFormRowsPaintByStatusAndOrigin` en `form-card-colors`, que espera `STRIP` en `RowShell` y ya fallaba en HEAD con `BRAND_BLUE`) · suite completa 343/21, los mismos 21 nombres que HEAD · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 (con `--max-old-space-size=4096`) · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
+### 2026-12-20 — Incidente Vite: no abrir un segundo servidor en el mismo root
+
+**Reporte:** «Failed to fetch dynamically imported module: …/PrismAreaChart.jsx» en estadísticas.
+
+**Causa:** no era del componente. El servidor en `:5173` servía `PrismAreaChart.jsx` con `import … recharts.js?v=5e86c0c5`, pero esa URL respondía `504 Outdated Optimize Dep`: `node_modules/.vite/deps` no existía (solo `deps_temp_*`). Un segundo servidor Vite de prueba lanzado sobre el mismo root compartió esa caché y, al cerrarse, dejó las URLs del primero apuntando a dependencias ya no publicadas.
+
+**Solución aplicada:** reiniciar un único Vite en `:5173` con `node_modules/.vite` limpio. Verificado: el módulo y sus 9 dependencias responden 200 con el hash nuevo (`recharts.js?v=c6e93981`) y un `import()` dinámico real de `PrismAreaChart`/`VolSeg` en Chrome headless termina sin errores de consola. Sin cambios de código fuente.
+
+**Regla operativa:** para probes/arnenes, usar un worktree, otro root o un `--port` distinto **con `cacheDir` propio**; nunca cerrar un Vite auxiliar que comparta `node_modules/.vite` con el servidor del usuario.
+
+### 2026-12-20 — Hover spotlight: sombra azul-blanca moderada y borde blanco
+
+**Cambio (solo frontend):** el `:hover` de `card-surface` usa una sombra moderada de tres capas: halo del azul de marca mezclado con blanco, brillo blanco corto y filete interior. El borde pasa a blanco azulado mediante `color-mix` con `--color-brand-500` (92 % blanco en claro, 72 % en oscuro). `#001ADB` se consume como valor por defecto del token, no como hex fijo, así que respeta el acento configurable. Siguen intactos el `translate: 0 -4px` y las exenciones (cinco bentos del panel y tarjetas de formularios).
+
+**Regresión:** sexta prueba en `qa/card-surface-spotlight.test.js`, primero en rojo con el borde anterior.
+
+**Verificación:** enfocado 6/6 · suite completa 343/21, mismos 21 fallos que HEAD (337/21), ajenos · `tsc` 0 · `oxlint` 0 errores · `build` 0 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Chrome headless claro/oscuro con hover real: borde y sombra correctos en las superficies spotlight; exenciones sin cambios. Sin backend ni reinicio. Sin commitear.
+
+### 2026-12-20 — El diseño spotlight del hero llega a todas las tarjetas, salvo las excepciones acordadas
+
+**Reporte:** aplicar a todos los `card-surface` el diseño completo del bento del hero (cristal, filetes, halo del cursor, tilt, entrada y tema claro/oscuro), incluidos los desplegables, sin tocar los cinco bentos del panel del gestor ni las tarjetas de formularios.
+
+**Cambio (solo frontend):** `src/index.css` es la única fuente del tratamiento: `card-surface` gana el cristal del hero, los dos filetes, el halo con `--spot-x/--spot-y`, la elevación al hover, la entrada de 0,6 s, el tilt de 3° y sus guardias de movimiento reducido. `SpotlightSurfaceManager.jsx` (nuevo, montado una vez en `App.jsx`) es un único listener delegado en `document`, coalescido con `requestAnimationFrame`, que escribe variables CSS sin re-renderizar React. `HomeHeroSection.jsx` conserva solo su plano interior `home-spot-tilt`/`translateZ(20px)`. `Card.jsx` añade `spotlight` (default `true`) y `card-surface--plain` para `spotlight={false}`; los desplegables de `AdminKit`, `FormFields`, `AccessUrlSelect` y `EntitySelect` llevan `card-surface--menu` (mismo cristal y halo, sin la entrada porque ya tienen `animate-scale-in`). Siguen intactos `NavCard` y `FormCard` (`.dashboard-nav-card`, `.form-card-lite`) y la fila de `EntityForms` (opt-out vía `RowShell`). `PublicFormCard` consume la superficie compartida (ver entrada posterior).
+
+**Regresión:** `qa/card-surface-spotlight.test.js` (5), con SSR real de `Card`; verifica la fuente única, el tilt interior del hero, el gestor delegado y las exenciones.
+
+**Verificación:** focalizado 5/5 · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 (con `--max-old-space-size=4096`) · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Arnés Chrome headless claro/oscuro retirado: halo/filetes/tilt activos en las superficies permitidas, `scale-in` intacto en menús y aspecto anterior en las exenciones. Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ### 2026-12-20 — La etiqueta de pregunta admite espacios y «Misma pregunta» sale del LanguageContext
 
 **Reporte:** (1) al renombrar una pregunta en el builder no se podía escribir el nombre con espacios; (2) en la configuración de «Matriz de opciones» la opción del selector de condición decía «Misma Pregunta» y debe decir «Misma pregunta», con el texto gobernado por el LanguageContext.

@@ -495,78 +495,20 @@ function HolographicWaveChart({ data = [], id = "holo-wave" }) {
   );
 }
 
-/** Tarjeta Spotlight con efecto 3D tilt.
- *  Sin librería de animación: el puntero se aplica como máximo una vez por
- *  frame (rAF) y escribe variables/transform directos en el DOM, igual que
- *  `FormCard`. La entrada es CSS (`home-enter`) sobre la raíz; el tilt va en
- *  un elemento interior para no pelearse con esa animación. */
-function SpotlightCard({ children, className, delay = 0, tilt = true }) {
-  const cardRef = useRef(null);
-  const tiltRef = useRef(null);
-  const pointerFrameRef = useRef(null);
-  const pointerPointRef = useRef(null);
-
-  function handleMouseMove(event) {
-    const el = cardRef.current;
-    if (!el) return;
-    pointerPointRef.current = { x: event.clientX, y: event.clientY };
-    if (pointerFrameRef.current !== null) return;
-    pointerFrameRef.current = requestAnimationFrame(() => {
-      pointerFrameRef.current = null;
-      const point = pointerPointRef.current;
-      const target = cardRef.current;
-      if (!point || !target) return;
-      const rect = target.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const x = point.x - rect.left;
-      const y = point.y - rect.top;
-      target.style.setProperty("--spot-x", `${x}px`);
-      target.style.setProperty("--spot-y", `${y}px`);
-      if (tilt && tiltRef.current) {
-        const rx = -((y - rect.height / 2) / (rect.height / 2)) * 3;
-        const ry = ((x - rect.width / 2) / (rect.width / 2)) * 3;
-        tiltRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      }
-    });
-  }
-  function handleMouseLeave() {
-    if (pointerFrameRef.current !== null) {
-      cancelAnimationFrame(pointerFrameRef.current);
-      pointerFrameRef.current = null;
-    }
-    pointerPointRef.current = null;
-    const el = cardRef.current;
-    if (el) {
-      el.style.removeProperty("--spot-x");
-      el.style.removeProperty("--spot-y");
-    }
-    if (tiltRef.current) tiltRef.current.style.transform = "";
-  }
-
+/** Tarjeta del bento del hero.
+ *  El cristal, los filetes, el halo del cursor, el tilt y la entrada ya no
+ *  viven aquí: los da `card-surface` (src/index.css), la misma superficie que
+ *  usan todas las tarjetas del sitio. `SpotlightSurfaceManager` escribe las
+ *  variables del puntero con un solo rAF para toda la página, así que aquí no
+ *  queda ningún listener. Solo se conserva el plano interior que daba relieve
+ *  al contenido del hero y el retardo de entrada de cada tarjeta. */
+function SpotlightCard({ children, className, delay = 0 }) {
   return (
     <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
       style={{ animationDelay: `${delay}s` }}
-      className={cn(
-        "home-enter group relative rounded-2xl border transition-[box-shadow,border-color] duration-500 overflow-hidden",
-        "border-white/50 bg-white/75 shadow-[0_8px_40px_rgba(0,48,135,0.08)]",
-        "dark:border-white/[0.08] dark:bg-[#050d24]/80 dark:shadow-[0_12px_50px_rgba(0,0,0,0.5)]",
-        "hover:shadow-[0_20px_60px_rgba(0,48,135,0.18)] dark:hover:shadow-[0_20px_60px_rgba(59,130,246,0.2)]",
-        className
-      )}
+      className={cn("card-surface card-surface--hero group relative overflow-hidden", className)}
     >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-        style={{
-          background: "radial-gradient(500px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(0, 48, 135, 0.12), rgba(176, 8, 40, 0.06) 40%, transparent 75%)",
-        }}
-        aria-hidden="true"
-      />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-blue-300/25" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-slate-400/15 to-transparent dark:via-blue-400/10" aria-hidden="true" />
-      <div ref={tiltRef} className="home-spot-tilt relative z-10 h-full">
+      <div className="home-spot-tilt relative z-10 h-full">
         <div className="h-full" style={{ transform: "translateZ(20px)" }}>
           {children}
         </div>

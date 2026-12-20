@@ -939,6 +939,170 @@
   );
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   SUPERFICIE SPOTLIGHT: EL DISEÑO DEL HERO, EN TODO EL SITIO
+   ───────────────────────────────────────────────────────────────────────────
+   Las cuatro tarjetas del bento de la portada (`SpotlightCard`) tenían su
+   propio cristal: fondo translúcido, filetes de luz arriba y abajo, halo que
+   sigue al cursor, tilt de 3° y una entrada de 0,6 s. El resto del sitio usaba
+   `card-surface`, que pintaba otra cosa. Ahora `card-surface` ES esa tarjeta,
+   y el bento del hero consume la misma definición: un solo sitio decide cómo
+   se ve una tarjeta.
+
+   Dos exenciones, sin tocar su aspecto:
+   - `.dashboard-nav-card`: los cinco bentos del panel del gestor y las
+     tarjetas de formularios (Aperture), con su propio sistema de capas.
+   - `.card-surface--plain`: las filas de formularios de la entidad que nacen de
+     `Card`, marcadas desde el componente para conservar su diseño. Las filas de «Formularios publicados» sí consumen esta superficie.
+
+   La superficie de los desplegables también recibe el diseño, pero NO la
+   entrada: ya llegan con `animate-scale-in` y dos animaciones se pelearían.
+   El tilt lo escribe `SpotlightSurfaceManager` (un solo rAF para toda la
+   página) en variables; aquí solo se consume, con guardia de movimiento
+   reducido. La entrada usa `translate` para que `transform` quede libre para
+   el tilt y `animation-fill-mode: backwards` para que el hover recupere su
+   desplazamiento en cuanto termina. */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):not(.card-surface--menu) {
+  animation: card-spotlight-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) {
+  --card-radius: 1rem;
+  --card-backdrop: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: rgb(255 255 255 / 0.75);
+  border-color: rgb(255 255 255 / 0.5);
+  box-shadow: 0 8px 40px rgb(0 48 135 / 0.08);
+  transition:
+    translate 0.5s var(--ease-premium),
+    transform 0.18s ease-out,
+    box-shadow 0.5s var(--ease-premium),
+    border-color 0.5s var(--ease-premium),
+    background-color 0.5s var(--ease-premium);
+}
+
+/* Hover: sombra moderada en dos capas —el azul de marca mezclado con blanco
+   y un brillo blanco corto—, borde casi blanco y un filete interior de luz.
+   El azul sale de `--color-brand-500` (por defecto #001ADB), no de un hex:
+   sigue al acento configurable del sitio. */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):hover {
+  translate: 0 -4px;
+  background-color: rgb(255 255 255 / 0.85);
+  border-color: color-mix(in srgb, rgb(255 255 255) 92%, var(--color-brand-500));
+  box-shadow:
+    0 18px 44px -18px color-mix(in srgb, var(--color-brand-500) 46%, rgb(255 255 255 / 0.28)),
+    0 4px 14px -8px rgb(255 255 255 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.55);
+  transform: none;
+}
+
+/* Halo del cursor: mismos dos tonos del hero, con el centro escrito por el
+   gestor y un 50 % de fundido. En reposo no se ve; el ratón lo enciende. */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::before {
+  inset: -1px;
+  background: radial-gradient(500px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgb(0 48 135 / 0.12), rgb(176 8 40 / 0.06) 40%, transparent 75%);
+  background-size: auto;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-premium);
+}
+
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):is(:hover, [data-spotlight="active"])::before {
+  opacity: 1;
+}
+
+/* Los dos filetes del hero sustituyen al aro teñido de `card-surface::after`.
+   Se dibujan dentro del borde, sin máscara y sin `padding`, para que sobrevivan
+   a `overflow: hidden` y no se coman el contenido. */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::after {
+  padding: 0;
+  opacity: 1;
+  -webkit-mask: none;
+  mask: none;
+  background:
+    linear-gradient(90deg, transparent, rgb(255 255 255 / 0.8), transparent) top center / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgb(148 163 184 / 0.15), transparent) bottom center / 100% 1px no-repeat;
+  transition: none;
+}
+
+/* La superficie spotlight no lleva mesh, grano ni aro interior: el hero no
+   los tiene y superponerlos sobre el halo se lee como una mancha. Las capas
+   siguen vivas en las exenciones (Aperture y tarjetas de formulario). */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) > .card-mesh,
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) > .card-grain,
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) > .card-rim {
+  display: none;
+}
+
+/* Tilt: solo mientras el cursor está dentro, y sobre la tarjeta, no sobre un
+   envoltorio nuevo. El atributo lo pone y lo quita el gestor; sin JS (SSR,
+   pruebas) la tarjeta se ve igual, sin inclinar. `card-surface--no-tilt` marca
+   el panel de las tablas en vista compacta: una sola superficie rodea todas
+   las filas, así que girarla haría bailar la tabla entera. Se excluye SOLO de
+   esta regla; el resto del tratamiento spotlight sigue intacto. */
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):not(.card-surface--hero):not(.card-surface--no-tilt)[data-spotlight="active"] {
+  transform: perspective(900px) rotateX(var(--spot-rx, 0deg)) rotateY(var(--spot-ry, 0deg));
+}
+
+.dark .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) {
+  background-color: rgb(5 13 36 / 0.8);
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow: 0 12px 50px rgb(0 0 0 / 0.5);
+}
+
+.dark .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):hover {
+  background-color: rgb(5 13 36 / 0.9);
+  border-color: color-mix(in srgb, rgb(255 255 255) 72%, var(--color-brand-500));
+  box-shadow:
+    0 20px 48px -20px color-mix(in srgb, var(--color-brand-500) 58%, rgb(255 255 255 / 0.16)),
+    0 4px 16px -8px rgb(255 255 255 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+
+.dark .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::before {
+  background: radial-gradient(500px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgb(59 130 246 / 0.16), rgb(255 77 109 / 0.08) 40%, transparent 75%);
+}
+
+.dark .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::after {
+  background:
+    linear-gradient(90deg, transparent, rgb(147 197 253 / 0.25), transparent) top center / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgb(96 165 250 / 0.1), transparent) bottom center / 100% 1px no-repeat;
+}
+
+@keyframes card-spotlight-enter {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):not(.card-surface--menu) {
+    animation: none;
+  }
+
+  .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):hover {
+    translate: none;
+  }
+
+  .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)[data-spotlight="active"] {
+    transform: none;
+  }
+
+  .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::before {
+    transition: none;
+  }
+}
+
 /* El mesh: tres focos radiales repartidos por toda la tarjeta más una veladura
    vertical. Sustituye a los orbes de las esquinas, que se leían como manchas
    planas; repartido por la superficie se lee como luz. Los porcentajes son
@@ -1662,11 +1826,23 @@ html.theme-switching *::after {
     }
   }
 
-  /* Tarjeta del bento: la inclinación 3D se escribe por frame (rAF) sobre
-     este elemento interior para no pelear con la entrada del exterior. */
+  /* Tarjeta del bento: la inclinación 3D vive en este elemento interior para
+     que el contenido conserve su `translateZ(20px)` y para no pelear con la
+     entrada de la superficie. Las variables las escribe el mismo gestor que
+     las de todas las tarjetas; el hero solo cambia dónde se consumen. */
   .home-spot-tilt {
     transform-style: preserve-3d;
     transition: transform 0.18s ease-out;
+  }
+
+  .card-surface--hero[data-spotlight="active"] .home-spot-tilt {
+    transform: rotateX(var(--spot-rx, 0deg)) rotateY(var(--spot-ry, 0deg));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card-surface--hero[data-spotlight="active"] .home-spot-tilt {
+      transform: none;
+    }
   }
 
   /* Curva de actividad: el trazo se dibuja con `stroke-dashoffset` (una

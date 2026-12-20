@@ -4,6 +4,40 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-20
 
+### Filas de «Formularios publicados»: el mismo spotlight del hero
+
+**Reporte:** faltaba aplicar el nuevo diseño de las tarjetas del hero a las filas de la tabla «Formularios publicados», y solo a esas filas.
+
+**Cambio (solo frontend):** `PublicFormCard.jsx` deja de pasar `spotlight={false}` en la `Card` de cada fila (densidad «a»), así que consume `card-surface` y el gestor delegado sin listeners por fila. En densidad «b» las filas siguen dentro del panel `card-surface` que ya recibe el tratamiento. No se tocan cabecera, filtros, bentos del panel, tarjetas de formularios ni otras páginas. El comentario de exenciones en `index.css` nombra ahora solo las filas de la entidad como `card-surface--plain`. La regresión `qa/card-surface-spotlight.test.js` vio el estado anterior en rojo y comprueba ahora, con SSR real, que la fila usa `card-surface`, sin `plain` ni el hover antiguo.
+
+> **Supersede:** la nota del rollout anterior que incluía `PublicFormCard` entre las exenciones del spotlight.
+
+**Verificación:** rojo antes (fila con `card-surface--plain` y `hover:-translate-y-0.5`) · enfocado 6/6 · vecinas sin nuevos fallos (solo el baseline ya conocido de `form-card-colors`, cuyo `RowShell` espera `STRIP` desde HEAD) · suite completa 343 pruebas / 21 fallos, exactamente los mismos 21 nombres que HEAD · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
+### Hover de las tarjetas spotlight: sombra azul-blanca moderada y borde blanco
+
+**Reporte:** en el hover de los cards, la sombra debe combinar `#001ADB` con blanco, de forma moderada, y el borde debe volverse blanco con un acabado cuidado.
+
+**Cambio (solo frontend):** `src/index.css` reescribe el `:hover` de las superficies spotlight con una sombra en tres capas —halo azul de marca mezclado con blanco, brillo blanco corto y filete interior— y un borde casi blanco (`color-mix` de blanco con `--color-brand-500`, 92 % en claro y 72 % en oscuro). El azul pedido se toma del token `--color-brand-500` (valor por defecto `#001ADB`), no de un hex fijo, para que siga al acento configurable. Se mantiene `translate: 0 -4px`, la transición suave y todas las exenciones: los cinco bentos del panel y las tarjetas de formularios conservan su hover anterior. La regresión `qa/card-surface-spotlight.test.js` gana una sexta prueba, escrita antes que el cambio y vista en rojo.
+
+**Verificación:** rojo antes (borde `rgb(255 255 255 / 0.75)`) · enfocado 6/6 · suite completa 343 pruebas / 21 fallos, exactamente los mismos 21 nombres que HEAD (337/21), todos ajenos · `tsc` 0 · `oxlint` 0 errores en tocados · `build` 0 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Arnés Chrome headless claro/oscuro con `mouseMoved` real y estilos computados (retirado): `Card`/`StatCard`/menú muestran el borde blanco azulado y la sombra azul-blanca; las superficies exentas conservan su borde, sombra y `backdrop-filter` anteriores. Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
+### El diseño spotlight del hero se aplica a todas las tarjetas, salvo el bento del panel y las tarjetas de formularios
+
+**Reporte:** extender a todos los `card-surface` el diseño completo de las tarjetas del hero (cristal, filetes de luz, halo que sigue al cursor, tilt, entrada y temas claro/oscuro), excepto los cinco bentos del panel del gestor («Crear formulario», «Plantillas», «Todos los formularios»/«Mis formularios», «Publicados» y «Borradores») y las tarjetas de formularios. Los desplegables también entran en el diseño.
+
+**Causa raíz:** el halo, el tilt y la entrada vivían dentro de `SpotlightCard` (`HomeHeroSection.jsx`), con un `onMouseMove` por tarjeta; el resto del sitio usaba un `card-surface` con otro tratamiento. Duplicar los listeners por tarjeta al extender el efecto habría penalizado el scroll y las interacciones.
+
+**Cambio (solo frontend):**
+- `src/index.css` — `card-surface` pasa a ser la única fuente del diseño: fondo translúcido claro/oscuro, sin `backdrop-filter`, dos filetes, halo de dos tonos, elevación al hover, entrada de 0,6 s, tilt de hasta 3° y guardias de `prefers-reduced-motion`. La entrada usa `translate` para no pelearse con el `transform` del tilt.
+- `src/components/ui/SpotlightSurfaceManager.jsx` (nuevo) — un único gestor delegado en `document`, coalescido con `requestAnimationFrame`, escribe `--spot-x/--spot-y/--spot-rx/--spot-ry` y `data-spotlight` en la tarjeta bajo el cursor; no hay listeners por tarjeta ni re-renderización de React por frame. Con movimiento reducido no se registra.
+- `src/App.jsx` — monta el gestor una sola vez. `HomeHeroSection.jsx` — `SpotlightCard` consume la superficie compartida y conserva únicamente su plano interior (`home-spot-tilt` con `translateZ(20px)`).
+- `src/components/ui/Card.jsx` — nuevo `spotlight` (activo por defecto); `spotlight={false}` añade `card-surface--plain` y conserva el hover anterior. `AdminKit.jsx`, `FormFields.jsx`, `AccessUrlSelect.jsx` y `EntitySelect.jsx` marcan sus desplegables con `card-surface--menu`: reciben halo y tilt, pero no la entrada porque ya traen `animate-scale-in`.
+- Exenciones sin cambio visual: `NavCard`/`FormCard` conservan `dashboard-nav-card` (y la tarjeta de formularios, además, `form-card-lite`); la fila de `EntityForms` opta out con `spotlight={false}` a través de `RowShell`. `PublicFormCard` consume la superficie compartida (ver entrada posterior).
+- Regresión nueva: `frontend/AIFormBuilder/qa/card-surface-spotlight.test.js` (5), con SSR real de `Card`.
+
+**Verificación:** focalizado 5/5 · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 (con `--max-old-space-size=4096`; el primer intento agotó memoria por el entorno) · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124 comprobaciones / 4 fallos de baseline, ajenos a este cambio. Arnés temporal de Chrome headless claro/oscuro (retirado): en las tarjetas spotlight el halo y los filetes se encienden, el tilt del hero vive en el plano interior y el de `StatCard`/`Card`/desplegables en la raíz; los desplegables conservan `scale-in`; las superficies exentas mantienen su cristal, borde, sombra y animación anteriores. Sin cambios de backend ni reinicio; basta recargar el frontend. Cambio sin commitear.
+
 ### Builder: la etiqueta de pregunta admite espacios y «Misma pregunta» se lee del LanguageContext
 
 **Reporte:** al renombrar una pregunta no se podía escribir el nombre con espacios; y en la configuración de «Matriz de opciones» la opción del selector de condición decía «Misma Pregunta» en vez de «Misma pregunta», gobernada por el LanguageContext.

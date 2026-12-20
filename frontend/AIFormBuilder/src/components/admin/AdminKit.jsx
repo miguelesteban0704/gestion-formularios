@@ -209,7 +209,7 @@ export function SelectField({
           id={listboxId}
           role="listbox"
           aria-label={listboxLabel || label}
-          className="card-surface absolute z-40 mt-2 max-h-72 w-full overflow-hidden p-1.5 animate-scale-in"
+          className="card-surface card-surface--menu absolute z-40 mt-2 max-h-72 w-full overflow-hidden p-1.5 animate-scale-in"
         >
           <CardSurface />
           <div className="relative z-10 max-h-72 overflow-y-auto scrollbar-thin">

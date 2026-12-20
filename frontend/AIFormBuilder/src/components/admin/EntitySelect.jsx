@@ -159,7 +159,7 @@ export function EntitySelect({ entities = [], value = "", onChange, placeholder,
       </button>
 
       {open && (
-        <div className="card-surface absolute z-40 mt-2 max-h-[min(28rem,calc(100dvh-8rem))] w-full overflow-hidden animate-scale-in" style={{ "--card-backdrop": "none" }}>
+        <div className="card-surface card-surface--menu absolute z-40 mt-2 max-h-[min(28rem,calc(100dvh-8rem))] w-full overflow-hidden animate-scale-in" style={{ "--card-backdrop": "none" }}>
           <CardSurface />
           <div className="relative z-10">
             <div className="sticky top-0 z-10 bg-[color:var(--card-bg)] px-3.5 py-3 backdrop-blur-2xl">

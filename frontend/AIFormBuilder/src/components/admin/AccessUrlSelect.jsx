@@ -152,7 +152,7 @@ export function AccessUrlSelect({
 
       {open && (
         <div
-          className="card-surface absolute z-40 mt-2 max-h-[min(24rem,calc(100dvh-8rem))] w-full overflow-hidden animate-scale-in"
+          className="card-surface card-surface--menu absolute z-40 mt-2 max-h-[min(24rem,calc(100dvh-8rem))] w-full overflow-hidden animate-scale-in"
           style={{ "--card-backdrop": "none" }}
         >
           <CardSurface />

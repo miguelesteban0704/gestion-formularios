@@ -372,7 +372,10 @@ export function ListSection({
       )}
 
       {!hasRows ? (
-        <div className="card-surface overflow-hidden" style={{ "--card-backdrop": "none" }}>
+        <div
+          className={cn("card-surface overflow-hidden", density === "b" && "card-surface--no-tilt")}
+          style={{ "--card-backdrop": "none" }}
+        >
           <CardSurface />
           <EmptyState
             icon={empty.icon}
@@ -382,7 +385,10 @@ export function ListSection({
           />
         </div>
       ) : density === "b" ? (
-        <div className="card-surface overflow-visible" style={{ "--card-backdrop": "none" }}>
+        /* La tabla compacta es un único panel: si se inclina, se inclinan todas
+           las filas a la vez. El marcador quita SOLO el tilt; el halo, los
+           filetes, la entrada y el hover siguen igual que en la espaciada. */
+        <div className="card-surface overflow-visible card-surface--no-tilt" style={{ "--card-backdrop": "none" }}>
           <CardSurface />
           <ul className="relative z-10 divide-y divide-[var(--border)]">
             {rows.map((row, i) => renderRow(row, i, "b"))}
@@ -408,7 +414,7 @@ export function ListSection({
  * teal/dorado/azul según borrador, plantilla o publicación); sin él, la fila
  * alterna la paleta como siempre.
  */
-export function RowShell({ id, index = 0, density = "a", accent, className, children }) {
+export function RowShell({ id, index = 0, density = "a", accent, spotlight = true, className, children }) {
   if (density === "b") {
     return (
       <li
@@ -426,6 +432,7 @@ export function RowShell({ id, index = 0, density = "a", accent, className, chil
   return (
     <Card
       hover
+      spotlight={spotlight}
       id={id}
       className={cn("group/card relative scroll-mt-24 overflow-visible", className)}
       style={{ "--card-accent": accent ?? BRAND_BLUE }}

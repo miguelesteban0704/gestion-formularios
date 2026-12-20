@@ -18,6 +18,7 @@ import { ADMIN_PAGES, canSeeAdminPage, canSeeEntityAdminPage, canSeeStatsPage, i
 import { applyDocumentTitle } from "./lib/pageTitle.js";
 import { PreferencesSync } from "./components/settings/PreferencesSync.jsx";
 import { BlackTipManager } from "./components/ui/BlackTipManager.jsx";
+import { SpotlightSurfaceManager } from "./components/ui/SpotlightSurfaceManager.jsx";
 import { LocaleSync } from "./components/LocaleSync.jsx";
 import {
   A_PANTALLA_COMPLETA,
@@ -321,6 +322,9 @@ export default function App() {
       {/* Todo `title` nativo suelto del sitio se pinta como tooltip negro
           premium en vez del cuadro por defecto del navegador. */}
       <BlackTipManager />
+      {/* Halo y tilt de `card-surface`: un solo manejador para todas las
+          tarjetas del sitio, con el mismo diseño que el bento del hero. */}
+      <SpotlightSurfaceManager />
       <LocaleSync />
       <DocumentTitle />
       <Routes>

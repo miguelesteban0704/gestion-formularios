@@ -14,10 +14,20 @@ import "./crystal.css";
  * par de sitios; el comportamiento de verdad (elevación, sombra, glow) ya lo
  * trae la utilidad, así que aquí solo se afina el recorrido.
  */
-export function Card({ className, hover = false, children, style, ...props }) {
+export function Card({ className, hover = false, spotlight = true, children, style, ...props }) {
   return (
     <div
-      className={cn("card-surface", hover && "hover:-translate-y-0.5", className)}
+      /* `spotlight={false}` es la salida explícita de las tarjetas de
+         formulario que no llevan `dashboard-nav-card`/`form-card-lite`:
+         conservan su superficie de siempre, sin halo, tilt ni entrada. En las
+         demás el hover ya lo pinta `card-surface`, así que no se añade la
+         utilidad antigua que competiría por `translate`. */
+      className={cn(
+        "card-surface",
+        !spotlight && "card-surface--plain",
+        hover && !spotlight && "hover:-translate-y-0.5",
+        className,
+      )}
       // Sin `backdrop-filter` aquí, y sí en el bento del panel y en las
       // tarjetas de métricas. Cada elemento con desenfoque de fondo es una raíz
       // de composición propia: con diez tarjetas no se nota, con una pantalla
