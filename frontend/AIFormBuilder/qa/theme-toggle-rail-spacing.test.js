@@ -41,20 +41,20 @@ test("railFooterHasTheSameBottomGapAsTheBrandHasOnTop", () => {
 });
 
 test("collapsedRailShowsOnePerfectCircleNotTheWideTrack", () => {
-  const collapsed = ".sb:not\\(:hover\\):not\\(:focus-within\\) \\.tt-btn--rail \\.tt-track";
+  const collapsed = ".sb:not\\(:hover\\):not\\(:has\\(:focus-visible\\)\\) \\.tt-btn--rail \\.tt-track";
   assert.match(rule(toggleCss, collapsed), /width:\s*36px/);
   assert.match(rule(toggleCss, collapsed), /height:\s*36px/);
   assert.match(rule(toggleCss, collapsed), /border-radius:\s*50%/, "a perfect circle, not a 16px squircle");
   const thumb = rule(
     toggleCss,
-    ".sb:not\\(:hover\\):not\\(:focus-within\\) \\.tt-btn--rail\\[data-mode\\] \\.tt-thumb",
+    ".sb:not\\(:hover\\):not\\(:has\\(:focus-visible\\)\\) \\.tt-btn--rail\\[data-mode\\] \\.tt-thumb",
   );
   assert.match(thumb, /width:\s*36px/);
   assert.match(thumb, /height:\s*36px/);
   assert.match(thumb, /border-radius:\s*50%/);
   assert.match(thumb, /transform:\s*none/, "the mode thumb stays centred instead of sliding along a track");
   assert.match(
-    rule(toggleCss, ".sb:not\\(:hover\\):not\\(:focus-within\\) \\.tt-btn--rail \\.tt-sky"),
+    rule(toggleCss, ".sb:not\\(:hover\\):not\\(:has\\(:focus-visible\\)\\) \\.tt-btn--rail \\.tt-sky"),
     /display:\s*none/,
   );
 });
@@ -73,5 +73,40 @@ test("expandedRailRestoresTheHeaderTrack", () => {
   assert.match(rule(toggleCss, "\\.tt-track"), /width:\s*var\(--tt-w\)/);
   assert.match(rule(toggleCss, "\\.tt-thumb"), /transform:\s*translateX\(var\(--tt-x\)\)/);
   assert.match(indexCss, /\.sb:hover \.sb-foot \.sb-label,/);
-  assert.match(indexCss, /\.sb:focus-within \.sb-foot \.sb-label \{\s*display: block/);
+  assert.match(
+    indexCss,
+    /\.sb:has\(:focus-visible\) \.sb-foot \.sb-label \{\s*display: block/,
+    "only keyboard focus expands the rail; a mouse click must not leave the header shape",
+  );
+});
+
+test("aMouseClickCannotLeaveTheRailToggleInItsHeaderShape", () => {
+  assert.doesNotMatch(toggleCss, /\.sb:not\([^)]*:focus-within\)/);
+  assert.doesNotMatch(indexCss, /\.sb:focus-within \.sb-foot \.sb-label/);
+});
+
+test("theMedallionReturnsToOneIconSmoothlyEvenDuringTheThemeFlip", () => {
+  const foot = rule(indexCss, "\\.sb-foot");
+  assert.match(foot, /height 0\.4s var\(--sb-ease\)/);
+  assert.match(foot, /border-radius 0\.4s var\(--sb-ease\)/);
+  assert.match(rule(toggleCss, "\\.tt-btn--rail \\.tt-track"), /width 0\.4s/);
+  assert.match(rule(toggleCss, "\\.tt-btn--rail \\.tt-thumb"), /height 0\.4s/);
+
+  const flip = (toggleCss.match(/html\.theme-switching \.sb[^@]*?\n\}/) ?? [""])[0];
+  for (const selector of [
+    "html.theme-switching .sb .sb-foot",
+    "html.theme-switching .sb .tt-btn--rail .tt-track",
+    "html.theme-switching .sb .tt-btn--rail .tt-thumb",
+  ]) {
+    assert.ok(flip.includes(selector), `${selector} keeps its geometry transition`);
+  }
+  assert.match(flip, /width 0\.4s/);
+  assert.match(flip, /height 0\.4s/);
+  assert.match(flip, /border-radius 0\.4s/);
+  assert.match(flip, /transform 450ms/);
+  assert.match(flip, /transition:[\s\S]*\) !important;/, "one !important at the end of the declaration");
+  assert.doesNotMatch(flip, /background|box-shadow|color:/, "only geometry animates during the flip");
+
+  const reduced = toggleCss.slice(toggleCss.indexOf("@media (prefers-reduced-motion"));
+  assert.match(reduced, /html\.theme-switching \.sb[\s\S]*transition-duration: \.01ms !important/);
 });

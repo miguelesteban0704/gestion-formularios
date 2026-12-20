@@ -29,15 +29,29 @@ test("La encuesta destacada entra y sale con la misma animación compartida", ()
   assert.doesNotMatch(templates, /\{featured && \(\s*<FeaturedTemplate/);
 });
 
-test("Las tarjetas de Plantillas no compiten con la animación compartida", () => {
-  const tpCardCss = indexCss.slice(indexCss.indexOf(".tp-card {"), indexCss.indexOf(".tp-card:hover"));
+test("Las tarjetas y la destacada no compiten con la animación compartida", () => {
+  const tpCardCss = indexCss.slice(indexCss.indexOf(".tp-card {"), indexCss.indexOf(".tp-card-spot"));
+  const tpFeatureCss = indexCss.slice(indexCss.indexOf(".tp-feature {"), indexCss.indexOf(".dark .tp-feature"));
   assert.doesNotMatch(tpCardCss, /animation\s*:/);
-  assert.doesNotMatch(indexCss, /@keyframes tp-in/);
+  assert.doesNotMatch(tpFeatureCss, /animation\s*:/);
+  assert.doesNotMatch(indexCss, /@keyframes tp-rise/);
   assert.match(tpCardCss, /transition:\s*transform/);
 });
 
-test("El acento de las tarjetas de Plantillas sigue siendo la marca", () => {
-  assert.match(templates, /const BRAND = "var\(--color-brand-500\)"/);
-  assert.match(templates, /"--tp-accent": ACCENTS\[template\.id\] \|\| BRAND/);
-  assert.match(indexCss, /\.tp-page \{ --tp-accent: var\(--color-brand-500\); \}/);
+test("El color y el radio de Plantillas viven en tokens de la página", () => {
+  const tpPageCss = indexCss.slice(indexCss.indexOf(".tp-page {"), indexCss.indexOf(".dark .tp-page"));
+  assert.match(tpPageCss, /--tp-blue:\s*#001adb/);
+  assert.match(tpPageCss, /--tp-radius:\s*26px/);
+  assert.match(tpPageCss, /--tp-radius-stage:\s*calc\(var\(--tp-radius\) - 6px\)/);
+  assert.match(tpPageCss, /--tp-radius-inner:\s*calc\(var\(--tp-radius\) - 12px\)/);
+  assert.match(templates, /const FEATURED_ID = "premium_survey"/);
+});
+
+test("Las cifras de Plantillas tienen superficie y texto legible", () => {
+  const tpStatCss = indexCss.slice(indexCss.indexOf(".tp-stat {"), indexCss.indexOf(".tp-stat dd"));
+  const tpStatDtCss = indexCss.slice(indexCss.indexOf(".tp-stat dt {"), indexCss.indexOf(".tp-fragments"));
+  assert.match(tpStatCss, /background:\s*rgb\(255 255 255 \/ 0\.1\)/);
+  assert.match(tpStatCss, /border:\s*1px solid rgb\(255 255 255 \/ 0\.24\)/);
+  assert.match(tpStatCss, /color:\s*#ffffff/);
+  assert.match(tpStatDtCss, /color:\s*rgb\(255 255 255 \/ 0\.82\)/);
 });

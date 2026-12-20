@@ -101,13 +101,19 @@
 
 /* Recogido: círculo compacto de 36px (el medallón de 44px se veía grande en la
    columna del rail). El marco del pie se reduce a 38px —36px de pista + 1px de
-   borde a cada lado— para que no quede una caja vacía alrededor. */
-.sb:not(:hover):not(:focus-within) .sb-foot {
+   borde a cada lado— para que no quede una caja vacía alrededor.
+
+   `:focus-within` capturaba también el foco que deja un CLIC de ratón: al
+   cambiar el tema desde el rail, el botón se quedaba con la pista ancha y la
+   etiqueta del header hasta que se movía el cursor. `:has(:focus-visible)`
+   mantiene el estado compacto para el ratón y reserva la expansión para quien
+   navega con teclado (el mismo criterio que ensancha el rail). */
+.sb:not(:hover):not(:has(:focus-visible)) .sb-foot {
   height: 38px;
   border-radius: 50%;
 }
 
-.sb:not(:hover):not(:focus-within) .tt-btn--rail .tt-track {
+.sb:not(:hover):not(:has(:focus-visible)) .tt-btn--rail .tt-track {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -115,11 +121,11 @@
   box-shadow: none;
 }
 
-.sb:not(:hover):not(:focus-within) .tt-btn--rail .tt-sky {
+.sb:not(:hover):not(:has(:focus-visible)) .tt-btn--rail .tt-sky {
   display: none;
 }
 
-.sb:not(:hover):not(:focus-within) .tt-btn--rail[data-mode] .tt-thumb {
+.sb:not(:hover):not(:has(:focus-visible)) .tt-btn--rail[data-mode] .tt-thumb {
   top: 0;
   left: 0;
   width: 36px;
@@ -128,10 +134,29 @@
   transform: none;
 }
 
+/* El volteo de tema apaga TODAS las transiciones (`html.theme-switching *`
+   en index.css) para que el repintado global no se arrastre. Aquí se reabren
+   SOLO las propiedades geométricas del medallón del rail: así el icono vuelve
+   a su forma de un solo círculo con la misma curva que el rail incluso si el
+   cursor sale justo al cambiar de tema. No se devuelven background/color/
+   box-shadow, que son lo que encarecía el cambio. */
+html.theme-switching .sb .sb-foot,
+html.theme-switching .sb .tt-btn--rail .tt-track,
+html.theme-switching .sb .tt-btn--rail .tt-thumb {
+  transition:
+    width 0.4s var(--sb-ease, ease),
+    height 0.4s var(--sb-ease, ease),
+    border-radius 0.4s var(--sb-ease, ease),
+    transform 450ms var(--tt-ease, var(--sb-ease, ease)) !important;
+}
+
 @keyframes tt-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.2); } }
 @keyframes tt-float { to { transform: translateX(-.35rem); } }
 @keyframes tt-sun { to { box-shadow: 0 0 20px 6px rgb(251 191 36 / .85), inset 0 -2px 4px rgb(180 83 9 / .3); } }
 @media (prefers-reduced-motion: reduce) {
   .tt-star, .tt-cloud, .tt-btn[data-mode="light"] .tt-thumb { animation: none; }
   .tt-thumb, .tt-sky, .tt-dots i, .tt-btn { transition-duration: .01ms; }
+  html.theme-switching .sb .sb-foot,
+  html.theme-switching .sb .tt-btn--rail .tt-track,
+  html.theme-switching .sb .tt-btn--rail .tt-thumb { transition-duration: .01ms !important; }
 }

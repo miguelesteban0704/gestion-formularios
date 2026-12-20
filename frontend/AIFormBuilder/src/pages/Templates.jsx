@@ -21,6 +21,7 @@ import {
   Layers,
 } from "lucide-react";
 import { TEMPLATES, TEMPLATE_CATEGORIES, localizeTemplateForm, normalizeTemplateForm } from "../lib/templates.js";
+import { FormsGrid } from "../components/forms/FormsGrid.jsx";
 import { formApi } from "../services/index.js";
 import { Button } from "../components/ui/Button.jsx";
 import { TemplatePreview } from "../components/forms/TemplatePreview.jsx";
@@ -407,101 +408,116 @@ export default function Templates({ guestMode = false }) {
         {searching || category !== "All" ? copy.results(filtered.length) : ""}
       </p>
 
-      {/* Destacada */}
-      {featured && (
-        <FeaturedTemplate
-          template={featured}
-          t={t}
-          copy={copy}
-          busy={creatingId === featured.id}
-          onUse={() => applyTemplate(featured)}
-        />
-      )}
+      {/* Destacada y rejilla: la MISMA coreografía en dos fases del filtro de
+          formularios (FormsGrid/filterMotion). Al cambiar de categoría o
+          buscar, lo que sale se funde en su sitio; tras el relevo entran las
+          nuevas sin que ninguna tarjeta se solape con otra. */}
+      <FormsGrid
+        forms={featured ? [featured] : []}
+        getId={(template) => template.id}
+        className="tp-feature-slot"
+        empty={null}
+      >
+        {(template) => (
+          <FeaturedTemplate
+            template={template}
+            t={t}
+            copy={copy}
+            busy={creatingId === template.id}
+            onUse={() => applyTemplate(template)}
+          />
+        )}
+      </FormsGrid>
 
-      {/* Grid */}
-      {filtered.length === 0 ? (
-        <div className="tp-empty">
-          <Layers className="h-6 w-6" aria-hidden="true" />
-          <p className="tp-empty-title">{copy.noneTitle}</p>
-          <p className="tp-empty-hint">{copy.noneHint}</p>
-          <button type="button" className="tp-empty-btn" onClick={resetFilters}>
-            {copy.noneReset}
-          </button>
-        </div>
-      ) : (
-        <div className="tp-grid">
-          {gridItems.map((template, index) => {
-            const Icon = ICONS[template.id] || FileText;
-            const busy = creatingId === template.id;
-            const number = String(index + 1 + (featured ? 1 : 0)).padStart(2, "0");
-            return (
-              <article
-                key={template.id}
-                className="tp-card group"
-                data-busy={busy ? "true" : undefined}
-                style={{ "--i": index }}
-                onPointerMove={trackCard}
-                onPointerLeave={resetCard}
-              >
-                <span className="tp-card-spot" aria-hidden="true" />
+      <FormsGrid
+        forms={gridItems}
+        getId={(template) => template.id}
+        className="tp-grid"
+        empty={
+          filtered.length === 0 ? (
+            <div className="tp-empty">
+              <Layers className="h-6 w-6" aria-hidden="true" />
+              <p className="tp-empty-title">{copy.noneTitle}</p>
+              <p className="tp-empty-hint">{copy.noneHint}</p>
+              <button type="button" className="tp-empty-btn" onClick={resetFilters}>
+                {copy.noneReset}
+              </button>
+            </div>
+          ) : (
+            <div aria-hidden="true" />
+          )
+        }
+      >
+        {(template, index) => {
+          const Icon = ICONS[template.id] || FileText;
+          const busy = creatingId === template.id;
+          const number = String(index + 1 + (featured ? 1 : 0)).padStart(2, "0");
+          return (
+            <article
+              className="tp-card group"
+              data-busy={busy ? "true" : undefined}
+              style={{ "--i": index }}
+              onPointerMove={trackCard}
+              onPointerLeave={resetCard}
+            >
+              <span className="tp-card-spot" aria-hidden="true" />
 
-                {/* Escenario cobalto: la vista previa asoma en una ventana. */}
-                <div className="tp-stage" aria-hidden="true">
-                  <span className="tp-index">{number}</span>
-                  <span className="tp-stage-tag">{t(`template_${template.id}_category`)}</span>
-                  <span className="tp-stage-chip">
-                    <ListChecks className="h-3 w-3" aria-hidden="true" />
-                    {template.questionCount}
+              {/* Escenario cobalto: la vista previa asoma en una ventana. */}
+              <div className="tp-stage" aria-hidden="true">
+                <span className="tp-index">{number}</span>
+                <span className="tp-stage-tag">{t(`template_${template.id}_category`)}</span>
+                <span className="tp-stage-chip">
+                  <ListChecks className="h-3 w-3" aria-hidden="true" />
+                  {template.questionCount}
+                </span>
+                <div className="tp-window">
+                  <div className="tp-window-bar">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                  <div className="tp-window-body">
+                    <TemplatePreview questions={template.questions} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="tp-body">
+                <div className="tp-head">
+                  <span className="tp-gem">
+                    <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
                   </span>
-                  <div className="tp-window">
-                    <div className="tp-window-bar">
-                      <i />
-                      <i />
-                      <i />
-                    </div>
-                    <div className="tp-window-body">
-                      <TemplatePreview questions={template.questions} />
-                    </div>
-                  </div>
+                  <h3 className="tp-name" title={t(`template_${template.id}_name`)}>
+                    {t(`template_${template.id}_name`)}
+                  </h3>
                 </div>
 
-                <div className="tp-body">
-                  <div className="tp-head">
-                    <span className="tp-gem">
-                      <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-                    </span>
-                    <h3 className="tp-name" title={t(`template_${template.id}_name`)}>
-                      {t(`template_${template.id}_name`)}
-                    </h3>
-                  </div>
+                <p className="tp-desc">{t(`template_${template.id}_description`)}</p>
 
-                  <p className="tp-desc">{t(`template_${template.id}_description`)}</p>
-
-                  <div className="tp-foot">
-                    <span className="tp-count">
-                      <span className="tp-meter" aria-hidden="true">
-                        <i style={{ width: `${Math.max(12, (template.questionCount / maxQuestions) * 100)}%` }} />
-                      </span>
-                      <span>
-                        {template.questionCount} {t("questions")}
-                      </span>
+                <div className="tp-foot">
+                  <span className="tp-count">
+                    <span className="tp-meter" aria-hidden="true">
+                      <i style={{ width: `${Math.max(12, (template.questionCount / maxQuestions) * 100)}%` }} />
                     </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="tp-cta"
-                      loading={busy}
-                      onClick={() => applyTemplate(template)}
-                    >
-                      {t("useTemplate")} <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
+                    <span>
+                      {template.questionCount} {t("questions")}
+                    </span>
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="tp-cta"
+                    loading={busy}
+                    onClick={() => applyTemplate(template)}
+                  >
+                    {t("useTemplate")} <ArrowRight className="h-4 w-4" />
+                  </Button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+              </div>
+            </article>
+          );
+        }}
+      </FormsGrid>
     </div>
   );
 }

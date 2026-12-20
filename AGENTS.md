@@ -2,6 +2,20 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-20
+
+### Builder: la etiqueta de pregunta admite espacios y «Misma pregunta» se lee del LanguageContext
+
+**Reporte:** al renombrar una pregunta no se podía escribir el nombre con espacios; y en la configuración de «Matriz de opciones» la opción del selector de condición decía «Misma Pregunta» en vez de «Misma pregunta», gobernada por el LanguageContext.
+
+**Causa raíz:** el input controlado de «Etiqueta de la pregunta» toma su `value` de `localizedStoredLabel`, que recortaba espacios (`trim`) y borraba el espacio final al repintar. La clave `sameQuestion` del diccionario español valía «Misma Pregunta» y el `ConditionEditor` ocultaba esa opción para `likert_matrix`.
+
+**Cambio (solo frontend):** `src/lib/i18n.js` conserva la etiqueta escrita sin recortarla (el matching de rótulos conocidos sigue en `normalizeLabelText`); `LanguageContext.jsx` traduce `sameQuestion` a «Misma pregunta»; `FieldSettings.jsx` ofrece `__same_field__` también en la Matriz de opciones con la etiqueta desde `t("sameQuestion")`. Regresión nueva: `frontend/AIFormBuilder/qa/question-label-spaces-and-same-question.test.js` (3).
+
+> **Supersede:** la nota del registro de «Matriz Likert (`likert_matrix`)» que decía ««Misma Pregunta» no se ofrece en la matriz».
+
+**Verificación:** focalizado 35/35 vecinos + 3/3 nueva · `tsc` 0 · `oxlint` 0 errores en tocados (warnings preexistentes) · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (fallos ajenos a este cambio, procedentes del trabajo sin commitear de títulos/puerta). Sin cambios de backend ni reinicio; basta recargar el frontend.
+
 ## Registro de cambios — 2026-12-16
 
 ### URLs de acceso canónicas: una por entidad y rol, compartida entre gestores de formularios
