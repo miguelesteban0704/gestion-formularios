@@ -296,7 +296,7 @@ const DETAIL_MODAL_CSS = `
 
 .adt-close:focus-visible,.adt-copy:focus-visible,.adt-tab:focus-visible,.adt-more:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .adt-body::-webkit-scrollbar{width:6px}
-.adt-body::-webkit-scrollbar-thumb,.adt-json::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg-muted) 30%,transparent);border-radius:3px}
+.adt-body::-webkit-scrollbar-thumb,.adt-json::-webkit-scrollbar-thumb{background:#001ADB;border-radius:3px}
 
 @keyframes adt-fade{from{opacity:0}}
 @keyframes adt-in{from{opacity:0;transform:translateY(16px) scale(var(--motion-enter-scale,.96))}}

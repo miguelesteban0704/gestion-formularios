@@ -1494,7 +1494,7 @@
 @layer base {
   * {
       scrollbar-width: thin;
-      scrollbar-color: var(--border) transparent;
+      scrollbar-color: #001ADB transparent;
     }
   
     *::-webkit-scrollbar {
@@ -1503,13 +1503,13 @@
     }
   
     *::-webkit-scrollbar-thumb {
-      background: var(--border);
+      background: #001ADB;
       border-radius: 999px;
       border: 3px solid var(--app-bg);
     }
-  
+
     *::-webkit-scrollbar-thumb:hover {
-      background: var(--fg-muted);
+      background: #001ADB;
     }
 
   html {
@@ -1937,7 +1937,7 @@ html.theme-switching *::after {
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: var(--border);
+    background: #001ADB;
     border-radius: 999px;
   }
 
@@ -7979,7 +7979,7 @@ a.button:not([class*="scale"]):focus-visible {
   overscroll-behavior: contain;
   padding: 0 0.5rem 0.6rem;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--nb-ink) 22%, transparent) transparent;
+  scrollbar-color: #001ADB transparent;
   border-top: 1px solid var(--nb-line);
 }
 
