@@ -103,6 +103,7 @@ export function BlackTipManager() {
       if (!currentEl?.isConnected || !currentText) return;
       textEl.textContent = currentText;
       tip.style.position = "fixed";
+      tip.style.zIndex = "200";
       tip.style.left = "0px";
       tip.style.top = "0px";
       tip.style.visibility = "hidden";

@@ -298,7 +298,15 @@ export function FormView({ form, preview = false, onSubmit, submitting = false }
   };
 
   const formBody = (
-    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl px-6 py-12 sm:px-10 lg:px-12">
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto w-full max-w-xl px-6 py-12 sm:px-10 lg:px-12"
+      style={
+        form.settings?.borderRadius
+          ? { borderRadius: `${form.settings.borderRadius}px` }
+          : undefined
+      }
+    >
           <header className="mb-8">
             {/* El logo vive en la cabecera, a la izquierda del bloque de texto, y
                 en móvil se apila encima de él. Es la posición que usan Linear,

@@ -18,6 +18,38 @@
 
 **Verificación:** sonda en Chrome headless con el CSS compilado: antes `pill.top === actions.top` y `pill.bottom === actions.bottom` (0 px de margen); después 8 px arriba y 8 px abajo, sin desbordamiento vertical · focalizado 20/20 · `tsc` 0 · `oxlint` 0 errores (1 warning preexistente) · `build` 0 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
 
+### 2026-12-21 — LanguageSwitcher: el cambio de idioma es instantáneo (fuera el delay de navegación)
+
+**Reporte:** al cambiar de idioma en el LanguageSwitcher (español → inglés o inglés → español) el texto tardaba perceptiblemente en actualizarse; se sentía un retraso entre el clic y el cambio.
+
+**Causa raíz:** en `elegir` (`src/components/ui/LanguageSwitcher.jsx`) se llamaba a `navigate(destino, { replace: true })` de React Router **antes** que a `changeLanguage(siguiente)`, y ese `navigate` activaba el `motion.main` del layout (`pageTransition`: `exit` + `animate`, 0.3 s cada uno, ~0.6 s de animación de entrada/salida de página). Además, `setMoves((n) => n + 1)` se ejecutaba primero, añadiendo un re-render antes del cambio de texto. El cambio de idioma en sí (`changeLanguage` → `setLanguage`) es instantáneo; lo lento era la animación de página que lo acompañaba.
+
+**Cambio (solo frontend):**
+- `src/components/ui/LanguageSwitcher.jsx`:
+  - `changeLanguage(siguiente)` se ejecuta **primero**, así que el texto cambia al instante.
+  - `window.history.replaceState(...)` actualiza la URL inmediatamente.
+  - `navigate(destino, { replace: true, state })` y `setMoves((n) => n + 1)` van envueltos en `startTransition(() => { ... })`, para que la navegación y la animación de la bandera no bloqueen el renderizado del cambio de idioma.
+- `src/lib/framerMotionVariants.js`:
+  - `pageTransition.duration` pasa de **0.3 s a 0.12 s**, así que la animación de entrada/salida de página al cambiar de idioma (y a cualquier navegación) es más ágil: ~0.24 s en lugar de ~0.6 s.
+
+**Verificación:** `tsc` 0 · `oxlint` 0 errores en el tocado · `build` 0 · pruebas focales del builder 10/10 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
+### 2026-12-21 — Radio del borde del formulario se aplica en builder, canvas, preview y publicado
+
+**Reporte:** la opción «Radio del borde» (`borderRadius`) en el menú lateral Diseño del builder se guardaba en `form.settings.borderRadius` pero no se aplicaba visualmente a ningún lado. El usuario quería ver el cambio al mover el slider en el builder, canvas, vista previa y formulario publicado.
+
+**Causa raíz:** `SettingsPanel.jsx` renderizaba el slider y guardaba el valor, pero ni `FormView.jsx`, `SortableField.jsx` ni `PublicForm.jsx` leían `form.settings.borderRadius`. Todos usaban radios hardcodeados: `rounded-2xl` (28px) en el contenedor del formulario publicado, `rounded-[18px]` en cada tarjeta del canvas y `rounded-[20px]` en el contenedor exterior del canvas.
+
+**Cambio (solo frontend):**
+- `src/components/public/FormView.jsx` — el `<form>` principal recibe `style={{ borderRadius: \`${form.settings.borderRadius}px\` }}` cuando hay un valor definido. Cubre vista publicada y preview del builder.
+- `src/pages/PublicForm.jsx` — el contenedor de pantalla de «gracias» recibe `style={{ borderRadius: \`${form.settings.borderRadius ?? 28}px\` }}` (default 28px = `rounded-2xl`, mismo aspecto de antes).
+- `src/components/builder/SortableField.jsx` — recibe nuevo prop `borderRadius` y lo aplica al contenedor de cada tarjeta de campo en el canvas (reemplaza `rounded-[18px]` hardcodeado).
+- `src/pages/Builder.jsx` — pasa `borderRadius={form.settings?.borderRadius ?? 20}` a cada `SortableField` y aplica `style={{ borderRadius: \`${form.settings.borderRadius ?? 20}px\` }}` al contenedor exterior del canvas (reemplaza `rounded-[20px]` hardcodeado).
+
+**Valores por defecto:** si no hay `borderRadius` guardado, se usa 20px en canvas/builder y 28px en publicado (equivalente al `rounded-2xl` previo), así no hay cambio visual inesperado.
+
+**Verificación:** `tsc` 0 · `oxlint` 0 errores (warnings preexistentes) · `build` 0 · pruebas focales del builder 10/10 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ### 2026-12-21 — Builder móvil: «Añadir campos» abre la misma paleta en un modal
 
 **Reporte:** en resolución móvil no se ve la columna lateral «Añadir campos». El botón «Añadir campo» debía abrir un modal moderno con TODOS los campos del menú lateral, reutilizando los modales existentes; en escritorio debía conservarse la columna izquierda sin cambios. Sin tocar backend ni tablas.

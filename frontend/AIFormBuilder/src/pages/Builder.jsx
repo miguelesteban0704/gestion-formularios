@@ -579,7 +579,7 @@ export default function Builder() {
 
               {(tab === "build" || window.innerWidth >= 1024) && (
                 <div className={cn(tab === "design" && "hidden lg:block")}>
-                  <div className="mb-5 overflow-hidden rounded-[20px] border border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(16,24,40,0.04),0_18px_40px_-20px_rgba(16,24,40,0.12)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)]">
+                  <div className="mb-5 overflow-hidden border border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(16,24,40,0.04),0_18px_40px_-20px_rgba(16,24,40,0.12)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)]" style={{ borderRadius: `${form.settings?.borderRadius ?? 20}px` }}>
                     <div className="h-1 w-full bg-gradient-to-r from-brand-400 via-brand-500 to-brand-600 dark:from-brand-400 dark:to-brand-600" />
                     <div className="p-5">
                       {/*
@@ -627,6 +627,7 @@ export default function Builder() {
                             expanded={expandedId === q.id}
                             selected={selectedId === q.id}
                             accent={form.settings.primaryColor}
+                            borderRadius={form.settings?.borderRadius ?? 20}
                             onToggle={toggleField}
                             onSelect={setSelectedId}
                             onChange={updateField}

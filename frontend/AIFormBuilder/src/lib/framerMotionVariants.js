@@ -26,7 +26,7 @@ export const pageTransition = {
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: 8 },
   transition: {
-    duration: 0.3,
+    duration: 0.12,
     ease: [0.25, 0.1, 0.25, 1],
   },
 };

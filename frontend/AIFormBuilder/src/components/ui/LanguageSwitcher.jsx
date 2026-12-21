@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, startTransition } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -89,14 +89,17 @@ export function LanguageSwitcher({ className = "" }) {
    */
   const elegir = (siguiente) => {
     if (siguiente === language) return;
-    setMoves((n) => n + 1);
-    const destino = canonicalPanelPath(window.location.pathname + window.location.search, siguiente);
+    // Cambiar el idioma de inmediato: la persona debe ver el texto en el nuevo
+    // idioma sin esperar a la navegación. La navegación y la animación de la
+    // bandera van en una transición no bloqueante.
     changeLanguage(siguiente);
+    const destino = canonicalPanelPath(window.location.pathname + window.location.search, siguiente);
     if (!destino) return;
-    // Se conserva el objeto de estado que el enrutado tiene guardado ahí, que
-    // es lo que le permite reconocer después esta misma entrada del historial.
     window.history.replaceState(window.history.state, "", destino);
-    navigate(destino, { replace: true, state });
+    startTransition(() => {
+      navigate(destino, { replace: true, state });
+      setMoves((n) => n + 1);
+    });
   };
 
   /* Grupo de radio: flechas / Inicio / Fin cambian de idioma y mueven el foco. */

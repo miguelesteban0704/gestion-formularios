@@ -140,6 +140,7 @@ function SortableFieldBase({
   expanded,
   selected,
   accent,
+  borderRadius,
   onToggle,
   onSelect,
   onChange,
@@ -192,10 +193,13 @@ function SortableFieldBase({
     )}
     <div
       ref={setNodeRef}
-      style={style}
+      style={{
+        ...style,
+        borderRadius: `${borderRadius ?? 20}px`,
+      }}
       onClick={() => onSelect(field.id)}
       className={cn(
-        "group relative overflow-hidden rounded-[18px] border bg-white transition-all duration-200 dark:bg-slate-900",
+        "group relative overflow-hidden border bg-white transition-all duration-200 dark:bg-slate-900",
         selected
           ? "border-brand-400 ring-2 ring-brand-500/15 shadow-[var(--shadow-brand-select)] dark:border-brand-500 dark:ring-brand-500/20 dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
           : "border-slate-200/70 dark:border-slate-800 hover:border-brand-200 hover:shadow-[0_4px_16px_rgba(16,24,40,0.06)] dark:hover:border-slate-700 dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.25)]",

@@ -207,7 +207,7 @@ function SuccessScreen({ form }) {
         variant={theme.art}
         className="pointer-events-none absolute inset-0 opacity-60"
       />
-      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 sm:p-9 text-center shadow-[0_30px_60px_-28px_rgba(16,24,40,0.30)] ring-1 ring-slate-900/[0.06] dark:bg-slate-900 dark:ring-white/[0.06] dark:shadow-[0_24px_48px_rgba(0,0,0,0.45)]">
+      <div className="relative w-full max-w-md bg-white p-6 sm:p-9 text-center shadow-[0_30px_60px_-28px_rgba(16,24,40,0.30)] ring-1 ring-slate-900/[0.06] dark:bg-slate-900 dark:ring-white/[0.06] dark:shadow-[0_24px_48px_rgba(0,0,0,0.45)]" style={{ borderRadius: `${form.settings?.borderRadius ?? 28}px` }}>
         {/* X cerrar arriba a la derecha — transparente y accesible */}
         <button
           onClick={handleClose}
