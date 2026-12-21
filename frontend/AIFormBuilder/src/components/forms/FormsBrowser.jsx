@@ -1,13 +1,12 @@
-import { forwardRef, useCallback, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, FolderOpen } from "lucide-react";
+import { Plus, Search, FolderOpen, X, LayoutGrid, Globe, PencilLine, Star, Archive, Lock } from "lucide-react";
 import { useForms } from "../../hooks/useForms.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
 import { isPublishedStatus } from "../../lib/statsWindow.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { Button } from "../ui/Button.jsx";
-import { Input } from "../ui/Input.jsx";
 import { Skeleton, EmptyState } from "../ui/Feedback.jsx";
 import { ConfirmModal } from "../ui/Modal.tsx";
 import { FormCard } from "./FormCard.jsx";
@@ -42,16 +41,16 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
   const canManage = isAuthenticated && !publicOnly && !guestMode;
   const filters = guestMode
     ? [
-        { id: "all", label: t("all") },
-        { id: "public", label: rt("visibilityPublic") },
-        { id: "private", label: rt("visibilityPrivate") },
+        { id: "all", label: t("all"), icon: LayoutGrid },
+        { id: "public", label: rt("visibilityPublic"), icon: Globe },
+        { id: "private", label: rt("visibilityPrivate"), icon: Lock },
       ]
     : [
-        { id: "all", label: t("all") },
-        { id: "published", label: t("published") },
-        { id: "draft", label: t("drafts") },
-        { id: "favorites", label: t("favorites") },
-        { id: "archived", label: t("archived") },
+        { id: "all", label: t("all"), icon: LayoutGrid },
+        { id: "published", label: t("published"), icon: Globe },
+        { id: "draft", label: t("drafts"), icon: PencilLine },
+        { id: "favorites", label: t("favorites"), icon: Star },
+        { id: "archived", label: t("archived"), icon: Archive },
       ];
   const [internalFilter, setInternalFilter] = useState("all");
   const filter = filterProp ?? internalFilter;
@@ -61,6 +60,8 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
 
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 300);
+  const searchRef = useRef(null);
+  const segRef = useRef(null);
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -101,6 +102,38 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
     }
     return list;
   }, [forms, publishedOnly, isControlled, guestMode, search, safeFilter]);
+
+  /* Contadores de las pestañas. Solo se pueden calcular con la lista completa:
+     con la pestaña «Todos» y sin búsqueda. Se recuerdan al cambiar de pestaña
+     (con otra pestaña la lista llega ya filtrada y no sirve para contar). */
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    if (guestMode || loading || safeFilter !== "all" || search.trim()) return;
+    const live = forms.filter((f) => !f.isArchived);
+    setCounts({
+      all: live.length,
+      published: live.filter((f) => isPublishedStatus(f.status)).length,
+      draft: live.filter((f) => f.status === "draft").length,
+      favorites: live.filter((f) => f.isFavorite).length,
+    });
+  }, [forms, loading, safeFilter, search, guestMode]);
+
+  /* Indicador deslizante de la pestaña activa: se mide el botón y se pasa a CSS
+     como --x / --w (la animación la hace CSS con un transform). */
+  useLayoutEffect(() => {
+    const seg = segRef.current;
+    if (!seg) return undefined;
+    const measure = () => {
+      const a = seg.querySelector('[aria-pressed="true"]');
+      seg.style.setProperty("--w", a ? `${a.offsetWidth}px` : "0px");
+      seg.style.setProperty("--x", a ? `${a.offsetLeft}px` : "0px");
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(seg);
+    return () => ro.disconnect();
+  }, [safeFilter, guestMode, language, counts]);
 
   // SSE: refresca la lista (y sus conteos de respuestas/vistas) sin recargar,
   // solo en la vista autenticada de gestión. En el escaparate público (guestMode)
@@ -166,32 +199,75 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
 
   return (
     <div ref={ref} className="scroll-mt-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {title !== "" && <h2 className="text-lg font-semibold text-fg">{title || t("yourForms")}</h2>}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          {(canManage || guestMode) && !hideFilters && <div className="flex flex-wrap items-center gap-1.5">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                aria-pressed={safeFilter === f.id}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] duration-300 ease-out",
-                  safeFilter === f.id ? "bg-brand-600 text-on-brand-600 shadow-soft" : "text-muted hover:bg-surface-2 hover:text-fg"
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>}
-          <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t("searchForms")} className="h-9 pl-9" />
+      {title !== "" && <h2 className="mb-3 text-lg font-semibold text-fg">{title || t("yourForms")}</h2>}
+      <div className="fb-bar">
+        {(canManage || guestMode) && !hideFilters ? (
+          <div className="fb-seg" ref={segRef} role="group" aria-label={t("yourForms")}>
+            <span className="fb-ind" aria-hidden="true" />
+            {filters.map((f) => {
+              const Icon = f.icon;
+              const n = counts?.[f.id];
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                  aria-pressed={safeFilter === f.id}
+                  className="fb-chip"
+                >
+                  <Icon className="fb-chip-ico" aria-hidden="true" />
+                  <span>{f.label}</span>
+                  {n !== undefined && <span className="fb-chip-n">{n}</span>}
+                </button>
+              );
+            })}
           </div>
+        ) : (
+          <span />
+        )}
+
+        <div className="fb-search">
+          <span className="fb-search-ring" aria-hidden="true" />
+          <Search className="fb-search-ico" aria-hidden="true" />
+          <input
+            ref={searchRef}
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && searchInput) {
+                e.stopPropagation();
+                setSearchInput("");
+              }
+            }}
+            placeholder={t("searchForms")}
+            aria-label={t("searchForms")}
+            autoComplete="off"
+            spellCheck={false}
+            className="fb-search-input"
+          />
+          {searchInput && !loading && (
+            <span className="fb-hit" aria-live="polite">
+              {visibleForms.length}
+            </span>
+          )}
+          {searchInput && (
+            <button
+              type="button"
+              className="fb-search-clear"
+              aria-label={language === "es" ? "Borrar búsqueda" : "Clear search"}
+              onClick={() => {
+                setSearchInput("");
+                searchRef.current?.focus();
+              }}
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="relative mt-5">
+      <div className="relative mt-6">
         {/* Recarga suave: línea de progreso en vez de parpadeo de skeletons. */}
         {guestMode && loading && forms.length > 0 && (
           <div className="absolute -top-2 left-0 right-0 h-0.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -201,7 +277,7 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
         {loading && visibleForms.length === 0 ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-56 rounded-2xl" />
+              <Skeleton key={i} className="fb-skel h-56" />
             ))}
           </div>
         ) : guestMode ? (
@@ -218,7 +294,7 @@ export const FormsBrowser = forwardRef(function FormsBrowser(
         ) : (
           <FormsGrid
             forms={visibleForms}
-            className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            className="fb-grid relative grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
             empty={emptyState}
           >
             {(form, index) => (
