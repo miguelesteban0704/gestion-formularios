@@ -12025,3 +12025,432 @@ html.theme-vt {
     transition-duration: .01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CANVAS DROP AREA — "Blueprint Glow"  (pegar al final de index.css)
+   Lienzo del constructor: panel de cristal con retícula que se enciende al
+   arrastrar, marco orbital, esquinas de encuadre y ranuras de luz arriba/abajo.
+   Prefijo cv-. Solo tokens del sistema; claro/oscuro; prefers-reduced-motion.
+   ═══════════════════════════════════════════════════════════════════════ */
+@property --cv-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.cv {
+  --cv-r: 1.5rem;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--cv-r);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, white), var(--surface));
+  box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / .6), 0 2px 6px rgb(15 23 42 / .04), 0 24px 48px -30px rgb(15 23 42 / .22);
+  transition: box-shadow 250ms ease, background-color 250ms;
+}
+
+:is(.dark) .cv {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 100%, white 2%), var(--surface));
+  box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / .05), 0 28px 52px -30px rgb(0 0 0 / .85);
+}
+
+.cv-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.cv[data-has="true"] {
+  min-height: 140px;
+  padding: .75rem;
+}
+
+.cv[data-has="false"] {
+  min-height: 340px;
+  padding: 1.5rem;
+}
+
+.cv[data-has="false"] .cv-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  min-height: 290px;
+  text-align: center;
+}
+
+/* Fondo */
+.cv-bg {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cv-bg>i {
+  position: absolute;
+  display: block;
+}
+
+.cv-grid {
+  inset: 0;
+  color: var(--fg);
+  opacity: .09;
+  background-image: radial-gradient(circle at 1px 1px, currentColor 1.1px, transparent 0);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+  transition: opacity 300ms, color 300ms;
+}
+
+:is(.dark) .cv-grid {
+  opacity: .14;
+  color: #fff;
+}
+
+.cv-spot {
+  left: 50%;
+  top: -30%;
+  width: 120%;
+  height: 70%;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand-500) 14%, transparent), transparent);
+  opacity: .7;
+  transition: opacity 300ms;
+}
+
+.cv-pulse {
+  left: 50%;
+  top: 50%;
+  width: 14rem;
+  height: 14rem;
+  margin: -7rem 0 0 -7rem;
+  border-radius: 50%;
+  opacity: 0;
+  border: 1px solid color-mix(in srgb, var(--color-brand-500) 40%, transparent);
+}
+
+/* Esquinas de encuadre */
+.cv-corner {
+  position: absolute;
+  z-index: 2;
+  width: 1.15rem;
+  height: 1.15rem;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.6);
+  border: 0 solid var(--color-brand-500);
+  transition: opacity 250ms, transform 350ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.cv-corner--tl {
+  top: .7rem;
+  left: .7rem;
+  border-top-width: 2px;
+  border-left-width: 2px;
+  border-top-left-radius: .5rem;
+}
+
+.cv-corner--tr {
+  top: .7rem;
+  right: .7rem;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-top-right-radius: .5rem;
+}
+
+.cv-corner--bl {
+  bottom: .7rem;
+  left: .7rem;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-bottom-left-radius: .5rem;
+}
+
+.cv-corner--br {
+  bottom: .7rem;
+  right: .7rem;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+  border-bottom-right-radius: .5rem;
+}
+
+/* Con campos las esquinas se pegan al borde para no cruzarse con las ranuras */
+.cv[data-has="true"] .cv-corner--tl {
+  top: .3rem;
+  left: .3rem;
+}
+
+.cv[data-has="true"] .cv-corner--tr {
+  top: .3rem;
+  right: .3rem;
+}
+
+.cv[data-has="true"] .cv-corner--bl {
+  bottom: .3rem;
+  left: .3rem;
+}
+
+.cv[data-has="true"] .cv-corner--br {
+  bottom: .3rem;
+  right: .3rem;
+}
+
+/* Marco: filete degradado en reposo, órbita de luz al arrastrar */
+.cv::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(from var(--cv-a), transparent 0deg, var(--color-brand-400) 60deg, #e879f9 130deg, #38bdf8 200deg, transparent 280deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 300ms;
+}
+
+/* ── Vacío: borde punteado + anillos que respiran ── */
+.cv[data-has="false"] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-brand-500) 22%, var(--border)), 0 24px 48px -30px rgb(15 23 42 / .2);
+}
+
+.cv[data-has="false"]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: .5rem;
+  border-radius: calc(var(--cv-r) - .4rem);
+  pointer-events: none;
+  border: 1.5px dashed color-mix(in srgb, var(--color-brand-500) 38%, transparent);
+}
+
+.cv[data-has="false"] .cv-corner {
+  opacity: .55;
+  transform: none;
+}
+
+.cv[data-has="false"] .cv-pulse {
+  animation: cv-breathe 4.2s ease-out infinite;
+}
+
+.cv[data-has="false"] .cv-pulse--b {
+  animation-delay: -2.1s;
+}
+
+/* ── Arrastrando: el lienzo «despierta» ── */
+.cv[data-drag="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-500) 30%, var(--border)), 0 30px 60px -30px color-mix(in srgb, var(--color-brand-600) 45%, transparent);
+}
+
+.cv[data-drag="true"]::before {
+  opacity: 1;
+  animation: cv-orbit 3.6s linear infinite;
+}
+
+.cv[data-drag="true"] .cv-grid {
+  opacity: .26;
+  color: var(--color-brand-500);
+}
+
+.cv[data-drag="true"] .cv-spot {
+  opacity: 1;
+}
+
+.cv[data-drag="true"] .cv-corner {
+  opacity: 1;
+  transform: none;
+}
+
+.cv[data-drag="true"][data-has="false"]::after {
+  border-color: color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+  animation: cv-dash 1s linear infinite;
+}
+
+/* Sobre el lienzo (relleno): se tiñe y se agranda un pelo */
+.cv[data-over="true"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand-500) 7%, var(--surface)), color-mix(in srgb, var(--color-brand-500) 3%, var(--surface)));
+  box-shadow: inset 0 0 0 1.5px var(--color-brand-500), 0 0 0 5px color-mix(in srgb, var(--color-brand-500) 14%, transparent), 0 34px 64px -28px color-mix(in srgb, var(--color-brand-600) 60%, transparent);
+}
+
+.cv[data-over="true"][data-has="false"] {
+  transform: scale(1.008);
+}
+
+.cv[data-over="true"] .cv-grid {
+  opacity: .34;
+}
+
+/* ── Ranuras de soltar (inicio / final) ── */
+.cv-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 220ms var(--ease-premium, ease), opacity 200ms, margin 220ms;
+}
+
+.cv-slot--top {
+  margin-bottom: 0;
+}
+
+.cv-slot--bottom {
+  margin-top: 0;
+}
+
+.cv-slot[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cv-slot--top[data-open="true"] {
+  margin-bottom: .75rem;
+}
+
+.cv-slot--bottom[data-open="true"] {
+  margin-top: .75rem;
+}
+
+.cv-slot-clip {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+.cv-slot-in {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border-radius: 1rem;
+  text-align: left;
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-brand-500) 55%, transparent) 50%, transparent 0), linear-gradient(90deg, color-mix(in srgb, var(--color-brand-500) 55%, transparent) 50%, transparent 0),
+    linear-gradient(0deg, color-mix(in srgb, var(--color-brand-500) 55%, transparent) 50%, transparent 0), linear-gradient(0deg, color-mix(in srgb, var(--color-brand-500) 55%, transparent) 50%, transparent 0);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 12px 1.5px, 12px 1.5px, 1.5px 12px, 1.5px 12px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  animation: cv-march 1.2s linear infinite;
+  transition: padding 220ms, background-color 200ms, color 200ms, box-shadow 220ms;
+}
+
+.cv-slot-orb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  font-size: .95rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--fg-muted);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  transition: transform 250ms cubic-bezier(.34, 1.56, .64, 1), background 200ms, color 200ms, box-shadow 200ms;
+}
+
+.cv-slot-txt {
+  display: flex;
+  flex-direction: column;
+  gap: .1rem;
+  min-width: 0;
+}
+
+.cv-slot-txt b {
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.cv-slot-txt small {
+  font-size: .75rem;
+  font-weight: 500;
+  opacity: .8;
+}
+
+/* Bajo el cursor */
+.cv-slot[data-over="true"] .cv-slot-in {
+  padding: 1.35rem 1rem;
+  color: var(--color-brand-700);
+  background-color: color-mix(in srgb, var(--color-brand-500) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--color-brand-500), 0 0 0 5px color-mix(in srgb, var(--color-brand-500) 14%, transparent), 0 18px 32px -16px var(--color-brand-500);
+  background-image: none;
+  animation: none;
+}
+
+:is(.dark) .cv-slot[data-over="true"] .cv-slot-in {
+  color: var(--color-brand-300);
+}
+
+.cv-slot[data-over="true"] .cv-slot-orb {
+  color: #fff;
+  background: linear-gradient(145deg, var(--color-brand-400), var(--color-brand-700));
+  box-shadow: 0 10px 18px -8px var(--color-brand-600);
+  transform: scale(1.12);
+  animation: cv-bob .7s ease-in-out infinite alternate;
+}
+
+@keyframes cv-orbit {
+  to {
+    --cv-a: 360deg;
+  }
+}
+
+@keyframes cv-breathe {
+  0% {
+    transform: scale(.35);
+    opacity: .7;
+  }
+
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes cv-dash {
+  to {
+    stroke-dashoffset: 0;
+    border-color: color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+  }
+}
+
+@keyframes cv-march {
+  to {
+    background-position: 12px 0, -12px 100%, 0 12px, 100% -12px;
+  }
+}
+
+@keyframes cv-bob {
+  to {
+    transform: scale(1.12) translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .cv::before,
+  .cv .cv-pulse,
+  .cv-slot-in,
+  .cv-slot-orb,
+  .cv[data-drag="true"][data-has="false"]::after {
+    animation: none !important;
+  }
+
+  .cv,
+  .cv-slot,
+  .cv-slot-in,
+  .cv-corner,
+  .cv-slot-orb {
+    transition-duration: .01ms !important;
+  }
+}

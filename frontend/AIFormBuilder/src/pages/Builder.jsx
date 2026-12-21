@@ -774,87 +774,71 @@ function DragPreview({ drag }) {
   );
 }
 
+/** Zona de soltar de los bordes (inicio / final). Cerrada mide 0 y no recibe
+    punteros; al arrastrar se abre con una transición de altura (grid 0fr→1fr)
+    y, bajo el cursor, se ilumina como una «ranura» de luz. */
+function DropSlot({ innerRef, side, isOver, isDragging }) {
+  const top = side === "top";
+  return (
+    <div
+      ref={innerRef}
+      className={cn("cv-slot", top ? "cv-slot--top" : "cv-slot--bottom")}
+      data-open={isDragging ? "true" : "false"}
+      data-over={isOver ? "true" : "false"}
+    >
+      <div className="cv-slot-clip">
+        <div className="cv-slot-in">
+          <span className="cv-slot-orb" aria-hidden="true">
+            {isOver ? (top ? "↑" : "↓") : "+"}
+          </span>
+          <span className="cv-slot-txt">
+            <b>
+              {isOver
+                ? top ? "Suelta aquí — al inicio" : "Suelta aquí — al final"
+                : top ? "Arrastra aquí para colocar al inicio" : "Arrastra aquí para colocar al final"}
+            </b>
+            {isOver && <small>{top ? "Se insertará como primer campo" : "Se añadirá después del último campo"}</small>}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Lienzo «Blueprint Glow»: panel de cristal con retícula de puntos que se
+    enciende al arrastrar, marco orbital, esquinas de encuadre y ranuras de luz
+    arriba y abajo. Estilos `cv-*` en index.css. */
 function CanvasDropArea({ hasFields, activeDrag, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: "canvas" });
   const { setNodeRef: setTopRef, isOver: isOverTop } = useDroppable({ id: "canvas-top" });
   const { setNodeRef: setBottomRef, isOver: isOverBottom } = useDroppable({ id: "canvas-bottom" });
   const isDragging = !!activeDrag;
+  const overCanvas = isOver && !isOverTop && !isOverBottom;
 
   return (
     <div
       ref={setNodeRef}
-      className={cn(
-        "relative rounded-[20px] transition-all duration-200",
-        hasFields
-          ? cn(
-              "min-h-[140px] p-3",
-              "border",
-              isOver && !isOverTop && !isOverBottom
-                ? "border-dashed border-brand-400/70 bg-brand-50/30 dark:border-brand-500/70 dark:bg-brand-950/10"
-                : "bg-white dark:bg-slate-900 border-slate-200/60 dark:border-slate-800 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-16px_rgba(16,24,40,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-            )
-          : cn(
-              "flex min-h-[340px] flex-col items-center justify-center gap-3 p-6 text-center",
-              "border-2 border-dashed bg-white dark:bg-slate-900",
-              isOver
-                ? "border-brand-400 bg-brand-50/60 dark:border-brand-500 dark:bg-brand-950/30 shadow-[var(--shadow-brand-ring-wide)] scale-[1.01]"
-                : "border-slate-300 dark:border-slate-700"
-            )
-      )}
+      className="cv"
+      data-has={hasFields ? "true" : "false"}
+      data-drag={isDragging ? "true" : "false"}
+      data-over={overCanvas ? "true" : "false"}
     >
-      {/* subtle canvas pattern */}
-      <div className="pointer-events-none absolute inset-0 rounded-[20px] opacity-[0.03] dark:opacity-[0.06]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)", backgroundSize: "20px 20px" }} />
+      {/* Fondo: retícula, foco de luz y anillos (solo decoración). */}
+      <div className="cv-bg" aria-hidden="true">
+        <i className="cv-grid" />
+        <i className="cv-spot" />
+        <i className="cv-pulse cv-pulse--a" />
+        <i className="cv-pulse cv-pulse--b" />
+      </div>
+      <span className="cv-corner cv-corner--tl" aria-hidden="true" />
+      <span className="cv-corner cv-corner--tr" aria-hidden="true" />
+      <span className="cv-corner cv-corner--bl" aria-hidden="true" />
+      <span className="cv-corner cv-corner--br" aria-hidden="true" />
 
-      <div className="relative w-full">
-        {/* ── TOP edge — ultra visible dashed slot ── */}
-        {hasFields && (
-          <div
-            ref={setTopRef}
-            className={cn(
-              "mb-3 overflow-hidden rounded-[14px] border-2 border-dashed transition-all duration-200",
-              isDragging ? "opacity-100" : "pointer-events-none h-0 opacity-0 border-0 py-0",
-              isOverTop
-                ? "border-brand-500 bg-brand-50 px-4 py-5 shadow-[var(--shadow-brand-ring)] dark:border-brand-400 dark:bg-brand-950/30 scale-[1.01]"
-                : isDragging
-                  ? "border-slate-300 bg-slate-50/70 px-4 py-3 dark:border-slate-600 dark:bg-slate-800/40"
-                  : ""
-            )}
-          >
-            <div className={cn("flex items-center justify-center gap-2 text-sm font-bold", isOverTop ? "text-brand-700 dark:text-brand-300" : "text-slate-500 dark:text-slate-400")}>
-              <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2 text-xs", isOverTop ? "border-brand-500 bg-brand-500 text-on-brand-500 shadow-sm dark:border-brand-400 dark:bg-brand-400 dark:text-on-brand-400" : "border-slate-300 bg-white text-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300")}>
-                {isOverTop ? "↑" : "+"}
-              </span>
-              {isOverTop ? "Suelta aquí — al inicio" : "Arrastra aquí para colocar al inicio"}
-            </div>
-            {isOverTop && <p className="mt-1 text-center text-xs font-medium text-brand-600/80 dark:text-brand-300/80">Se insertará como primer campo</p>}
-          </div>
-        )}
-
+      <div className="cv-inner">
+        {hasFields && <DropSlot innerRef={setTopRef} side="top" isOver={isOverTop} isDragging={isDragging} />}
         {children}
-
-        {/* ── BOTTOM edge — ultra visible dashed slot ── */}
-        {hasFields && (
-          <div
-            ref={setBottomRef}
-            className={cn(
-              "mt-3 overflow-hidden rounded-[14px] border-2 border-dashed transition-all duration-200",
-              isDragging ? "opacity-100" : "pointer-events-none h-0 opacity-0 border-0 py-0",
-              isOverBottom
-                ? "border-brand-500 bg-brand-50 px-4 py-5 shadow-[var(--shadow-brand-ring)] dark:border-brand-400 dark:bg-brand-950/30 scale-[1.01]"
-                : isDragging
-                  ? "border-slate-300 bg-slate-50/70 px-4 py-3 dark:border-slate-600 dark:bg-slate-800/40"
-                  : ""
-            )}
-          >
-            <div className={cn("flex items-center justify-center gap-2 text-sm font-bold", isOverBottom ? "text-brand-700 dark:text-brand-300" : "text-slate-500 dark:text-slate-400")}>
-              <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2 text-xs", isOverBottom ? "border-brand-500 bg-brand-500 text-on-brand-500 shadow-sm dark:border-brand-400 dark:bg-brand-400 dark:text-on-brand-400" : "border-slate-300 bg-white text-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300")}>
-                {isOverBottom ? "↓" : "+"}
-              </span>
-              {isOverBottom ? "Suelta aquí — al final" : "Arrastra aquí para colocar al final"}
-            </div>
-            {isOverBottom && <p className="mt-1 text-center text-xs font-medium text-brand-600/80 dark:text-brand-300/80">Se añadirá después del último campo</p>}
-          </div>
-        )}
+        {hasFields && <DropSlot innerRef={setBottomRef} side="bottom" isOver={isOverBottom} isDragging={isDragging} />}
       </div>
     </div>
   );
