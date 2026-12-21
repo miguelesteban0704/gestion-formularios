@@ -4,6 +4,24 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 ## Registro de cambios — 2026-12-21
 
+### Builder: 20 px de aire a la derecha y 15 px más de altura en el header
+
+**Reporte:** en la barra superior del builder, los botones de acciones quedaban pegados al borde derecho; al activar el hover el botón subía 1 px y el glifo crecía 7 %, lo que hacía aparecer un scroll interno antiestético en el contenedor `overflow-x-auto`. Después se pidió, además, un poco más de altura para la barra.
+
+**Cambio (solo frontend):** `src/pages/Builder.jsx` añade `py-2` (8 px arriba/abajo) y `pr-5` (20 px) al grupo de acciones junto a `overflow-x-auto scrollbar-thin` y cambia el header de `h-16` (64 px) a `h-[79px]` (79 px, 15 px más). El grupo sigue alineado a la derecha con `ml-auto ... justify-end`; todos los botones —empezando por Publicar, el último— se corren 20 px hacia la izquierda y el hover ya no alcanza el borde del scrollport. El `py-2` evita que el scrollport recorte el filete del LanguageSwitcher (ver entrada siguiente). No se tocan estilos globales ni otros encabezados. Regresión ampliada: `qa/builder-header-button-clearance.test.js` (5).
+
+**Verificación:** sonda temporal en Chrome headless con el CSS compilado: header de 79 px, botón Publicar a 20 px del borde del scrollport, 8 px de aire vertical para la cápsula y sin `scrollWidth > clientWidth` antes ni durante el hover · focalizado 20/20 (nueva + modal/vecinas) · `tsc` 0 · `oxlint` 0 errores (1 warning preexistente de `Sparkles`) · `build` 0 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline ajeno: títulos de puerta/404). Sin cambios de backend ni reinicio; basta recargar el frontend. Sin commitear.
+
+### LanguageSwitcher: el filete de la cápsula ya no se corta en el builder
+
+**Reporte:** en el nuevo diseño «Glass Pill» del LanguageSwitcher se cortaba el borde del contorno (el filete de 1 px y su halo) en la barra del builder.
+
+**Causa raíz:** el selector vive dentro del grupo de acciones del header, que lleva `overflow-x-auto`. Según la especificación CSS, cuando un eje es `auto` el otro (`visible`) se computa como `auto`: el scrollport recortaba también el eje Y. La cápsula (40 px) quedaba exactamente pegada a los bordes superior e inferior del contenedor (`topRoom`/`bottomRoom` = 0), así que se le comía el `box-shadow: 0 0 0 1px var(--border)` y el halo exterior. No era un defecto de los estilos `.ls-` ni de las banderas: en el resto de pantallas (layout del panel, `AuthCard`, `SuperAdminStage`) el selector no tiene un ancestor con overflow y se veía completo.
+
+**Cambio (solo frontend):** `src/pages/Builder.jsx` añade `py-2` al grupo de acciones (`overflow-x-auto scrollbar-thin py-2 pr-5`), con 8 px de aire arriba y abajo. No se tocan los estilos del LanguageSwitcher ni otros encabezados. La regresión `qa/builder-header-button-clearance.test.js` comprueba ahora el `py-2` y que el selector sigue dentro del scrollport con aire vertical.
+
+**Verificación:** sonda en Chrome headless con el CSS compilado: antes `pill.top === actions.top` y `pill.bottom === actions.bottom` (0 px de margen); después 8 px arriba y 8 px abajo, sin desbordamiento vertical · focalizado 20/20 · `tsc` 0 · `oxlint` 0 errores (1 warning preexistente) · `build` 0 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ### Builder móvil: «Añadir campos» abre la misma paleta en un modal
 
 **Reporte:** en resolución móvil no se ve la columna lateral «Añadir campos», así que el botón «Añadir campo» debía abrir un modal moderno con TODOS los campos del menú lateral, reutilizando los modales existentes. En escritorio debía conservarse la columna izquierda sin cambios. Sin tocar backend ni tablas.

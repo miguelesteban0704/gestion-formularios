@@ -1,7 +1,7 @@
 import { useId, useRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { X, AlertTriangle, ShieldAlert, Check, Trash2, Loader2 } from "lucide-react";
+import { X, ShieldAlert, Check, Trash2, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { type Tone } from "./state-morph";
@@ -283,14 +283,18 @@ export interface ConfirmModalProps {
   cancelText?: ReactNode;
   danger?: boolean;
   loading?: boolean;
-  icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon?: ComponentType<{ className?: string; strokeWidth?: number; absoluteStrokeWidth?: boolean }>;
 }
 
 // Confirmación: medallón con el icono sobre el anillo que se dibuja y botones de cristal teñido.
 // `loading` bloquea el reenvío (nada de requests duplicados) y muestra el spinner.
+// El glifo del botón destructivo es el MISMO que el del medallón: basura por
+// omisión (o el icono propio de la acción, p. ej. RefreshCw al regenerar), nunca
+// el triángulo de aviso — ese aviso ya lo da el tono rojo del diálogo entero.
 export function ConfirmModal({ open, onClose, onConfirm, title, description, confirmText, cancelText, danger = false, loading = false, icon: CustomIcon }: ConfirmModalProps) {
   const { t } = useLanguage();
   const Icon = CustomIcon || (danger ? Trash2 : Check);
+  const ButtonIcon = danger ? Icon : null;
   /* El diálogo entero dice lo mismo que el botón: rojo lo que borra, verde lo
      que confirma. Es semántico, así que el aura se pide en vez de heredarse. */
   const aura = danger ? "var(--color-danger)" : "var(--color-success)";
@@ -318,7 +322,11 @@ export function ConfirmModal({ open, onClose, onConfirm, title, description, con
               </>
             ) : (
               <>
-                {danger && <AlertTriangle className="h-4 w-4" />}
+                {ButtonIcon && (
+                  <span className="md-btn-glyph" aria-hidden="true">
+                    <ButtonIcon className="h-4 w-4" strokeWidth={2} absoluteStrokeWidth />
+                  </span>
+                )}
                 {confirmText || t("confirm")}
               </>
             )}

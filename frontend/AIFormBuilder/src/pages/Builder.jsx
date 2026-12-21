@@ -444,7 +444,7 @@ export default function Builder() {
   return (
     <div className="animate-page-enter flex h-screen flex-col bg-slate-50 dark:bg-[#070a12]">
       {/* Top bar — premium glass */}
-      <header className="flex h-16 min-w-0 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/80 px-3 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/80 lg:gap-3 lg:px-4 shadow-[0_1px_10px_rgba(16,24,40,0.04)] dark:shadow-[0_1px_12px_rgba(0,0,0,0.25)]">
+      <header className="flex h-[79px] min-w-0 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/80 px-3 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/80 lg:gap-3 lg:px-4 shadow-[0_1px_10px_rgba(16,24,40,0.04)] dark:shadow-[0_1px_12px_rgba(0,0,0,0.25)]">
         <Button variant="ghost" size="icon" onClick={() => navigate(enElSitio ? "/" : homePath(language, entityCode))} aria-label={t("back")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -470,7 +470,11 @@ export default function Builder() {
 
         <SaveIndicator state={saveState} t={t} />
 
-        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto scrollbar-thin sm:gap-3">
+        {/* El aire del scrollport no es decorativo: a la derecha, el glifo crece
+            7% y el botón sube 1px al hover (sin hueco, Publicar tocaba el borde
+            y aparecía la barra); arriba y abajo, `overflow-x-auto` también
+            recorta el eje Y y comía el filete del LanguageSwitcher. */}
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto scrollbar-thin py-2 pr-5 sm:gap-3">
           <LanguageSwitcher className="mr-5 hidden sm:flex" />
           <BlackTip label={`${t("undo")} (Ctrl+Z)`}>
             <Button variant="ghost" size="icon" onClick={() => { undo(); markDirty(); }} aria-label={t("undo")}>
