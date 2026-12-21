@@ -2,6 +2,20 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-21
+
+### Builder móvil: «Añadir campos» abre la misma paleta en un modal
+
+**Reporte:** en resolución móvil no se ve la columna lateral «Añadir campos», así que el botón «Añadir campo» debía abrir un modal moderno con TODOS los campos del menú lateral, reutilizando los modales existentes. En escritorio debía conservarse la columna izquierda sin cambios. Sin tocar backend ni tablas.
+
+**Cambio (solo frontend):**
+- `src/pages/Builder.jsx` — estado `paletteOpen`; botón `lg:hidden` bajo las pestañas y variante móvil del `EmptyState` que abre el diálogo (en escritorio el botón sigue haciendo `addField("short_text")`). El `Modal` existente se monta bajo `DndContext` con la MISMA `FieldPalette`; al elegir un campo se añade, se cierra el diálogo y se vuelve a la pestaña «Construir». Efecto con `matchMedia("(min-width: 1024px)")` que cierra el modal si la ventana pasa a escritorio.
+- `src/components/builder/FieldPalette.jsx` —Extraídos `fieldLabel`, `PaletteButton`, `PaletteItem` (draggable) y `StaticPaletteItem` (no draggable). `FieldPalette({ onAdd, draggable = true })`: el aside conserva el drag y el modal usa botones normales, evitando ids `palette:*` duplicados y que el drag táctil robe el scroll del diálogo. Mismos grupos, mismos campos y misma acción de añadir en ambos sitios.
+- `src/contexts/LanguageContext.jsx` — clave `addFieldsHint` en es/en para la descripción del diálogo; el texto del sidebar de escritorio queda intacto.
+- Regresión nueva: `qa/builder-mobile-field-modal.test.js` (5), con SSR real de la paleta del modal.
+
+**Verificación:** `tsc` 0 · `oxlint` 0 errores en tocados (1 warning preexistente de `Sparkles` sin uso en `Builder.jsx`) · `build` 0 · focalizado 17 pruebas (5 nuevas + vecinas); los 2 fallos de `field-palette-plus-contrast` ya fallaban en HEAD (el CSS actual pide `opacity: 0.5`/`color: #ffffff`, no lo que espera la prueba) · `qa:brand` 0 conflictos semánticos · `qa:routes` 124/2 (baseline). Sin cambios de backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ## Registro de cambios — 2026-12-20
 
 ### Filas de «Formularios publicados»: el mismo spotlight del hero

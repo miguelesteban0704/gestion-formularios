@@ -1,5 +1,17 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-21 — Builder móvil: «Añadir campos» abre la misma paleta en un modal
+
+**Reporte:** en resolución móvil no se ve la columna lateral «Añadir campos». El botón «Añadir campo» debía abrir un modal moderno con TODOS los campos del menú lateral, reutilizando los modales existentes; en escritorio debía conservarse la columna izquierda sin cambios. Sin tocar backend ni tablas.
+
+**Cambio (solo frontend):**
+- `src/pages/Builder.jsx` — estado `paletteOpen`, botón `lg:hidden` bajo las pestañas y variante móvil del `EmptyState` que abre el diálogo (en escritorio el botón sigue haciendo `addField("short_text")`). El `Modal` existente se monta bajo `DndContext` con la MISMA `FieldPalette`; al elegir un campo se añade, se cierra y se vuelve a la pestaña «Construir». Un efecto con `matchMedia("(min-width: 1024px)")` cierra el diálogo si la ventana pasa a escritorio.
+- `src/components/builder/FieldPalette.jsx` — extraídos `fieldLabel`, `PaletteButton`, `PaletteItem` (draggable) y `StaticPaletteItem` (no draggable). `FieldPalette({ onAdd, draggable = true })`: el aside conserva el drag; el modal usa botones normales, sin ids `palette:*` duplicados y sin que el drag táctil robe el scroll. Mismos grupos, mismos campos y misma acción de añadir en ambos sitios.
+- `src/contexts/LanguageContext.jsx` — clave `addFieldsHint` en es/en para la descripción del diálogo; el texto fijo del sidebar de escritorio queda intacto.
+- Regresión nueva: `qa/builder-mobile-field-modal.test.js` (5), con SSR real de la paleta del modal.
+
+**Verificación:** `tsc` 0 · `oxlint` 0 errores en tocados (1 warning preexistente de `Sparkles` sin uso en `Builder.jsx`) · `build` 0 · focalizado 17 pruebas (5 nuevas + vecinas); los 2 fallos de `field-palette-plus-contrast` ya fallaban en HEAD (el CSS actual pide `opacity: 0.5`/`color: #ffffff`, no lo que espera la prueba) · `qa:brand` 0 conflictos semánticos · `qa:routes` 124/2 (baseline). Sin cambios de backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ### 2026-12-20 — Filas de «Formularios publicados» con el spotlight del hero
 
 **Reporte:** aplicar el diseño nuevo de los cards del hero a las filas de la tabla «Formularios publicados», sin tocar nada más.

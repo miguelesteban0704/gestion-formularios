@@ -60,6 +60,13 @@ export function BlackTip({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Si el disparador se deshabilita o pierde el texto (p. ej. el menú
+  // se abre y el FabSpeedDial pasa disabled={open}), cerrar el tooltip
+  // al instante para que no quede flotando ni interfiera con el clic.
+  useEffect(() => {
+    if (disabled || !text) hide();
+  }, [disabled, text]);
+
   useLayoutEffect(() => {
     if (!open || !anchorRef.current) return;
     const anchor = anchorRef.current.getBoundingClientRect();
@@ -128,6 +135,7 @@ export function BlackTip({
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
+        onPointerDown={hide}
         className={cn("inline-flex", className)}
       >
         {children}

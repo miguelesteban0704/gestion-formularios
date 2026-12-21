@@ -27,6 +27,7 @@ import {
   BarChart3,
   FileQuestion,
   Trash2,
+  Plus,
 } from "lucide-react";
 import { formApi } from "../services/index.js";
 import { useHistoryState } from "../hooks/useHistoryState.js";
@@ -94,6 +95,7 @@ export default function Builder() {
   const [cancelingNewForm, setCancelingNewForm] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [activeDrag, setActiveDrag] = useState(null); // drives the DragOverlay
   const cancelNewFormRef = useRef(false);
@@ -261,6 +263,18 @@ export default function Builder() {
     [setForm, markDirty]
   );
 
+  /* En móvil la paleta vive en el modal: añadir cierra el diálogo para que se
+     vea el campo recién creado en el lienzo. En escritorio el aside sigue
+     añadiendo sin abrir nada. */
+  const addFieldFromPalette = useCallback(
+    (type) => {
+      addField(type);
+      setPaletteOpen(false);
+      setTab("build"); // el campo recién creado se ve al cerrar el diálogo
+    },
+    [addField]
+  );
+
   const updateField = useCallback(
     (updated) => {
       setForm((prev) => ({
@@ -371,6 +385,21 @@ export default function Builder() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [undo, redo, markDirty]);
+
+  /* El selector de campos es solo móvil: si la ventana pasa a escritorio con
+     el diálogo abierto (girar el equipo o redimensionar), se cierra y queda
+     visible la columna lateral de siempre. */
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeIfDesktop = (e) => { if (e.matches) setPaletteOpen(false); };
+    if (desktop.matches) {
+      setPaletteOpen(false);
+      return;
+    }
+    desktop.addEventListener("change", closeIfDesktop);
+    return () => desktop.removeEventListener("change", closeIfDesktop);
+  }, [paletteOpen]);
 
   const togglePublish = async () => {
     setPublishing(true);
@@ -526,10 +555,22 @@ export default function Builder() {
           {/* Center: canvas — modern drop canvas with perfect light/dark contrast */}
           <main className="min-w-0 flex-1 overflow-y-auto scrollbar-thin bg-slate-50 dark:bg-[#070a12]">
             <div className="mx-auto max-w-[640px] px-4 py-8">
-              {/* Mobile tab switch */}
-              <div className="mb-4 flex gap-1 rounded-xl border border-slate-200/70 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:hidden">
-                <TabButton active={tab === "build"} onClick={() => setTab("build")} icon={Layers}>{t("build")}</TabButton>
-                <TabButton active={tab === "design"} onClick={() => setTab("design")} icon={Settings2}>{t("design")}</TabButton>
+              {/* Mobile: la columna de campos solo existe en escritorio, así que
+                  aquí se abre la misma paleta dentro de un modal. */}
+              <div className="mb-4 lg:hidden">
+                <div className="flex gap-1 rounded-xl border border-slate-200/70 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <TabButton active={tab === "build"} onClick={() => setTab("build")} icon={Layers}>{t("build")}</TabButton>
+                  <TabButton active={tab === "design"} onClick={() => setTab("design")} icon={Settings2}>{t("design")}</TabButton>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPaletteOpen(true)}
+                  className="mt-2 w-full"
+                  aria-label={t("addFields")}
+                >
+                  <Plus className="h-4 w-4" /> <span>{t("addField")}</span>
+                </Button>
               </div>
 
               {(tab === "build" || window.innerWidth >= 1024) && (
@@ -599,7 +640,8 @@ export default function Builder() {
                         description={t("emptyFormDescription")}
                         action={
                           <div className="flex gap-2">
-                            <Button onClick={() => addField("short_text")}>{t("addField")}</Button>
+                            <Button onClick={() => setPaletteOpen(true)} className="lg:hidden">{t("addField")}</Button>
+                            <Button onClick={() => addField("short_text")} className="hidden lg:inline-flex">{t("addField")}</Button>
                             {/* AI feature hidden - retained in code: the "Use AI" button used to
                                 sit here (Sparkles → setAiOpen(true)). The AIGenerateModal is still
                                 mounted below, but nothing in the UI can open it anymore. */}
@@ -630,6 +672,26 @@ export default function Builder() {
             </div>
           </aside>
         </div>
+
+        {/* Mobile-only field picker: la MISMA paleta del aside, dentro del modal
+            de cristal del sistema. Se monta bajo DndContext para conservar su
+            contexto; en escritorio no hay botón que lo abra. */}
+        <Modal
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          size="lg"
+          title={t("addFields")}
+          description={t("addFieldsHint")}
+          orb={
+            <span className="cr-orb cr-orb-lg text-white" aria-hidden="true">
+              <Plus className="h-7 w-7 drop-shadow-sm" strokeWidth={2.2} />
+            </span>
+          }
+        >
+          <div className="-mx-4 sm:-mx-6 -mb-4 max-h-[65vh] overflow-y-auto scrollbar-thin rounded-b-2xl px-4 pb-4 sm:px-6">
+            <FieldPalette draggable={false} onAdd={addFieldFromPalette} />
+          </div>
+        </Modal>
 
         {/* Floating preview that follows the cursor while dragging */}
         <DragOverlay dropAnimation={{ duration: 180 }}>

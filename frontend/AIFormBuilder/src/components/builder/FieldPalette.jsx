@@ -128,41 +128,34 @@ const GROUP_STYLE = {
 };
 const DEFAULT_GROUP_STYLE = { icon: Shapes, accent: "var(--color-brand-500)" };
 
-function PaletteItem({ type, onAdd, language, t, accent, index }) {
+/* La misma fila para los dos sitios donde se ofrecen campos: la columna
+   lateral (registra un draggable) y el modal móvil (botones normales, sin ids
+   `palette:*` duplicados y sin que el drag táctil se coma el scroll del diálogo). */
+function fieldLabel(type, language, t) {
   const def = FIELD_DEFS[type];
-  const isEs = language === "es";
+  const langKey = language === "es" ? "es" : "en";
+  const dictionaryLabel = FIELD_LABELS_DICTIONARY[langKey]?.[type];
+  if (dictionaryLabel) return dictionaryLabel;
+  const translationKey = `field_${type}`;
+  const translated = t(translationKey);
+  if (translated && translated !== translationKey) return translated;
+  return def?.label || type;
+}
 
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `palette:${type}`,
-    data: { fromPalette: true, type },
-  });
-
-  const getLabel = () => {
-    const langKey = isEs ? "es" : "en";
-    const dictionaryLabel = FIELD_LABELS_DICTIONARY[langKey]?.[type];
-    if (dictionaryLabel) return dictionaryLabel;
-    const translationKey = `field_${type}`;
-    const translated = t(translationKey);
-    if (translated && translated !== translationKey) return translated;
-    return def?.label || type;
-  };
-
-  if (!def) return null;
-
+function PaletteButton({ type, label, onAdd, index, dragProps, isDragging }) {
+  const def = FIELD_DEFS[type];
   return (
     <button
-      ref={setNodeRef}
       type="button"
       onClick={() => onAdd(type)}
-      {...listeners}
-      {...attributes}
+      {...dragProps}
       className={cn("fp-item", isDragging && "is-dragging")}
       style={{ "--fp-i": index }}
     >
       <span className="fp-ico" aria-hidden="true">
         <def.icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
       </span>
-      <span className="fp-label">{getLabel()}</span>
+      <span className="fp-label">{label}</span>
       <span className="fp-act" aria-hidden="true">
         <Plus className="fp-plus h-3.5 w-3.5" strokeWidth={3} />
         <GripVertical className="fp-grip h-3.5 w-3.5" />
@@ -171,9 +164,43 @@ function PaletteItem({ type, onAdd, language, t, accent, index }) {
   );
 }
 
-export function FieldPalette({ onAdd }) {
+function PaletteItem({ type, onAdd, language, t, index }) {
+  const def = FIELD_DEFS[type];
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `palette:${type}`,
+    data: { fromPalette: true, type },
+  });
+
+  if (!def) return null;
+
+  return (
+    <PaletteButton
+      type={type}
+      label={fieldLabel(type, language, t)}
+      onAdd={onAdd}
+      index={index}
+      isDragging={isDragging}
+      dragProps={{ ref: setNodeRef, ...listeners, ...attributes }}
+    />
+  );
+}
+
+function StaticPaletteItem({ type, onAdd, language, t, index }) {
+  if (!FIELD_DEFS[type]) return null;
+  return (
+    <PaletteButton
+      type={type}
+      label={fieldLabel(type, language, t)}
+      onAdd={onAdd}
+      index={index}
+    />
+  );
+}
+
+export function FieldPalette({ onAdd, draggable = true }) {
   const { t, language } = useLanguage();
   const isEs = language === "es";
+  const Item = draggable ? PaletteItem : StaticPaletteItem;
 
   const getGroupTitle = (group) => {
     const langKey = isEs ? "es" : "en";
@@ -208,7 +235,7 @@ export function FieldPalette({ onAdd }) {
             </header>
             <div className="fp-list">
               {types.map((type, i) => (
-                <PaletteItem key={type} type={type} onAdd={onAdd} language={language} t={t} index={i} />
+                <Item key={type} type={type} onAdd={onAdd} language={language} t={t} index={i} />
               ))}
             </div>
           </section>

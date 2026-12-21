@@ -122,9 +122,13 @@ export function FabSpeedDial({
   };
 
   // Cierre con Escape (devuelve el foco), con scroll/resize (el ancla se
-  // movería) y con clic en el backdrop. Solo mientras está abierto.
+  // mover?) y con clic en el backdrop. Solo mientras est? abierto.
+  // Se arma tras un breve retardo para que el scroll/focus del propio clic
+  // de apertura no cierre el men? al instante; se ignora scroll interno.
   useEffect(() => {
     if (!open) return;
+    let armed = false;
+    const armId = window.setTimeout(() => { armed = true; }, 180);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -132,17 +136,26 @@ export function FabSpeedDial({
         close();
       }
     };
-    const onScroll = () => close(false);
-    const onResize = () => close(false);
+    const onScroll = (e: Event) => {
+      if (!armed) return;
+      const menu = document.getElementById(menuId);
+      if (menu && e.target instanceof Node && menu.contains(e.target)) return;
+      close(false);
+    };
+    const onResize = () => {
+      if (!armed) return;
+      close(false);
+    };
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
     return () => {
+      window.clearTimeout(armId);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [open ]);
+  }, [open, menuId]);
 
   const runAction = (action: FabAction) => {
     close(false);

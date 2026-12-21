@@ -30,15 +30,21 @@
   font: inherit;
 }
 /* El estado «encendida» (hover/foco de teclado, vía React) espeja el
-   hover del embudo: mismo borde, mismo resplandor teñido del color de
-   la fila y misma inclinación 3D que sigue al cursor. */
+   hover del embudo, pero con inclinación reducida para que el
+   desplazamiento sea sutil (menos pronunciado a la derecha). */
 .pt-row--on {
-  transform: perspective(720px) translateZ(0) rotateX(calc(var(--fn-my, 0) * -3deg)) rotateY(calc(var(--fn-mx, 0) * 4deg)) translateY(-1px);
   border-color: color-mix(in srgb, var(--fb) 42%, transparent);
   box-shadow:
     var(--fn-row-shadow),
     0 0 0 1px color-mix(in srgb, var(--fb) 25%, transparent),
     0 0 28px -8px color-mix(in srgb, var(--fb) 60%, transparent);
+}
+
+/* Hover de formularios destacados: inclinación más suave que el resto
+   de filas fn-row para evitar un desplazamiento lateral pronunciado. */
+.pt-root.fn-list .pt-row:hover,
+.pt-root.fn-list .pt-row.pt-row--on {
+  transform: perspective(720px) translateZ(0) rotateX(calc(var(--fn-my, 0) * -1.5deg)) rotateY(calc(var(--fn-mx, 0) * 2deg)) translateY(-1px);
 }
 .pt-row:focus-visible {
   outline: 2px solid rgba(103, 232, 249, 0.55);
