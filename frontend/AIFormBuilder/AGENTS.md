@@ -50,6 +50,24 @@
 
 **Verificación:** `tsc` 0 · `oxlint` 0 errores (warnings preexistentes) · `build` 0 · pruebas focales del builder 10/10 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
 
+### 2026-12-21 — Scrollbar de todo el sitio en #001ADB
+
+**Reporte:** el usuario quiere que el scrollbar de todas las páginas sea color #001ADB (el azul de marca) en lugar del gris/borde por defecto.
+
+**Causa raíz:** el scrollbar global en `src/index.css` usaba `var(--border)` y `var(--fg-muted)` para el thumb, y había definiciones sobrescritas en `admin.css`, `admin-.css`, `NotificationBell.css` y `Audit.jsx` con colores mezclados (`color-mix`) que no eran #001ADB.
+
+**Cambio (solo frontend):**
+- `src/index.css`:
+  - Scrollbar global (`@layer base`): `scrollbar-color` y `::-webkit-scrollbar-thumb` (normal y hover) pasan a `#001ADB`.
+  - `.scrollbar-thin::-webkit-scrollbar-thumb`: `background` pasa a `#001ADB`.
+  - Scrollbar de NotificationBell (línea ~7982): `scrollbar-color` pasa a `#001ADB transparent`.
+- `src/components/admin/admin.css`: ambas `scrollbar-color` pasan a `#001ADB transparent`.
+- `src/components/admin/admin-.css`: ambas `scrollbar-color` pasan a `#001ADB transparent`.
+- `src/components/notifications/NotificationBell.css`: `scrollbar-color` pasa a `#001ADB transparent`.
+- `src/pages/admin/Audit.jsx`: `.adt-body::-webkit-scrollbar-thumb` y `.adt-json::-webkit-scrollbar-thumb` pasan a `background:#001ADB`.
+
+**Verificación:** `tsc` 0 · `oxlint` 0 errores (warnings preexistentes de Audit.jsx) · `build` 0 · `qa:brand` 0 conflictos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline). Sin backend ni reinicio; basta recargar el frontend. Sin commitear.
+
 ### 2026-12-21 — Builder móvil: «Añadir campos» abre la misma paleta en un modal
 
 **Reporte:** en resolución móvil no se ve la columna lateral «Añadir campos». El botón «Añadir campo» debía abrir un modal moderno con TODOS los campos del menú lateral, reutilizando los modales existentes; en escritorio debía conservarse la columna izquierda sin cambios. Sin tocar backend ni tablas.
