@@ -18,9 +18,11 @@ test("panel and Mis Formularios render through the shared FormsGrid", () => {
 });
 
 test("filter motion is sequenced in two phases so cards never overlap", () => {
-  // Fase 1: salen del DOM solo tras fundirse en su sitio las retiradas
-  // y las que cambian de celda (por índice), sin mover a nadie.
-  assert.match(formsGrid, /nextIndex === undefined \|\| nextIndex !== index/);
+  // Fase 1: salen del DOM solo tras fundirse en su sitio las retiradas de
+  // verdad (ya no están en la lista). Las que cambian de celda se quedan
+  // visibles y reacomodan al instante: no hay salida + entrada (repetición)
+  // en las tarjetas que persisten al cambiar de filtro.
+  assert.match(formsGrid, /nextIds\.has\(getId\(form\)\)/);
   assert.match(formsGrid, /leavingIds/);
   assert.match(formsGrid, /FILTER_GRID_EXIT_MS/);
   assert.match(formsGrid, /setTimeout/);
@@ -29,16 +31,16 @@ test("filter motion is sequenced in two phases so cards never overlap", () => {
   assert.doesNotMatch(formsGrid, /layout=\{/);
   assert.doesNotMatch(formsGrid, /popLayout/);
   assert.doesNotMatch(filterMotion, /FILTER_LAYOUT_TRANSITION/);
+  // Ya no se compara el índice para decidir quién sale: solo quién desaparece.
+  assert.doesNotMatch(formsGrid, /nextIndex !== index/);
   // Fundidos cortos con ease-out fuerte; la entrada escalonada.
-  // Tiempos calmados: fundidos largos, curva suave simétrica (sin
-  // salto inicial) y desplazamiento corto.
-  assert.match(filterMotion, /FILTER_EXIT_SECONDS = 0\.5/);
-  assert.match(filterMotion, /FILTER_GRID_EXIT_MS = 530/);
-  assert.match(filterMotion, /FILTER_ENTER_SECONDS = 0\.6/);
+  // Una sola curva de entrada/salida, breve y con su relevo al terminar
+  // el fundido de salida; la cascada conserva una pausa leve al leer.
+  assert.match(filterMotion, /FILTER_EXIT_SECONDS = 0\.24/);
+  assert.match(filterMotion, /FILTER_GRID_EXIT_MS = 260/);
+  assert.match(filterMotion, /FILTER_ENTER_SECONDS = 0\.26/);
   assert.match(filterMotion, /translateY\(8px\) scale\(0\.99\)/);
-  assert.match(filterMotion, /translateY\(-4px\) scale\(0\.99\)/);
-  assert.match(filterMotion, /FILTER_EASE_CALM = \[0\.65, 0, 0\.35, 1\]/);
-  assert.doesNotMatch(filterMotion, /FILTER_EASE_OUT/);
+  assert.match(filterMotion, /FILTER_EASE_OUT = \[0\.23, 1, 0\.32, 1\]/);
   assert.match(formsGrid, /Math\.min\(index \* 0\.03, 0\.12\)/);
 });
 
@@ -49,6 +51,15 @@ test("filter motion avoids initial-load animation and respects reduced motion", 
   assert.match(formsGrid, /reduceMotion \|\| leaving\.size === 0/);
   assert.match(formsGrid, /duration: reduceMotion \? 0\.12 : FILTER_ENTER_SECONDS/);
   assert.match(formsGrid, /useReducedMotion/);
+});
+
+test("filter motion holds the current exit until its handoff completes", () => {
+  // `useForms` puede entregar `forms` dos veces seguidas (snapshot del
+  // sessionStorage y luego los datos reales del servidor). Una transición
+  // de salida activa no debe reiniciarse por una entrega intermedia.
+  assert.match(formsGrid, /exitingRef\.current = true/);
+  assert.match(formsGrid, /if \(exitingRef\.current\) return undefined/);
+  assert.match(formsGrid, /latestRef\.current = forms/);
 });
 
 test("home showcase uses the same shared FormsGrid with two-phase filtering", () => {

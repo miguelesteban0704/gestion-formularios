@@ -24,8 +24,8 @@ export function ProtectedRoute({ children }) {
    * lanzaba una SEGUNDA ida al IDP con su propio temporizador.
    *
    * El síntoma era exactamente el que se veía: dos navegaciones de página
-   * completa a 60ms de distancia —la de `/auth/login` a 320ms y la de
-   * `/auth/logout` a 380ms—, y entre medias `initiateLogin()` cambiaba
+   * completa separadas por decenas de milisegundos, y entre medias
+   * `initiateLogin()` cambiaba
    * `transition.type` de "logout" a "login", así que el splash mutaba de
    * "Cerrando sesión…" a "Redirigiendo…" sin llegar a taparse. De ahí el
    * parpadeo y la recarga, y de paso la posibilidad de acabar en la pantalla de
@@ -33,7 +33,9 @@ export function ProtectedRoute({ children }) {
    *
    * `logout()` ya tiene el destino decidido, así que aquí no hay nada que
    * decidir: solo dejar de competir con él. */
-  if (transition.active) return <PageLoader />;
+  if (transition.active) {
+    return transition.type === "logout" ? null : <PageLoader />;
+  }
 
   if (!isAuthenticated) {
     /* Se guarda antes de redirigir, y no en el `state` del `<Navigate>`: el

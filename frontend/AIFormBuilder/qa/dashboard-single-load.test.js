@@ -54,7 +54,7 @@ test("formsBrowserControladoFiltraEnClienteYNoCarga", () => {
 test("useFormsDeduplicaYRespetaElModoControlado", () => {
   assert.match(useForms, /inflightRef/, "petición en curso deduplicada");
   assert.match(useForms, /includeArchived: "true"/, "la lista completa viaja con el flag");
-  assert.match(useForms, /if \(!enabled\) \{\s*\n\s*setLoading\(false\);/, "apagado no pide nada");
+  assert.match(useForms, /if \(!enabled\) \{\s*\n\s*updateIfCurrent\(\(\) => setLoading\(false\)\);/, "apagado no pide nada ni altera una carga posterior");
 });
 
 test("useRealtimeStatsPuedeApagarseSinConectar", () => {

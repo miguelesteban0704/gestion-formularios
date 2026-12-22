@@ -2,6 +2,22 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+## Registro de cambios — 2026-12-22
+
+### Cierre de sesión: tarjeta visible al menos 2 s y sin loader duplicado
+
+El logout mantiene el card «Signing you out… / Cerrando sesión…» un mínimo de 2 s antes de redirigir. En `ProtectedRoute`, el logout ya no pinta además el `PageLoader`; las transiciones de login conservan su loader. Solo frontend.
+
+### Mis Formularios: el filtro ya no repite la salida y la transición se siente continua
+
+**Reporte:** al cambiar entre Publicados, Borradores y Todos, algunas tarjetas salían dos veces antes de mostrar la categoría elegida.
+
+**Causa raíz:** respuestas de peticiones anteriores podían restaurar las tarjetas de la categoría previa; además, una animación CSS de entrada competía con la de `FormsGrid` sobre las mismas propiedades.
+
+**Cambio (solo frontend):** `useForms` descarta resultados y estados obsoletos con una guarda por generación de petición; `FormsGrid` queda como único dueño de entrada/salida al retirar la animación CSS de `.fb-grid`. La transición comparte un recorrido suave de opacidad/transform, salida y entrada de ~250 ms, relevo sin pausa extra y soporte de movimiento reducido. Regresión de respuestas fuera de orden y actualización del test de carga.
+
+**Verificación:** regresiones de filtros/plantillas/layout 14/14 · `typecheck` 0 · `build` OK · suite frontend 344/366 (22 fallos preexistentes ajenos, incluidos 2 checks del panel `dashboard-single-load`). Sin backend ni reinicio.
+
 ## Registro de cambios — 2026-12-21
 
 ### Builder: 20 px de aire a la derecha y 15 px más de altura en el header

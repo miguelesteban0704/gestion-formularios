@@ -5,6 +5,7 @@ import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "./useAuth.js";
 import { subscribeToPublicStatsUpdates } from "./publicStatsUpdates.js";
 import { consumePrefetchedForms } from "../lib/formsPrefetch.js";
+import { createFormsRequestGuard } from "../lib/formsRequestGuard.js";
 
 /* Snapshot de la última lista buena, por usuario y parámetros (sessionStorage:
    vive lo que dura la pestaña). Al montar, el panel pinta este snapshot al
@@ -45,6 +46,10 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
   const userId = user?._id || null;
   const inflightRef = useRef(null);
   const inflightKeyRef = useRef(null);
+  const requestGuardRef = useRef(null);
+  if (requestGuardRef.current === null) {
+    requestGuardRef.current = createFormsRequestGuard();
+  }
 
   /* Petición deduplicada por clave de parámetros: el doble montaje de
      StrictMode (solo desarrollo) y los avisos seguidos pedían lo mismo dos
@@ -56,37 +61,43 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
   const load = useCallback(({ silent = false } = {}) => {
     const key = JSON.stringify([search, filter, publicOnly, guestMode, includeArchived, enabled]);
     if (inflightRef.current && inflightKeyRef.current === key) return inflightRef.current;
+    const requestId = requestGuardRef.current.begin();
+    const updateIfCurrent = (update) => requestGuardRef.current.runIfCurrent(requestId, update);
     const run = (async () => {
     if (!enabled) {
-      setLoading(false);
+      updateIfCurrent(() => setLoading(false));
       return;
     }
     // Escaparate: publicados de todos sin necesidad de sesión. El filtrado
     // por pestaña y buscador lo hace FilteredFormsList en cliente.
     if (guestMode) {
-      if (!silent) setLoading(true);
+      if (!silent) updateIfCurrent(() => setLoading(true));
       try {
         // Pasar el filtro de visibilidad al backend para que filtre en la BD
         const params = filter && filter !== "all" ? { visibility: filter } : {};
         const data = await guestApi.listForms(params);
-        setForms(data.forms || data);
-        setError(null);
+        updateIfCurrent(() => {
+          setForms(data.forms || data);
+          setError(null);
+        });
       } catch (err) {
-        if (!silent) setError(err.message);
+        if (!silent) updateIfCurrent(() => setError(err.message));
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent) updateIfCurrent(() => setLoading(false));
       }
       return;
     }
     // Requisito: sin autenticación no se carga ningún formulario, todo vacío.
     if (authLoading) {
-      setLoading(true);
+      updateIfCurrent(() => setLoading(true));
       return;
     }
     if (!isAuthenticated) {
-      setForms([]);
-      setError(null);
-      setLoading(false);
+      updateIfCurrent(() => {
+        setForms([]);
+        setError(null);
+        setLoading(false);
+      });
       return;
     }
     // Snapshot primero (solo en la carga inicial, nunca en recargas
@@ -97,10 +108,12 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       : formsSnapshotKey(userId, [search, filter, publicOnly, includeArchived]);
     const cached = !silent ? readFormsSnapshot(snapKey) : null;
     if (cached) {
-      setForms(cached);
-      setLoading(false);
+      updateIfCurrent(() => {
+        setForms(cached);
+        setLoading(false);
+      });
     } else if (!silent) {
-      setLoading(true);
+      updateIfCurrent(() => setLoading(true));
     }
     try {
       let data;
@@ -115,17 +128,21 @@ export function useForms({ search = "", filter = "all", publicOnly = false, gues
       } else {
         data = await formApi.list({ search, filter });
       }
-      setForms(data);
-      writeFormsSnapshot(snapKey, data);
-      setError(null);
+      updateIfCurrent(() => {
+        setForms(data);
+        writeFormsSnapshot(snapKey, data);
+        setError(null);
+      });
     } catch (err) {
       // Si el backend responde 401, reseteamos a vacío en lugar de mostrar datos residuales
-      if (err?.response?.status === 401 || err?.status === 401) {
-        setForms([]);
-      }
-      setError(err.message);
+      updateIfCurrent(() => {
+        if (err?.response?.status === 401 || err?.status === 401) {
+          setForms([]);
+        }
+        setError(err.message);
+      });
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent) updateIfCurrent(() => setLoading(false));
     }
     })();
     inflightRef.current = run;

@@ -1,6 +1,48 @@
 # AGENTS.md — Gestor de Formularios
 
-### 2026-12-21 — Builder: 20 px de aire a la derecha y 15 px más de altura en el header
+### 2026-12-22 — Cierre de sesión: card visible al menos 2 s y sin loader duplicado
+
+**Reporte:** el card «Signing you out… / Cerrando sesión…» desaparecía demasiado rápido; en los gestores de entidad y formularios también se veía el loader de ruta con el círculo.
+
+**Cambio (solo frontend):**
+- `src/contexts/AuthContext.jsx` mide desde el clic de logout y espera solo el tiempo restante hasta 2 s antes de redirigir, tanto en el logout final como al cambiar a otra sesión activa. La revocación del servidor sigue empezando de inmediato.
+- `src/layouts/ProtectedRoute.jsx` deja que el `AuthTransition` global sea el único indicador durante logout; el `PageLoader` sigue igual para las transiciones de login.
+- `src/lib/logoutTransition.js` calcula el tiempo restante; regresión nueva `qa/logout-transition.test.js`.
+
+**Verificación:** regresión 2/2 · `typecheck` 0 · `oxlint` exit 0 (solo warnings preexistentes de `AuthContext.jsx`) · build OK (warnings preexistentes de CSS/chunks) · suite frontend completa con 22 fallos de baseline ajenos a este cambio. Sin backend ni reinicio.
+
+### 2026-12-22 — Mis Formularios: una sola transición entre categorías, sin respuestas ni animaciones duplicadas
+
+**Reporte:** al cambiar entre Publicados, Borradores y Todos, algunas tarjetas salían dos veces antes de que apareciera la categoría elegida; la transición debía sentirse suave y continua.
+
+**Causa raíz:** había dos caminos para repetir el ciclo. Una petición de la categoría anterior podía terminar después de la actual y volver a poner sus tarjetas en la lista; además, `.fb-grid > *` aplicaba una animación CSS de entrada sobre `opacity`/`transform`, las mismas propiedades animadas por `FormsGrid` con Framer Motion. El blindaje anterior de salida no cubría respuestas HTTP tardías ni este segundo animador.
+
+**Cambio (solo frontend):**
+- `src/lib/formsRequestGuard.js` da a cada carga una generación y aplica una actualización únicamente si corresponde a la petición más reciente.
+- `src/hooks/useForms.js` protege con esa generación las listas, snapshots, errores y estados de carga; un resultado de Publicados ya no puede restaurar tarjetas al terminar una petición de Borradores (ni viceversa).
+- `src/index.css` retira la animación de entrada duplicada de `.fb-grid`; `FormsGrid` queda como único dueño de entrada y salida.
+- `src/components/forms/filterMotion.js` conserva el fundido y desplazamiento corto, usa una curva `ease-out` compartida y simétrica para entrada/salida, limita ambos tramos a ~250 ms y hace el relevo tras el fundido de salida. Sigue respetando `prefers-reduced-motion`.
+- Regresión `qa/forms-filter-request-order.test.js` reproduce una respuesta fuera de orden; `qa/forms-filter-animation.test.js` cubre el dueño único de animación y el relevo.
+
+**Verificación:** regresiones de filtros/plantillas/layout 14/14 · `typecheck` 0 · `build` OK · `oxlint` sin errores (2 warnings previos en `useForms.js`) · suite completa: 344/366; 22 fallos en regresiones preexistentes no relacionadas con filtros (incluye 2 contratos del panel `dashboard-single-load`, ajenos a este cambio). Sin backend ni reinicio; basta recargar el frontend.
+
+### 2026-12-21 — Filtro de formularios (Mis Formularios): salida única al cambiar de filtro, sin repetición de entrada (blindaje contra entregas duplicadas)
+
+**Reporte:** al cambiar el filtro de «borradores» a «publicados» o «todos», las tarjetas de borradores se animaban de salida dos veces (salida → entrada → salida) antes de mostrar el filtro elegido. Persistía tras el primer arreglo porque `useForms` puede entregar `forms` en dos entregas seguidas (snapshot del `sessionStorage` y luego los datos reales del servidor) o el usuario clic rápido entre filtros, interrumpiendo la salida en curso y haciendo que las tarjetas volvieran a aparecer antes de irse definitivamente.
+
+**Causa raíz:** en `FormsGrid.jsx`, mientras una salida estaba en curso (timer de 530 ms), una nueva entrega de `forms` podía entrar al `useEffect` de transición y, si el conjunto de ids coincidía con el renderizado actual (`sameSet`), ejecutar `setLeavingIds(EMPTY_SET)`. Eso sacaba a las tarjetas del estado `leaving` antes de tiempo: dejaban de animar salida, volvían a aparecer (entrada fantasma) y luego salían de nuevo cuando se aplicaba el filtro real. Además, `computeLeavingIds` marcaba como `leaving` a las tarjetas que persistían pero cambiaban de celda (salida + entrada = repetición).
+
+**Cambio (solo frontend):**
+- `src/components/forms/FormsGrid.jsx`:
+  - Se añade `exitingRef`: bandera que se pone en `true` cuando inicia una salida y solo se pone en `false` cuando el relevo termina (timer dispara).
+  - Al inicio del `useEffect` de transición, si `exitingRef.current` es true, se ignora la entrega completamente: ninguna nueva lista puede revertir ni interrumpir la salida en curso. El timer sigue corriendo y, al terminar, aplica `latestRef.current` (la lista más reciente, mantenida al día por el `useEffect` paralelo).
+  - `computeLeavingIds` ahora solo marca como `leaving` a las tarjetas que **dejan de estar** en la lista nueva (`!nextIds.has(getId(form))`). Las que persisten —aunque cambien de celda— se quedan visibles y reacomodan su celda al instante al relevo, sin desvanecerse ni volver a entrar.
+  - Se conserva la comprobación `sameSet` (misma secuencia de ids): si `forms` no cambió realmente (entrega duplicada de snapshot + datos reales), se ignora y no se inicia transición.
+  - Se mantiene la coreografía en dos fases (salida de 0,5 s, relevo a los 530 ms, entrada de 0,6 s escalonada) y la curva `FILTER_EASE_CALM`. Sin `layout`/`popLayout`.
+- `src/components/forms/filterMotion.js`: comentarios actualizados para reflejar que ya no se funden las tarjetas que cambian de celda.
+- `qa/forms-filter-animation.test.js`: prueba de que se ignoran entregas duplicadas de `forms` (`sameSet`, `currentIds.every`) y prueba de secuenciación actualizada (ya no se compara el índice para decidir quién sale).
+
+**Verificación:** `qa/forms-filter-animation.test.js` 5/5 · `qa/templates-filter-animation.test.js` 5/5 · `qa/users-filter-layout.test.js` 1/1 · `tsc` 0 · `build` 0 (`✓ built`). Sin cambios de backend; basta recargar el frontend. Sin commitear.
 
 **Reporte:** en la barra superior del builder, los botones de acciones quedaban pegados al borde derecho; al activar el hover el botón subía 1 px y el glifo crecía 7 %, lo que hacía aparecer un scroll interno antiestético en el contenedor `overflow-x-auto`. Después se pidió, además, un poco más de altura para la barra.
 

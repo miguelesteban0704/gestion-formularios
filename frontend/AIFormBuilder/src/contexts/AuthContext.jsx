@@ -17,6 +17,7 @@ import { isSuper, isEntityAdmin, isCreator, isGuest, homePathForRole } from "../
 import { SUPER_ADMIN_LOGIN_PATH } from "../lib/routes.js";
 import { accessDoorFor } from "../lib/accessDoor.js";
 import { prefetchForms, clearPrefetchedForms } from "../lib/formsPrefetch.js";
+import { remainingLogoutTransitionMs } from "../lib/logoutTransition.js";
 import { AuthTransition } from "../components/auth/AuthTransition.jsx";
 import { SessionExpiredModal } from "../components/auth/SessionExpiredModal.jsx";
 
@@ -126,6 +127,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const logoutStartedAt = Date.now();
     startTransition("logout");
     /* Se enciende ANTES de la llamada, no después: el token se borra más abajo,
        así que mientras dura la petición el interceptor de 401 todavía lo ve y
@@ -168,6 +170,9 @@ export function AuthProvider({ children }) {
       setActiveRealm(nextRealm);
       try {
         const { user: nextUser } = await authApi.me();
+        await new Promise((resolve) =>
+          setTimeout(resolve, remainingLogoutTransitionMs(logoutStartedAt))
+        );
         setTransition({ active: false, type: null });
         const language = localStorage.getItem("formly_language") || "en";
         window.location.assign(homePathForRole(nextUser, language));
@@ -178,21 +183,22 @@ export function AuthProvider({ children }) {
     }
 
     const wasSuper = isSuper(user);
-    setTimeout(async () => {
-      if (wasSuper) {
-        // Super admin siempre va a su portal fijo, nunca a una URL dinámica
-        window.location.assign(SUPER_ADMIN_LOGIN_PATH);
-        return;
-      }
-      /* Vuelta a la puerta del rol gestionado (su `/a/<slug>`), si se recuerda. */
-      if (door) {
-        window.location.assign(door);
-        return;
-      }
-      const apiUrl = getResolvedApiBase();
-      const postLogout = encodeURIComponent(`${window.location.origin}/`);
-      window.location.assign(`${apiUrl}/auth/logout?post_logout_redirect_uri=${postLogout}`);
-    }, 380);
+    await new Promise((resolve) =>
+      setTimeout(resolve, remainingLogoutTransitionMs(logoutStartedAt))
+    );
+    if (wasSuper) {
+      // Super admin siempre va a su portal fijo, nunca a una URL dinámica
+      window.location.assign(SUPER_ADMIN_LOGIN_PATH);
+      return;
+    }
+    /* Vuelta a la puerta del rol gestionado (su `/a/<slug>`), si se recuerda. */
+    if (door) {
+      window.location.assign(door);
+      return;
+    }
+    const apiUrl = getResolvedApiBase();
+    const postLogout = encodeURIComponent(`${window.location.origin}/`);
+    window.location.assign(`${apiUrl}/auth/logout?post_logout_redirect_uri=${postLogout}`);
   }, [startTransition, user]);
 
   const updateUser = useCallback((patch) => setUser((u) => ({ ...u, ...patch })), []);

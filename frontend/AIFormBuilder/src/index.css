@@ -11855,59 +11855,6 @@ html.theme-vt {
   border-radius: 1.5rem !important;
 }
 
-/* Las tarjetas entran en cascada (solo primeras 12; el resto aparece sin retraso). */
-.fb-grid>* {
-  animation: fb-in .6s var(--ease-premium, cubic-bezier(.16, 1, .3, 1)) both;
-}
-
-.fb-grid> :nth-child(1) {
-  animation-delay: 45ms;
-}
-
-.fb-grid> :nth-child(2) {
-  animation-delay: 90ms;
-}
-
-.fb-grid> :nth-child(3) {
-  animation-delay: 135ms;
-}
-
-.fb-grid> :nth-child(4) {
-  animation-delay: 180ms;
-}
-
-.fb-grid> :nth-child(5) {
-  animation-delay: 225ms;
-}
-
-.fb-grid> :nth-child(6) {
-  animation-delay: 270ms;
-}
-
-.fb-grid> :nth-child(7) {
-  animation-delay: 315ms;
-}
-
-.fb-grid> :nth-child(8) {
-  animation-delay: 360ms;
-}
-
-.fb-grid> :nth-child(9) {
-  animation-delay: 405ms;
-}
-
-.fb-grid> :nth-child(10) {
-  animation-delay: 450ms;
-}
-
-.fb-grid> :nth-child(11) {
-  animation-delay: 495ms;
-}
-
-.fb-grid> :nth-child(12) {
-  animation-delay: 540ms;
-}
-
 @keyframes mf-drift-a {
   to {
     transform: translate(-4rem, 3rem) scale(1.15);
@@ -11960,18 +11907,6 @@ html.theme-vt {
   }
 }
 
-@keyframes fb-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @media (max-width: 900px) {
   .mf-deck {
     display: none;
@@ -12008,8 +11943,7 @@ html.theme-vt {
   .mf-title,
   .mf-cta::before,
   .fb-search-ring,
-  .fb-search-clear,
-  .fb-grid>* {
+  .fb-search-clear {
     animation: none !important;
   }
 
