@@ -228,7 +228,7 @@ export function mergeInboxAnswers(stored = [], questions = []) {
   return [...merged, ...orphans];
 }
 
-export async function getInbox(actorOrId, { search = "" } = {}) {
+export async function getInbox(actorOrId, { search = "", formId = "" } = {}) {
   const actor = asActor(actorOrId);
   let forms;
   if (actor.role === "entity_admin" && actor.entityId) {
@@ -245,6 +245,9 @@ export async function getInbox(actorOrId, { search = "" } = {}) {
       formRepo.listFormsByOwner(actor._id, { filter: "archived" }),
     ]);
     forms = [...active, ...archived];
+  }
+  if (formId) {
+    forms = forms.filter((f) => String(f._id) === String(formId));
   }
   const formMap = new Map(forms.map((f) => [f._id, f]));
 

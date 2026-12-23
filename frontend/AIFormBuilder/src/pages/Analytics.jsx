@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useRealtimeResponses } from "../hooks/useRealtimeResponses.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
+import Inbox from "./Inbox.jsx";
 import {
   ClipboardCheck,
   Eye,
@@ -55,6 +56,7 @@ export default function Analytics() {
   const [form, setForm] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("stats");
   const inflightRef = useRef(null);
 
   /* Una sola petición de analítica en curso: los eventos SSE de respuestas y
@@ -180,14 +182,24 @@ export default function Analytics() {
 
   return (
     <div className="min-h-full bg-app">
-      <FormPageHeader form={form} right={<ExportMenu scope="form" form={form} analytics={analytics} />} />
+      <FormPageHeader
+        form={form}
+        activeView={view}
+        onViewChange={setView}
+        right={view === "stats" ? <ExportMenu scope="form" form={form} analytics={analytics} /> : null}
+      />
 
+      {view === "responses" ? (
+        <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+          <Inbox formId={id} embedded />
+        </div>
+      ) : (
       <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
         <div className="mb-4 flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold tracking-wide text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> En vivo • {stats.totalResponses ?? 0} respuestas exactas
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> {t("liveBadge")} · {stats.totalResponses ?? 0} {t("responsesExact")}
           </span>
-          <span className="text-xs text-muted">Actualización automática al recibir nuevas respuestas</span>
+          <span className="text-xs text-muted">{t("autoUpdateResponses")}</span>
         </div>
         {/* KPIs */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5">
@@ -334,6 +346,7 @@ export default function Analytics() {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

@@ -349,43 +349,39 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
         </div>
 
         <div className="flex basis-full items-center justify-end gap-1 lg:basis-auto lg:justify-start">
-          <FabSpeedDial
-            label={`Acciones de ${form.title || "el formulario"}`}
-            actions={[
-              {
-                id: "view",
-                label: rt("viewForm"),
-                icon: <Eye className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
-                onClick: onOpen,
-              },
-              {
-                id: "answer",
-                label: rt("answer"),
-                icon: <PenLine className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
-                onClick: onAnswer,
-              },
-              {
-                id: "stats",
-                label: rt("viewStats"),
-                icon: <BarChart3 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
-                onClick: () => router(analyticsPath(language, String(form._id), entitySlug)),
-              },
-              {
-                id: "copy",
-                label: rt("accessUrl"),
-                icon: <Copy className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
-                onClick: async () => {
-                  if (!form.slug) return;
-                  const ok = await copyText(`${window.location.origin}${publicFormPath(form.slug)}`);
-                  if (ok) {
-                    notifySaved(rt("linkCopied"));
-                  } else {
-                    notifyError(new Error("No se pudo copiar"));
-                  }
+          {form.status === "draft" ? null : (
+            <FabSpeedDial
+              label={`Acciones de ${form.title || "el formulario"}`}
+              actions={[
+                {
+                  id: "answer",
+                  label: rt("answer"),
+                  icon: <PenLine className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
+                  onClick: onAnswer,
                 },
-              },
-            ]}
-          />
+                {
+                  id: "stats",
+                  label: rt("viewStats"),
+                  icon: <BarChart3 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
+                  onClick: () => router(analyticsPath(language, String(form._id), entitySlug)),
+                },
+                {
+                  id: "copy",
+                  label: rt("accessUrl"),
+                  icon: <Copy className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />,
+                  onClick: async () => {
+                    if (!form.slug) return;
+                    const ok = await copyText(`${window.location.origin}${publicFormPath(form.slug)}`);
+                    if (ok) {
+                      notifySaved(rt("linkCopied"));
+                    } else {
+                      notifyError(new Error("No se pudo copiar"));
+                    }
+                  },
+                },
+              ]}
+            />
+          )}
         </div>
       </div>
     </RowShell>

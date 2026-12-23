@@ -36,7 +36,7 @@ function notifyAuthSceneSubmit(submitting) {
 }
 
 /**
- * Puerta de administraciÃ³n por entidad y rol: `/a/:slug?ctx=...`.
+ * Puerta de administración por entidad y rol: `/a/:slug?ctx=...`.
  * Resuelve el contexto (entidad + rol precargados) y pide credenciales
  * locales. El slug aleatorio + el sello cifrado ya se validaron en el backend.
  */
@@ -57,7 +57,7 @@ export default function AccessLogin() {
   const [busy, setBusy] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const registrationAvailable = accessContext?.registrationAvailable;
-  // Estados para alertas de retenciÃ³n de bitÃ¡cora (solo super_admin)
+  // Estados para alertas de retención de bitácora (solo super_admin)
   const [auditCountModalOpen, setAuditCountModalOpen] = useState(false);
   const [auditAutoPurgeModalOpen, setAuditAutoPurgeModalOpen] = useState(false);
   const [auditRetentionStatus, setAuditRetentionStatus] = useState(null);
@@ -107,12 +107,12 @@ export default function AccessLogin() {
       setAuditRetentionStatus(data);
       // Alerta 1: SIEMPRE mostrar modal con conteo actual de registros al entrar super_admin
       setAuditCountModalOpen(true);
-      // Alerta 2: Modal de auto-purga si YA se ejecutÃ³ alguna vez (mostrar Ãºltima ejecuciÃ³n)
+      // Alerta 2: Modal de auto-purga si YA se ejecutó alguna vez (mostrar última ejecución)
       if (data?.lastRun && data.lastRunCount > 0) {
         setAuditAutoPurgeModalOpen(true);
       }
     } catch (err) {
-      console.error("[AccessLogin] Error cargando retenciÃ³n de bitÃ¡cora:", err);
+      console.error("[AccessLogin] Error cargando retención de bitácora:", err);
     } finally {
       setAuditLoading(false);
     }
@@ -133,7 +133,7 @@ export default function AccessLogin() {
         t,
       });
 
-      // Si es super_admin, cargar estado de retenciÃ³n y mostrar alertas
+      // Si es super_admin, cargar estado de retención y mostrar alertas
       if (user?.role === "super_admin") {
         await loadAuditRetentionStatus();
       }
@@ -231,10 +231,10 @@ export default function AccessLogin() {
     );
   }
 
-  /* Restablecimiento por token: el enlace del correo de recuperaciÃ³n trae
-     el token, asÃ­ que esta pantalla pide la contraseÃ±a nueva y su repeticiÃ³n.
+  /* Restablecimiento por token: el enlace del correo de recuperación trae
+     el token, así que esta pantalla pide la contraseña nueva y su repetición.
      Al guardar, localReset devuelve la puerta vigente del usuario y lo lleva
-     allÃ­ a iniciar sesiÃ³n. */
+     allí a iniciar sesión. */
   if (mode === "reset" && resetToken) {
     return (
       <AuthCard
@@ -426,7 +426,7 @@ export default function AccessLogin() {
       accessDoor={{ slug, ctx }}
     />
 
-    {/* Alerta 1: Modal de conteo de registros en la bitÃ¡cora */}
+    {/* Alerta 1: Modal de conteo de registros en la bitácora */}
     {auditCountModalOpen && (
       <StatusModal
         open={auditCountModalOpen}

@@ -5,11 +5,11 @@ import { Badge } from "../ui/Feedback.jsx";
 import { cn } from "../../lib/utils.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { analyticsPath, builderPath, publicFormPath, responsesPath } from "../../lib/routes.js";
-import { homePathForRole, isSuper } from "../../lib/roles.js";
+import { homePathForRole, isSuper, isEntityAdmin, isCreator } from "../../lib/roles.js";
 import { useAuth } from "../../hooks/useAuth.js";
 
 /** Header shared by the Responses and Analytics views of a form. */
-export function FormPageHeader({ form, right }) {
+export function FormPageHeader({ form, right, activeView, onViewChange }) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { user } = useAuth();
@@ -19,11 +19,21 @@ export function FormPageHeader({ form, right }) {
      pestañas Editar/Respuestas solo le prometerían un rebote. La flecha de
      volver, en cambio, sí tiene adónde llevarle: su panel de públicos. */
   const soloLectura = isSuper(user);
+  const canEdit = !soloLectura && !isEntityAdmin(user);
+  const canSeeResponses = !soloLectura || isEntityAdmin(user);
+  // En modo local (Analytics conmutando entre stats/respuestas) la pestaña
+  // Respuestas no navega a otra ruta: cambia la vista en la misma página.
+  const localResponses = typeof onViewChange === "function";
 
   const tabClass = ({ isActive }) =>
     cn(
       "flex items-center gap-1.5 border-b-2 px-1 pb-2 text-sm font-medium transition-colors",
       isActive ? "border-brand-600 text-brand-600" : "border-transparent text-muted hover:text-fg"
+    );
+  const localTabClass = (active) =>
+    cn(
+      "flex items-center gap-1.5 border-b-2 px-1 pb-2 text-sm font-medium transition-colors",
+      active ? "border-brand-600 text-brand-600" : "border-transparent text-muted hover:text-fg"
     );
 
   return (
@@ -54,19 +64,31 @@ export function FormPageHeader({ form, right }) {
         </div>
 
         <nav className="mt-4 flex max-w-full gap-5 overflow-x-auto scrollbar-thin">
-          {!soloLectura && (
+          {canEdit && (
             <NavLink to={builderPath(language, form?._id, {}, user?.entity?.code)} className={tabClass}>
               <Pencil className="h-4 w-4" /> {t("edit")}
             </NavLink>
           )}
-          {!soloLectura && (
-            <NavLink to={responsesPath(language, form?._id, user?.entity?.code)} className={tabClass}>
-              <ClipboardCheck className="h-4 w-4" /> {t("responses")}
+          {canSeeResponses && (
+            localResponses ? (
+              <button type="button" onClick={() => onViewChange("responses")} className={localTabClass(activeView === "responses")}>
+                <ClipboardCheck className="h-4 w-4" /> {t("responses")}
+              </button>
+            ) : (
+              <NavLink to={responsesPath(language, form?._id, user?.entity?.code)} className={tabClass}>
+                <ClipboardCheck className="h-4 w-4" /> {t("responses")}
+              </NavLink>
+            )
+          )}
+          {localResponses ? (
+            <button type="button" onClick={() => onViewChange("stats")} className={localTabClass(activeView === "stats")}>
+              <BarChart3 className="h-4 w-4" /> {t("insights")}
+            </button>
+          ) : (
+            <NavLink to={analyticsPath(language, form?._id, user?.entity?.code)} className={tabClass}>
+              <BarChart3 className="h-4 w-4" /> {t("insights")}
             </NavLink>
           )}
-          <NavLink to={analyticsPath(language, form?._id, user?.entity?.code)} className={tabClass}>
-            <BarChart3 className="h-4 w-4" /> {t("insights")}
-          </NavLink>
         </nav>
       </div>
     </div>

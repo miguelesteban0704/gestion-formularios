@@ -130,7 +130,7 @@ export default function Insights() {
   }
 
   const stats = data?.stats || {};
-  const topForms = data?.topForms || [];
+  const topForms = (data?.topForms || []).filter((f) => Number(f.responses) > 0);
 
   // hasData usa el conteo real del servidor (fuente única de verdad),
   // no el contador desnormalizado que podría estar desfasado.

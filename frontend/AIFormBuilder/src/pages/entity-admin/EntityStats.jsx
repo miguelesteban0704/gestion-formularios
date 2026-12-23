@@ -2,13 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useState, useRef, useCallback } fro
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
+  BarChart3,
   ClipboardCheck,
   Eye,
   TrendingUp,
   Clock,
   Activity,
   Trophy,
-  Sparkles,
   CalendarClock,
   LayoutTemplate,
 } from "lucide-react";
@@ -135,7 +135,7 @@ export default function EntityStats() {
   }
 
   const stats = data?.stats || {};
-  const topForms = data?.topForms || [];
+  const topForms = (data?.topForms || []).filter((f) => Number(f.responses) > 0);
 
   // hasData usa el conteo real del servidor (fuente única de verdad),
   // no el contador desnormalizado que podría estar desfasado.
@@ -176,7 +176,7 @@ export default function EntityStats() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <PageHeader
-        icon={Sparkles}
+        icon={BarChart3}
         title={rt("entityStats")}
         subtitle={rt("entityStatsDesc")}
         right={<ExportMenu scope="overview" insights={data} />}

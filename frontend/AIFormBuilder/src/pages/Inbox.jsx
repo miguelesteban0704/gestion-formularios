@@ -36,7 +36,7 @@ import { localizedStoredLabel } from "../lib/i18n.js";
 import "../components/ui/crystal.css";
 import "./inbox.css";
 
-export default function Inbox() {
+export default function Inbox({ formId: fixedFormId = null, embedded = false }) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -44,7 +44,7 @@ export default function Inbox() {
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 300);
-  const [formFilter, setFormFilter] = useState("all");
+  const [formFilter, setFormFilter] = useState(fixedFormId || "all");
   const [active, setActive] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -67,11 +67,11 @@ export default function Inbox() {
     }
     setLoading(true);
     insightsApi
-      .inbox({ search })
+      .inbox({ search, formId: fixedFormId || undefined })
       .then((d) => setResponses(d.responses))
       .catch((err) => toast.error(err.message))
       .finally(() => setLoading(false));
-  }, [search, isAuthenticated, authLoading, refreshTick]);
+  }, [search, isAuthenticated, authLoading, refreshTick, fixedFormId]);
 
   // Limpieza inmediata al cerrar sesión
   useEffect(() => {
@@ -87,9 +87,12 @@ export default function Inbox() {
     return [...map.values()];
   }, [responses]);
 
+  const showFormFilter = !fixedFormId;
+  const effectiveFilter = fixedFormId || formFilter;
+
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    const list = formFilter === "all" ? responses : responses.filter((r) => r.formId === formFilter);
+    const list = effectiveFilter === "all" ? responses : responses.filter((r) => r.formId === effectiveFilter);
     if (!needle) return list;
     return list.filter((r) => {
       const identity = [
@@ -114,7 +117,7 @@ export default function Inbox() {
         return false;
       });
     });
-  }, [responses, formFilter, search, t, language]);
+  }, [responses, effectiveFilter, search, t, language]);
 
   const primaryAnswer = (r) => {
     const named = r.answers.find((a) => a.type === "short_text" && a.value);
@@ -151,25 +154,36 @@ export default function Inbox() {
   }, [shown, language]);
 
   return (
-    <div className="ix-page mx-auto max-w-6xl px-5 py-9 sm:px-8 lg:px-10">
-      <PageHeader
-        title={t("inbox")}
-        subtitle={t("recentResponses")}
-        right={!loading && <span className="ix-count" aria-hidden="true">{shown.length}</span>}
-      />
+    <div className={cn("mx-auto", embedded ? "max-w-7xl" : "ix-page max-w-6xl px-5 py-9 sm:px-8 lg:px-10")}>
+      {!embedded && (
+        <PageHeader
+          title={t("inbox")}
+          subtitle={t("recentResponses")}
+          right={!loading && <span className="ix-count" aria-hidden="true">{shown.length}</span>}
+        />
+      )}
 
-      <div className="ix-toolbar">
-        <div className="ix-filters" role="group">
-          <FilterChip active={formFilter === "all"} onClick={() => setFormFilter("all")}>
-            {t("allFormsFilter")}
-          </FilterChip>
-          {forms.map((f) => (
-            <FilterChip key={f.id} active={formFilter === f.id} onClick={() => setFormFilter(f.id)} color={f.color}>
-              {f.title || t("untitledForm")}
+      <div className={cn("ix-toolbar", embedded && "mt-0") } style={embedded ? { marginTop: 0 } : undefined}>
+        {showFormFilter ? (
+          <div className="ix-filters" role="group">
+            <FilterChip active={formFilter === "all"} onClick={() => setFormFilter("all")}>
+              {t("allFormsFilter")}
             </FilterChip>
-          ))}
-        </div>
-        <div className="ix-search">
+            {forms.map((f) => (
+              <FilterChip key={f.id} active={formFilter === f.id} onClick={() => setFormFilter(f.id)} color={f.color}>
+                {f.title || t("untitledForm")}
+              </FilterChip>
+            ))}
+          </div>
+        ) : (
+          <div className="inline-flex items-center gap-2 self-center">
+            <span className="text-sm font-semibold text-fg">{t("responses")}</span>
+            <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-full border border-default bg-surface-2 px-2 py-0.5 text-xs font-semibold tabular-nums text-muted">
+              {loading ? "..." : shown.length}
+            </span>
+          </div>
+        )}
+        <div className="ix-search" style={embedded ? { width: "min(100%, 24rem)" } : undefined}>
           <Search className="ix-search-ico" aria-hidden="true" />
           <Input
             value={searchInput}
@@ -273,7 +287,7 @@ export default function Inbox() {
         title={active ? primaryAnswer(active).name : t("response")}
         subtitle={active ? active.formTitle || t("untitledForm") : undefined}
         footer={
-          active && (
+          active && !fixedFormId && (
             <Button variant="secondary" size="sm" className="w-full" onClick={() => navigate(responsesPath(language, active.formId))}>
               <ExternalLink className="h-4 w-4" /> {t("openInForm")}
             </Button>
@@ -300,12 +314,21 @@ export default function Inbox() {
   );
 }
 
-// Foco de luz que sigue al cursor dentro de cada fila.
+// Foco de luz que sigue al cursor dentro de cada fila. Con movimiento reducido
+// no se actualiza (la posición queda en el centro) y el resto va coalescido a
+// un único repintado por frame con rAF.
+const REDUCED_MOTION = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let spotlightRAF = null;
 function spotlight(e) {
+  if (REDUCED_MOTION) return;
   const el = e.currentTarget;
   const b = el.getBoundingClientRect();
-  el.style.setProperty("--mx", `${e.clientX - b.left}px`);
-  el.style.setProperty("--my", `${e.clientY - b.top}px`);
+  if (spotlightRAF) return;
+  spotlightRAF = requestAnimationFrame(() => {
+    el.style.setProperty("--mx", `${e.clientX - b.left}px`);
+    el.style.setProperty("--my", `${e.clientY - b.top}px`);
+    spotlightRAF = null;
+  });
 }
 
 // Etiqueta de día con Intl: «Hoy», «Ayer» o «Martes, 3 de noviembre»

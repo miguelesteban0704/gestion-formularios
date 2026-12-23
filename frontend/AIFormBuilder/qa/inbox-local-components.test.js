@@ -124,7 +124,7 @@ test("pagePrimaryColorIs001effAndCardChromeUsesIt", () => {
 });
 
 test("pageShellHasRoundedBorderAndCardsAreNotPlainAtRest", () => {
-  assert.match(src, /className="ix-page mx-auto max-w-6xl /, "la carcasa .ix-page es ancha para que el contenido respire");
+  assert.match(src, /ix-page max-w-6xl/, "la carcasa .ix-page es ancha para que el contenido respire");
   assert.match(css, /\.ix-page \{[^}]*border-radius: 2rem;/, ".ix-page tiene radio de borde amplio y bonito");
   assert.match(css, /\.ix-page \{[^}]*overflow: clip;/, ".ix-page recorta el resplandor a su radio");
   assert.match(css, /\.ix-page \{[^}]*inset 0 0 0 1px var\(--border\)/, ".ix-page lleva su borde perimetral");

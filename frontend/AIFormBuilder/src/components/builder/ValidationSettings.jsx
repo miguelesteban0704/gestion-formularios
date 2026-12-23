@@ -54,17 +54,17 @@ function getPriorityOptions(min, max, t) {
 }
 
 /*
- * Editor premium de la validaciÃ³n de un campo.
+ * Editor premium de la validación de un campo.
  *
  * Antes eran filas sueltas de inputs (min/max, regex, mensaje) siempre visibles,
- * sin agrupar ni explicar: el usuario veÃ­a doce cajas sin saber cuÃ¡les le
- * afectaban. AquÃ­ cada regla se gobierna con un interruptor, se agrupa por
- * categorÃ­a (Obligatorio Â· Formato Â· Longitud y lÃ­mites) y se prueba en vivo,
+ * sin agrupar ni explicar: el usuario veía doce cajas sin saber cuáles le
+ * afectaban. Aquí cada regla se gobierna con un interruptor, se agrupa por
+ * categoría (Obligatorio · Formato · Longitud y límites) y se prueba en vivo,
  * para que el ajuste sea de un vistazo y de un clic.
  *
  * El contrato de datos NO cambia: se sigue escribiendo el mismo objeto
  * `field.validation = { minLength, maxLength, min, max, pattern, message }` y
- * `field.required`, asÃ­ que el autosave, la persistencia y `validate.js`
+ * `field.required`, así que el autosave, la persistencia y `validate.js`
  * siguen intactos. Apagar una regla la deja en `null` en vez de borrar la clave,
  * para que el autosave registre el cambio.
  */
@@ -72,10 +72,10 @@ function getPriorityOptions(min, max, t) {
 const LENGTH_TYPES = ["short_text", "long_text", "password", "address", "phone"];
 
 /*
- * MÃ¡ximo con el que nace la regla de longitud al activarla sin valores previos.
- * Sin esto, el interruptor no se encenderÃ­a: `lengthOn` se deriva de que exista
- * un `minLength`/`maxLength`, y sembrar `null` dejarÃ­a la regla apagada. Es solo
- * un punto de partida que el autor ajusta (o vacÃ­a) a su gusto.
+ * Máximo con el que nace la regla de longitud al activarla sin valores previos.
+ * Sin esto, el interruptor no se encendería: `lengthOn` se deriva de que exista
+ * un `minLength`/`maxLength`, y sembrar `null` dejaría la regla apagada. Es solo
+ * un punto de partida que el autor ajusta (o vacía) a su gusto.
  */
 const LENGTH_DEFAULT_MAX = {
   short_text: 100,
@@ -88,7 +88,7 @@ const LENGTH_DEFAULT_MAX = {
 const emptyToNull = (value) => (value === "" ? null : value);
 const parseNumber = (value) => (value === "" ? null : Number(value));
 
-/** Â¿La regla estÃ¡ activa? Un valor distinto de `null`/`undefined` lo estÃ¡. */
+/** ¿La regla está activa? Un valor distinto de `null`/`undefined` lo está. */
 const isOn = (value) => value !== null && value !== undefined && value !== "";
 
 export function ValidationSettings({ field, setValidation, setRequired, onSuggest, aiBusy, t, language }) {
@@ -142,7 +142,7 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
         />
       </Group>
 
-      {/* TelÃ©fono (solo campos de tipo `phone`) */}
+      {/* Teléfono (solo campos de tipo `phone`) */}
       {isPhone && (
         <Group
           icon={PhoneIcon}
@@ -206,7 +206,7 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
         </Group>
       )}
 
-      {/* Longitud / lÃ­mites */}
+      {/* Longitud / límites */}
       {(supportsLength || supportsNumber) && (
         <Group
           icon={supportsNumber ? Hash : Ruler}
@@ -216,7 +216,7 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
           {supportsLength && (
             <>
               {/* Interruptor premium (role="switch") que gobierna la regla de
-                  longitud. Al encenderlo sin valores, siembra un mÃ¡ximo por
+                  longitud. Al encenderlo sin valores, siembra un máximo por
                   defecto para que la regla quede activa y se pueda ajustar. */}
               <ToggleRow
                 label={t("enableLength")}
@@ -279,10 +279,10 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
         </Group>
       )}
 
-      {/* Mensaje propio + comprobaciÃ³n en vivo.
-          En los campos de telÃ©fono la caja vive siempre: el interruptor Â«Solo
+      {/* Mensaje propio + comprobación en vivo.
+          En los campos de teléfono la caja vive siempre: el interruptor «Solo
           números» decide si en ella solo se pueden escribir dígitos o cualquier
-          cosa, y sin ella el autor no podrÃ­a probar la regla apagada. */}
+          cosa, y sin ella el autor no podría probar la regla apagada. */}
       <Collapse open={field.required || lengthOn || rangeOn || patternOn || isPhone}>
         <div className="space-y-3 pt-0.5">
           <div>
@@ -295,7 +295,7 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
             />
             <p className="mt-1 text-xs text-muted">{t("customMessageHint")}</p>
           </div>
-          {/* `digitsOnly` refleja el interruptor Â«Solo nÃºmerosÂ» del telÃ©fono:
+          {/* `digitsOnly` refleja el interruptor «Solo números» del teléfono:
               encendido, la caja de prueba solo admite dígitos. */}
           <LivePreview field={field} t={t} es={es} language={language} digitsOnly={isPhone && patternOn} />
         </div>
@@ -304,7 +304,7 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
   );
 }
 
-/** Bloque de categorÃ­a con rÃ³tulo, ayuda y contenedor de cristal suave. */
+/** Bloque de categoría con rótulo, ayuda y contenedor de cristal suave. */
 function Group({ icon: Icon, title, hint, children }) {
   return (
     <section className="rounded-xl border border-line bg-surface-2/40 p-3 transition-colors focus-within:border-brand-500/30">
@@ -357,7 +357,7 @@ function ToggleRow({ label, description, checked, onChange, accent = false }) {
   );
 }
 
-/** AnimaciÃ³n de despliegue de las reglas activas (respeta reduced-motion). */
+/** Animación de despliegue de las reglas activas (respeta reduced-motion). */
 function Collapse({ open, children }) {
   return (
     <AnimatePresence initial={false}>
@@ -377,7 +377,7 @@ function Collapse({ open, children }) {
   );
 }
 
-/** Input numÃ©rico que distingue "vacÃ­o" (null) de 0. */
+/** Input numérico que distingue "vacío" (null) de 0. */
 function NumberField({ label, value, onChange, min }) {
   return (
     <div>
@@ -395,7 +395,7 @@ function NumberField({ label, value, onChange, min }) {
 }
 
 /**
- * Atajos de formato de un clic. Fijan `pattern` (o confÃ­an en el tipo, para
+ * Atajos de formato de un clic. Fijan `pattern` (o confían en el tipo, para
  * email/url el propio validador ya lo comprueba); marcar de nuevo lo quita.
  */
 function PresetChips({ fieldType, value, onChange, t }) {
@@ -440,8 +440,8 @@ function PresetChips({ fieldType, value, onChange, t }) {
 /**
  * Reglas de teléfono: "solo números" + cantidad de dígitos por código de país.
  *
- * No aÃ±ade claves nuevas al esquema: todo se resuelve a `field.validation.pattern`
- * (y, si el autor lo escribe, `message`). El paÃ­s se deduce del propio patrÃ³n
+ * No añade claves nuevas al esquema: todo se resuelve a `field.validation.pattern`
+ * (y, si el autor lo escribe, `message`). El país se deduce del propio patrón
  * guardado, para que al reabrir el campo el selector recupere su estado.
  */
 function PhoneRule({ field, setValidation, t, language }) {
@@ -449,7 +449,7 @@ function PhoneRule({ field, setValidation, t, language }) {
   const patternOn = isOn(v.pattern);
   const phone = v.phone || {};
 
-  /* PaÃ­s recuperado: primero de `v.phone.country`; si no, del patrÃ³n guardado. */
+  /* País recuperado: primero de `v.phone.country`; si no, del patrón guardado. */
   const matchedCountry = useMemo(() => {
     if (phone.country) return PHONE_COUNTRIES.find((c) => c.code === phone.country) || null;
     if (!patternOn) return null;
@@ -462,9 +462,9 @@ function PhoneRule({ field, setValidation, t, language }) {
   }, [patternOn, v.pattern, phone.country]);
 
   const isAny = phone.mode === "any" || (!phone.mode && !matchedCountry && patternOn);
-  /* PaÃ­s mostrado: manda el guardado (`matchedCountry`) y, mientras no haya uno
-     (modo Â«Cualquier paÃ­sÂ»), se recuerda la Ãºltima elecciÃ³n local. Derivarlo asÃ­
-     â€”en vez de un `useState` inicialâ€” evita quedarse con el paÃ­s viejo al
+  /* País mostrado: manda el guardado (`matchedCountry`) y, mientras no haya uno
+     (modo «Cualquier país»), se recuerda la última elección local. Derivarlo así
+     —en vez de un `useState` inicial— evita quedarse con el país viejo al
      reabrir o cambiar de campo. */
   const [picked, setPicked] = useState(null);
   const country = matchedCountry?.code || picked || PHONE_COUNTRIES[0].code;
@@ -472,7 +472,7 @@ function PhoneRule({ field, setValidation, t, language }) {
   const selected = PHONE_COUNTRIES.find((c) => c.code === country) || PHONE_COUNTRIES[0];
   const digs = digitsFor(selected.code);
 
-  /* Fija un paÃ­s concreto: guarda patrÃ³n + intenciÃ³n (`validation.phone`). */
+  /* Fija un país concreto: guarda patrón + intención (`validation.phone`). */
   const applyFixed = (next) => {
     setValidation({
       pattern: buildPhonePattern({ digits: digitsFor(next.code), dial: next.dial, allowCountryCode: true }),
@@ -480,14 +480,14 @@ function PhoneRule({ field, setValidation, t, language }) {
     });
   };
 
-  /* Â«Cualquier paÃ­sÂ»: patrÃ³n permisivo; el detalle por paÃ­s lo hace validatePhone. */
+  /* «Cualquier país»: patrón permisivo; el detalle por país lo hace validatePhone. */
   const applyAny = () => {
     setValidation({ pattern: ANY_PHONE_PATTERN, phone: { mode: "any", country: null } });
   };
 
   const turnOn = (on) => {
     if (!on) return setValidation({ pattern: null, phone: null });
-    // phoneOnly activo: mantiene control por el toggle; si estÃ¡ apagado el patrÃ³n se deja null (autosave)
+    // phoneOnly activo: mantiene control por el toggle; si está apagado el patrón se deja null (autosave)
     if (isAny) return applyAny();
     applyFixed(selected);
   };
@@ -507,7 +507,7 @@ function PhoneRule({ field, setValidation, t, language }) {
         onChange={turnOn}
       />
 
-      {/* Selector de paÃ­s: siempre visible para campos de telÃ©fono, para que el
+      {/* Selector de país: siempre visible para campos de teléfono, para que el
          autor vea las banderas y elija sin tener que activar primero el toggle. */}
       <div>
         <Label className="text-xs">{t("phoneCountry")}</Label>
@@ -579,11 +579,11 @@ function PhoneRule({ field, setValidation, t, language }) {
 /**
  * Caja de prueba en vivo: escribe y ve si las reglas pasan.
  *
- * `digitsOnly` (telÃ©fono con el interruptor Â«Solo nÃºmerosÂ» encendido) hace que
+ * `digitsOnly` (teléfono con el interruptor «Solo números» encendido) hace que
  * la caja solo acepte dígitos: cualquier otro carácter ni siquiera llega a
  * escribirse. Con la regla apagada se puede escribir lo que sea. El valor
- * efectivo se DERIVA del texto escrito, asÃ­ que al encender la regla lo que ya
- * habÃ­a en la caja se depura al instante.
+ * efectivo se DERIVA del texto escrito, así que al encender la regla lo que ya
+ * había en la caja se depura al instante.
  */
 function LivePreview({ field, t, es, language, digitsOnly = false }) {
   const [raw, setRaw] = useState("");

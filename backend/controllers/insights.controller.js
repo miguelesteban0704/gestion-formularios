@@ -31,6 +31,7 @@ export const inbox = asyncHandler(async (req, res) => {
   blockInbox(req);
   const responses = await getInbox(req.user, {
     search: req.query.search || "",
+    formId: req.query.formId || "",
   });
   sendSuccess(res, { data: { responses, count: responses.length } });
 });

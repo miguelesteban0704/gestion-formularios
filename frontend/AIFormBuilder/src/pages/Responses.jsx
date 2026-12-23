@@ -207,10 +207,10 @@ export default function Responses() {
               <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
                 {t("allResponses")}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> En vivo
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> {t("liveBadge")}
                 </span>
               </h2>
-              <p className="text-xs text-muted">{responses.length} {t("shown")} • {t("total")} {stats.totalResponses ?? responses.length} • exactitud total</p>
+              <p className="text-xs text-muted">{responses.length} {t("shown")} · {t("total")} {stats.totalResponses ?? responses.length} · {t("exactAccuracy")}</p>
             </div>
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
