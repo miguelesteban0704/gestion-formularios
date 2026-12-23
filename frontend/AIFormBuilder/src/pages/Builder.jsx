@@ -31,10 +31,14 @@ import {
 } from "lucide-react";
 import { formApi } from "../services/index.js";
 import { useHistoryState } from "../hooks/useHistoryState.js";
-import { useDebounce } from "../hooks/useDebounce.js";
 import { createField, FIELD_DEFS } from "../lib/fieldTypes.js";
 import { cn } from "../lib/utils.js";
 import { useAutoGrow } from "../lib/useAutoGrow.js";
+import {
+  createBuilderSaveController,
+  publishBuilderDraft,
+  resolveBuilderExit,
+} from "../lib/builderManualSave.js";
 import { Logo } from "../components/Logo.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { BlackTip } from "../components/ui/BlackTip.jsx";
@@ -93,15 +97,19 @@ export default function Builder() {
   const [preview, setPreview] = useState(false);
   const [cancelNewFormOpen, setCancelNewFormOpen] = useState(false);
   const [cancelingNewForm, setCancelingNewForm] = useState(false);
+  const [leaveConfirmationOpen, setLeaveConfirmationOpen] = useState(false);
+  const [leavingWithSave, setLeavingWithSave] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [activeDrag, setActiveDrag] = useState(null); // drives the DragOverlay
-  const cancelNewFormRef = useRef(false);
-  const pendingSavesRef = useRef(new Set());
-  const [saveRetry, setSaveRetry] = useState(0);
+  const pendingNavigationRef = useRef(null);
   const formCreateRequestRef = useRef(null);
+  const [saveController] = useState(() => createBuilderSaveController({
+    update: (formId, payload) => formApi.update(formId, payload),
+    onStateChange: setSaveState,
+  }));
 
   const displayTitle = resolveFormTitle({ title: form?.title }, language, t("untitledForm"));
   const canCancelNewForm = isCancelableNewBuilderForm(
@@ -109,7 +117,6 @@ export default function Builder() {
     location.state?.newlyCreatedFormId,
   );
   const formIdRef = useRef(null);
-  const skipSaveRef = useRef(true);
 
   /* Los dos textos de la tarjeta se miden a sí mismos para ocupar lo que
      necesitan. Sin tope (`maxRows`): el usuario no ha puesto ningún límite a
@@ -125,7 +132,6 @@ export default function Builder() {
   // ----- Load or create -----
   useEffect(() => {
     let active = true;
-    skipSaveRef.current = true;
 
     async function init() {
       setLoading(true);
@@ -143,6 +149,7 @@ export default function Builder() {
           if (!active) return;
           formIdRef.current = created._id;
           reset(created);
+          saveController.reset();
           // Replace URL so refresh/back works, preserving ?ai flag.
           const conIA = searchParams.get("ai") ? true : false;
           navigate(
@@ -159,6 +166,7 @@ export default function Builder() {
           if (!active) return;
           formIdRef.current = loaded._id;
           reset(loaded);
+          saveController.reset();
         }
         // AI feature hidden - retained in code: the `?ai=1` URL flag used to open
         // the AIGenerateModal on load (`setAiOpen(true)`). The modal is still
@@ -178,33 +186,68 @@ export default function Builder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // ----- Autosave (debounced) -----
-  const debouncedForm = useDebounce(form, 800);
-  useEffect(() => {
-    if (!debouncedForm || !formIdRef.current || cancelNewFormRef.current) return;
-    if (skipSaveRef.current) {
-      skipSaveRef.current = false;
+  const markDirty = useCallback(() => saveController.markDirty(), [saveController]);
+
+  const saveForm = useCallback(async () => {
+    if (!form || !formIdRef.current) return false;
+    try {
+      return await saveController.save(formIdRef.current, form);
+    } catch (err) {
+      toast.error(err.message);
+      return false;
+    }
+  }, [form, saveController]);
+
+  const handleSave = async () => {
+    if (await saveForm()) toast.success(t("changesSaved"));
+  };
+
+  const requestLeave = useCallback((destination) => {
+    if (saveController.hasChanges()) {
+      pendingNavigationRef.current = destination;
+      setLeaveConfirmationOpen(true);
       return;
     }
-    setSaveState("saving");
-    const saveRequest = formApi
-      .update(formIdRef.current, {
-        title: debouncedForm.title,
-        description: debouncedForm.description,
-        theme: debouncedForm.theme,
-        questions: debouncedForm.questions,
-        settings: debouncedForm.settings,
-      })
-      .then(() => setSaveState("saved"))
-      .catch((err) => {
-        setSaveState("dirty");
-        toast.error(err.message);
-      });
-    pendingSavesRef.current.add(saveRequest);
-    saveRequest.then(() => pendingSavesRef.current.delete(saveRequest));
-  }, [debouncedForm, saveRetry]);
+    navigate(destination);
+  }, [navigate, saveController]);
 
-  const markDirty = useCallback(() => setSaveState("dirty"), []);
+  const closeLeaveConfirmation = () => {
+    if (leavingWithSave) return;
+    pendingNavigationRef.current = null;
+    setLeaveConfirmationOpen(false);
+  };
+
+  const handleLeaveChoice = async (choice) => {
+    if (leavingWithSave) return;
+    const destination = pendingNavigationRef.current;
+    if (!destination) return;
+    setLeavingWithSave(choice === "save");
+    try {
+      const left = await resolveBuilderExit({
+        choice,
+        save: saveForm,
+        navigate: () => navigate(destination),
+      });
+      if (left) {
+        pendingNavigationRef.current = null;
+        setLeaveConfirmationOpen(false);
+      }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLeavingWithSave(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!saveController.hasChanges()) return undefined;
+    const warnBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [saveController, saveState]);
 
   /* El chevron de expandir colapsa el abierto y expande el suyo; se estabiliza
      con `useCallback` (y recibe el `id`) para no crear una función nueva por
@@ -224,7 +267,7 @@ export default function Builder() {
   const idsKey = form?.questions?.map((q) => q.id).join(",") ?? "";
   const sortableIds = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
 
-  /* La visibilidad NO va por el autosave: tiene su propio endpoint (auditado
+  /* La visibilidad NO va por el guardado del borrador: tiene su propio endpoint (auditado
      como `form.visibility.changed`). Se aplica de forma optimista y se revierte
      si el backend la rechaza (p. ej. pasar a "privado" un formulario
      sin entidad). */
@@ -233,18 +276,18 @@ export default function Builder() {
       const previous = form?.visibility;
       if (!formIdRef.current || visibility === previous) return;
       setForm((prev) => ({ ...prev, visibility }));
-      setSaveState("saving");
+      if (!saveController.hasChanges()) setSaveState("saving");
       try {
         const updated = await formApi.setVisibility(formIdRef.current, visibility);
         setForm((prev) => ({ ...prev, visibility: updated?.visibility ?? visibility }));
-        setSaveState("saved");
+        setSaveState(saveController.hasChanges() ? "dirty" : "saved");
       } catch (err) {
         setForm((prev) => ({ ...prev, visibility: previous }));
-        setSaveState("dirty");
+        setSaveState(saveController.hasChanges() ? "dirty" : "saved");
         toast.error(err.message);
       }
     },
-    [form?.visibility, setForm]
+    [form?.visibility, saveController, setForm]
   );
 
   // ----- Field operations -----
@@ -404,11 +447,16 @@ export default function Builder() {
   const togglePublish = async () => {
     setPublishing(true);
     try {
-      const updated = await formApi.publish(formIdRef.current, form.status !== "published");
-      setForm((prev) => ({ ...prev, status: updated.status, slug: updated.slug }));
-      skipSaveRef.current = true;
-      toast.success(updated.status === "published" ? `${t("formPublished")} 🚀` : t("formUnpublished"));
-      if (updated.status === "published") setShareOpen(true);
+      await publishBuilderDraft({
+        hasChanges: saveController.hasChanges,
+        save: saveForm,
+        publish: async () => {
+          const updated = await formApi.publish(formIdRef.current, form.status !== "published");
+          setForm((prev) => ({ ...prev, status: updated.status, slug: updated.slug }));
+          toast.success(updated.status === "published" ? `${t("formPublished")} 🚀` : t("formUnpublished"));
+          if (updated.status === "published") setShareOpen(true);
+        },
+      });
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -418,19 +466,14 @@ export default function Builder() {
 
   const confirmCancelNewForm = async () => {
     if (!canCancelNewForm || cancelingNewForm) return;
-    cancelNewFormRef.current = true;
     setCancelingNewForm(true);
     try {
-      await Promise.all([...pendingSavesRef.current]);
+      await saveController.waitForPending();
       await formApi.remove(form._id);
       setCancelNewFormOpen(false);
       toast.success(t("newFormDeleted"));
       navigate(enElSitio ? "/" : formsPath(language, entityCode), { replace: true });
     } catch (err) {
-      cancelNewFormRef.current = false;
-      skipSaveRef.current = false;
-      setSaveState("dirty");
-      setSaveRetry((retry) => retry + 1);
       toast.error(err.message);
     } finally {
       setCancelingNewForm(false);
@@ -445,7 +488,7 @@ export default function Builder() {
     <div className="animate-page-enter flex h-screen flex-col bg-slate-50 dark:bg-[#070a12]">
       {/* Top bar — premium glass */}
       <header className="flex h-[79px] min-w-0 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/80 px-3 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/80 lg:gap-3 lg:px-4 shadow-[0_1px_10px_rgba(16,24,40,0.04)] dark:shadow-[0_1px_12px_rgba(0,0,0,0.25)]">
-        <Button variant="ghost" size="icon" onClick={() => navigate(enElSitio ? "/" : homePath(language, entityCode))} aria-label={t("back")}>
+        <Button variant="ghost" size="icon" onClick={() => requestLeave(enElSitio ? "/" : homePath(language, entityCode))} aria-label={t("back")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Logo showText={false} size={30} />
@@ -475,6 +518,18 @@ export default function Builder() {
             y aparecía la barra); arriba y abajo, `overflow-x-auto` también
             recorta el eje Y y comía el filete del LanguageSwitcher. */}
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto scrollbar-thin py-2 pr-5 sm:gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSave}
+            loading={saveState === "saving"}
+            disabled={!saveController.hasChanges()}
+            aria-label={t("saveChanges")}
+            className="shrink-0"
+          >
+            <Check className="h-4 w-4" />
+            <span className="hidden sm:inline">{t("saveChanges")}</span>
+          </Button>
           <LanguageSwitcher className="mr-5 hidden sm:flex" />
           <BlackTip label={`${t("undo")} (Ctrl+Z)`}>
             <Button variant="ghost" size="icon" onClick={() => { undo(); markDirty(); }} aria-label={t("undo")}>
@@ -493,12 +548,12 @@ export default function Builder() {
           {puedeStats && (
             <>
               <BlackTip label={t("responses")}>
-                <Button variant="ghost" size="icon" onClick={() => navigate(responsesPath(language, form._id, entityCode))} aria-label={t("responses")}>
+                <Button variant="ghost" size="icon" onClick={() => requestLeave(responsesPath(language, form._id, entityCode))} aria-label={t("responses")}>
                   <ClipboardCheck className="h-4.5 w-4.5" />
                 </Button>
               </BlackTip>
               <BlackTip label={t("insights")}>
-                <Button variant="ghost" size="icon" onClick={() => navigate(analyticsPath(language, form._id, entityCode))} aria-label={t("insights")}>
+                <Button variant="ghost" size="icon" onClick={() => requestLeave(analyticsPath(language, form._id, entityCode))} aria-label={t("insights")}>
                   <BarChart3 className="h-4.5 w-4.5" />
                 </Button>
               </BlackTip>
@@ -717,6 +772,36 @@ export default function Builder() {
           <FormView form={form} preview />
         </div>
       </Modal>
+
+      <Modal
+        open={leaveConfirmationOpen}
+        onClose={closeLeaveConfirmation}
+        closeOnOverlay={false}
+        closeOnEsc={!leavingWithSave}
+        size="sm"
+        title={t("builderLeaveTitle")}
+        description={t("builderLeaveDescription")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeLeaveConfirmation} disabled={leavingWithSave}>
+              {t("builderKeepEditing")}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => handleLeaveChoice("discard")}
+              disabled={leavingWithSave}
+            >
+              {t("discardChanges")}
+            </Button>
+            <Button
+              onClick={() => handleLeaveChoice("save")}
+              loading={leavingWithSave}
+            >
+              {t("saveChanges")}
+            </Button>
+          </>
+        }
+      />
 
       <ConfirmModal
         open={cancelNewFormOpen}
