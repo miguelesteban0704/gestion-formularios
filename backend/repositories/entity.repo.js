@@ -37,8 +37,8 @@ export async function listEntities({ search = "", category = "", active = null }
   return rows.map(mapEntity);
 }
 
-export async function findEntityById(id) {
-  const { rows } = await query(`SELECT * FROM entities WHERE id = $1`, [id]);
+export async function findEntityById(id, client) {
+  const { rows } = await query(`SELECT * FROM entities WHERE id = $1`, [id], client);
   return mapEntity(rows[0]);
 }
 

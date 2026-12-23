@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withTransaction } from "../config/db.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -60,7 +61,7 @@ const createUserSchema = z.object({
   // llegan en el correo de bienvenida. Si no viene, el servidor genera una
   // temporal (la misma que se hashea y la que viaja al correo en variante B).
   password: z.string().min(8).max(128).optional(),
-  accessUrlId: z.string().uuid(),
+  accessUrlId: z.string().uuid().optional(),
   // Idioma del correo de bienvenida (ES por defecto).
   language: z.enum(["es", "en"]).optional().default("es"),
 });
@@ -71,37 +72,72 @@ export const createUser = asyncHandler(async (req, res) => {
   // Solo creadores de formularios de SU entidad: nunca entity_admin (uno por
   // entidad, ya ocupado por quien crea) ni super_admin.
   const role = ROLES.CREATOR;
-  const accessUrl = await assertAccessUrlFor({ accessUrlId: data.accessUrlId, entityId, role });
   const existing = await userRepo.findUserWithSecret(data.email);
   if (existing) throw ApiError.conflict("Ese correo ya está registrado");
   const initialPassword = data.password || generateTempPassword();
-  let user;
+  let created;
   try {
-    user = await userRepo.createLocalUser({
-      name: data.name,
-      email: data.email,
-      username: data.username || null,
-      passwordHash: await hashPassword(initialPassword),
-      role,
-      entityId,
-      accessUrlId: data.accessUrlId,
-      // Variante B: la cuenta nace obligada a cambiar la contraseña temporal.
-      mustChangePassword: isCredentialVariant(),
-      tempPasswordExpiresAt: isCredentialVariant() ? tempPasswordExpiry() : null,
+    created = await withTransaction(async (client) => {
+      let accessUrl;
+      let createdAccessUrl = false;
+      if (data.accessUrlId) {
+        accessUrl = await assertAccessUrlFor(
+          { accessUrlId: data.accessUrlId, entityId, role },
+          client,
+        );
+      } else {
+        try {
+          accessUrl = await ensureAccessUrl({ entityId, role, createdBy: req.user._id }, client);
+          createdAccessUrl = true;
+        } catch (error) {
+          const canonical = error.details?.existingUrl;
+          const canReuse = error.details?.code === "access_url_exists" &&
+            canonical?.isActive &&
+            canonical.entityId === entityId &&
+            canonical.role === role;
+          if (!canReuse) throw error;
+          accessUrl = canonical;
+        }
+      }
+
+      if (createdAccessUrl) {
+        await auditNow(req, "access_url.create", {
+          entityType: "access_url",
+          entityId: accessUrl._id,
+          ...accessUrlSnapshot(accessUrl),
+          scopeEntityId: entityId,
+          role,
+        }, { client });
+      }
+
+      const user = await userRepo.createLocalUser({
+        name: data.name,
+        email: data.email,
+        username: data.username || null,
+        passwordHash: await hashPassword(initialPassword),
+        role,
+        entityId,
+        accessUrlId: accessUrl._id,
+        // Variante B: la cuenta nace obligada a cambiar la contraseña temporal.
+        mustChangePassword: isCredentialVariant(),
+        tempPasswordExpiresAt: isCredentialVariant() ? tempPasswordExpiry() : null,
+      }, client);
+      await auditNow(req, "user.create", {
+        entityType: "user",
+        entityId: user._id,
+        ...userSnapshot(user),
+        scopeEntityId: entityId,
+        role,
+        accessUrlId: accessUrl._id,
+        accessUrlSlug: accessUrl.slug,
+      }, { client });
+      return { user, accessUrl };
     });
   } catch (error) {
     if (error.code === "23505") throw ApiError.conflict("Ese correo o usuario ya está registrado");
     throw error;
   }
-  await auditNow(req, "user.create", {
-    entityType: "user",
-    entityId: user._id,
-    ...userSnapshot(user),
-    scopeEntityId: entityId,
-    role,
-    accessUrlId: data.accessUrlId,
-    accessUrlSlug: accessUrl.slug,
-  });
+  const { user, accessUrl } = created;
   // Correo de bienvenida (variante A: enlace de activación; B: credenciales
   // temporales). Best-effort: un fallo de correo no aborta el alta, pero el
   // resultado se devuelve y se audita para que el panel pueda avisar.
@@ -169,33 +205,36 @@ export const updateUser = asyncHandler(async (req, res) => {
     data.passwordHash = await hashPassword(data.password);
     delete data.password;
   }
-  const user = await userRepo.adminUpdateUser(target._id, {
-    name: data.name,
-    accessUrlId: data.accessUrlId,
-    isActive: data.isActive,
-    email: data.email,
-    username: data.username === undefined ? undefined : data.username,
-    ...(data.passwordHash ? { passwordHash: data.passwordHash } : {}),
-  });
-  const deactivated = data.isActive === false;
-  const credentialsChanged = Boolean(data.passwordHash);
-  if (deactivated || credentialsChanged) {
-    await sessionRepo.deactivateAllByUser(target._id);
-    await auditNow(req, "session.revoked", {
-      entityType: "user",
-      entityId: target._id,
-      ...userSnapshot(target),
-      reason: deactivated ? "entity_admin" : "credentials",
-    });
-  }
   const auditData = { ...data };
   delete auditData.passwordHash;
-  await auditNow(req, "user.update", {
-    entityType: "user",
-    entityId: user._id,
-    scopeEntityId: entityId,
-    ...auditData,
-    ...userSnapshot(user),
+  const user = await withTransaction(async (client) => {
+    const updated = await userRepo.adminUpdateUser(target._id, {
+      name: data.name,
+      accessUrlId: data.accessUrlId,
+      isActive: data.isActive,
+      email: data.email,
+      username: data.username === undefined ? undefined : data.username,
+      ...(data.passwordHash ? { passwordHash: data.passwordHash } : {}),
+    }, client);
+    const deactivated = data.isActive === false;
+    const credentialsChanged = Boolean(data.passwordHash);
+    if (deactivated || credentialsChanged) {
+      await sessionRepo.deactivateAllByUser(target._id, client);
+      await auditNow(req, "session.revoked", {
+        entityType: "user",
+        entityId: target._id,
+        ...userSnapshot(target),
+        reason: deactivated ? "entity_admin" : "credentials",
+      }, { client });
+    }
+    await auditNow(req, "user.update", {
+      entityType: "user",
+      entityId: updated._id,
+      scopeEntityId: entityId,
+      ...auditData,
+      ...userSnapshot(updated),
+    }, { client });
+    return updated;
   });
   sendSuccess(res, { message: "Usuario actualizado", data: { user } });
 });
@@ -207,12 +246,14 @@ export const removeUser = asyncHandler(async (req, res) => {
   // Snapshot ANTES de borrar: después del DELETE ya no hay fila que resolver
   // y el registro solo podría mostrar el UUID del usuario eliminado.
   const snapshot = userSnapshot(target);
-  await userRepo.deleteUser(target._id);
-  await auditNow(req, "user.delete", {
-    entityType: "user",
-    entityId: target._id,
-    ...snapshot,
-    scopeEntityId: entityId,
+  await withTransaction(async (client) => {
+    await userRepo.deleteUser(target._id, client);
+    await auditNow(req, "user.delete", {
+      entityType: "user",
+      entityId: target._id,
+      ...snapshot,
+      scopeEntityId: entityId,
+    }, { client });
   });
   sendSuccess(res, { message: "Usuario eliminado" });
 });
@@ -286,48 +327,54 @@ export const listAccessUrls = asyncHandler(async (req, res) => {
 // ── URL canónica de acceso para los creadores de SU entidad ────────────────
 export const createAccessUrl = asyncHandler(async (req, res) => {
   const entityId = requireEntity(req);
-  const url = await ensureAccessUrl({
-    entityId,
-    role: ROLES.CREATOR,
-    createdBy: req.user._id,
-  });
-  await auditNow(req, "access_url.create", {
-    entityType: "access_url",
-    entityId: url._id,
-    ...accessUrlSnapshot(url),
-    scopeEntityId: entityId,
-    role: ROLES.CREATOR,
+  const url = await withTransaction(async (client) => {
+    const created = await ensureAccessUrl({
+      entityId,
+      role: ROLES.CREATOR,
+      createdBy: req.user._id,
+    }, client);
+    await auditNow(req, "access_url.create", {
+      entityType: "access_url",
+      entityId: created._id,
+      ...accessUrlSnapshot(created),
+      scopeEntityId: entityId,
+      role: ROLES.CREATOR,
+    }, { client });
+    return created;
   });
   sendSuccess(res, { statusCode: 201, message: "URL de acceso generada", data: { url } });
 });
 
 export const regenerateAccessUrl = asyncHandler(async (req, res) => {
   const entityId = requireEntity(req);
-  const current = await accessUrlRepo.findAccessUrlById(req.params.id);
-  if (!current || current.entityId !== entityId || current.role !== ROLES.CREATOR) {
-    throw ApiError.notFound("URL de acceso no encontrada");
-  }
+  const url = await withTransaction(async (client) => {
+    const current = await accessUrlRepo.findAccessUrlById(req.params.id, client);
+    if (!current || current.entityId !== entityId || current.role !== ROLES.CREATOR) {
+      throw ApiError.notFound("URL de acceso no encontrada");
+    }
 
-  const slug = randomAccessSlug();
-  const context = sealAccessContext({
-    entityId,
-    entityCode: current.entityCode,
-    role: ROLES.CREATOR,
-    slug,
-  });
-  const url = await accessUrlRepo.updateAccessUrl(current._id, {
-    slug,
-    context,
-    isActive: true,
-  });
-  if (!url) throw ApiError.notFound("URL de acceso no encontrada");
+    const slug = randomAccessSlug();
+    const context = sealAccessContext({
+      entityId,
+      entityCode: current.entityCode,
+      role: ROLES.CREATOR,
+      slug,
+    });
+    const updated = await accessUrlRepo.updateAccessUrl(current._id, {
+      slug,
+      context,
+      isActive: true,
+    }, client);
+    if (!updated) throw ApiError.notFound("URL de acceso no encontrada");
 
-  await auditNow(req, "access_url.regenerate", {
-    entityType: "access_url",
-    entityId: url._id,
-    ...accessUrlSnapshot(current),
-    scopeEntityId: entityId,
-    newAccessUrlSlug: url.slug,
+    await auditNow(req, "access_url.regenerate", {
+      entityType: "access_url",
+      entityId: updated._id,
+      ...accessUrlSnapshot(current),
+      scopeEntityId: entityId,
+      newAccessUrlSlug: updated.slug,
+    }, { client });
+    return updated;
   });
   sendSuccess(res, { message: "URL regenerada", data: { url } });
 });

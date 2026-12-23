@@ -61,37 +61,39 @@ export async function findAccessUrlBySlug(slug) {
   return mapUrl(rows[0]);
 }
 
-export async function findAccessUrlById(id) {
-  const { rows } = await query(`${SELECT} WHERE u.id = $1`, [id]);
+export async function findAccessUrlById(id, client) {
+  const { rows } = await query(`${SELECT} WHERE u.id = $1`, [id], client);
   return mapUrl(rows[0]);
 }
 
-export async function findAccessUrlByEntityAndRole(entityId, role) {
-  const { rows } = await query(`${SELECT} WHERE u.entity_id = $1 AND u.role = $2`, [entityId, role]);
+export async function findAccessUrlByEntityAndRole(entityId, role, client) {
+  const { rows } = await query(`${SELECT} WHERE u.entity_id = $1 AND u.role = $2`, [entityId, role], client);
   return mapUrl(rows[0]);
 }
 
-export async function createAccessUrl({ entityId, role, slug, context, createdBy }) {
+export async function createAccessUrl({ entityId, role, slug, context, createdBy }, client) {
   const { rows } = await query(
     `INSERT INTO access_urls (entity_id, role, slug, context, created_by)
      VALUES ($1, $2, $3, $4, $5) RETURNING *`,
     [entityId || null, role, slug, context, createdBy || null],
+    client,
   );
   return mapUrl(rows[0]);
 }
 
-export async function insertAccessUrlIfAbsent({ entityId, role, slug, context, createdBy }) {
+export async function insertAccessUrlIfAbsent({ entityId, role, slug, context, createdBy }, client) {
   const { rows } = await query(
     `INSERT INTO access_urls (entity_id, role, slug, context, created_by)
      VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (entity_id, role) DO NOTHING
      RETURNING *`,
     [entityId || null, role, slug, context, createdBy || null],
+    client,
   );
   return mapUrl(rows[0]);
 }
 
-export async function updateAccessUrl(id, { entityId, role, slug, context, isActive }) {
+export async function updateAccessUrl(id, { entityId, role, slug, context, isActive }, client) {
   const sets = [];
   const params = [id];
   if (entityId !== undefined) { params.push(entityId || null); sets.push(`entity_id = $${params.length}`); }
@@ -99,11 +101,12 @@ export async function updateAccessUrl(id, { entityId, role, slug, context, isAct
   if (slug !== undefined) { params.push(slug); sets.push(`slug = $${params.length}`); }
   if (context !== undefined) { params.push(context); sets.push(`context = $${params.length}`); }
   if (isActive !== undefined) { params.push(!!isActive); sets.push(`is_active = $${params.length}`); }
-  if (!sets.length) return findAccessUrlById(id);
+  if (!sets.length) return findAccessUrlById(id, client);
   sets.push("updated_at = now()");
   const { rows } = await query(
     `UPDATE access_urls SET ${sets.join(", ")} WHERE id = $1 RETURNING *`,
     params,
+    client,
   );
   return mapUrl(rows[0]);
 }

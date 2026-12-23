@@ -40,8 +40,8 @@ async function findUserByEmail(email) {
   return mapUser(rows[0]);
 }
 
-export async function findUserById(id) {
-  const { rows } = await query(`SELECT * FROM users WHERE id = $1`, [id]);
+export async function findUserById(id, client) {
+  const { rows } = await query(`SELECT * FROM users WHERE id = $1`, [id], client);
   return mapUser(rows[0]);
 }
 
@@ -178,8 +178,8 @@ export async function updateUserProfile(id, { name, avatarColor }) {
   return mapUser(rows[0]);
 }
 
-export async function deleteUser(id) {
-  await query(`DELETE FROM users WHERE id = $1`, [id]);
+export async function deleteUser(id, client) {
+  await query(`DELETE FROM users WHERE id = $1`, [id], client);
 }
 
 // ── Auth local paralela + administración por rol ────────────────────────────
@@ -280,17 +280,21 @@ export async function findEntityAdminByEntity(entityId, excludeUserId = null) {
   return mapUser(rows[0]);
 }
 
-export async function findUserByUsername(username) {
+export async function findUserByUsername(username, client) {
   const value = String(username || "").trim();
   if (!value) return null;
   const { rows } = await query(
     `SELECT * FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
     [value],
+    client,
   );
   return mapUser(rows[0]);
 }
 
-export async function createLocalUser({ name, email, username, passwordHash, role, entityId, accessUrlId, mustChangePassword = false, tempPasswordExpiresAt = null }) {
+export async function createLocalUser(
+  { name, email, username, passwordHash, role, entityId, accessUrlId, mustChangePassword = false, tempPasswordExpiresAt = null },
+  client,
+) {
   // Toda cuenta local nace CON usuario: el explícito del alta o, si no viene,
   // uno derivado del correo (único). Sin esto, el acceso «Correo o usuario»
   // solo admitía el correo en las cuentas sin username.
@@ -298,7 +302,7 @@ export async function createLocalUser({ name, email, username, passwordHash, rol
   if (!resolvedUsername) {
     resolvedUsername = await uniqueUsernameCandidate(
       deriveUsernameBase(email),
-      async (candidate) => !!(await findUserByUsername(candidate)),
+      async (candidate) => !!(await findUserByUsername(candidate, client)),
     );
   }
   const { rows } = await query(
@@ -315,6 +319,7 @@ export async function createLocalUser({ name, email, username, passwordHash, rol
       !!mustChangePassword,
       tempPasswordExpiresAt || null,
     ],
+    client,
   );
   return mapUser(rows[0]);
 }
@@ -380,7 +385,7 @@ export async function listUsers({ search = "", role = "", entityId = "" } = {}) 
   return rows.map((r) => ({ ...mapUser(r), entityName: r.entity_name || null, accessUrlSlug: r.access_slug || null }));
 }
 
-export async function adminUpdateUser(id, { name, role, entityId, isActive, accessUrlId, email, username, passwordHash }) {
+export async function adminUpdateUser(id, { name, role, entityId, isActive, accessUrlId, email, username, passwordHash }, client) {
   const sets = [];
   const params = [id];
   if (name !== undefined) { params.push(name); sets.push(`name = $${params.length}`); }
@@ -391,10 +396,11 @@ export async function adminUpdateUser(id, { name, role, entityId, isActive, acce
   if (email !== undefined) { params.push(email || null); sets.push(`email = $${params.length}`); }
   if (username !== undefined) { params.push(username || null); sets.push(`username = $${params.length}`); }
   if (passwordHash !== undefined) { params.push(passwordHash); sets.push(`password_hash = $${params.length}`); }
-  if (!sets.length) return findUserById(id);
+  if (!sets.length) return findUserById(id, client);
   const { rows } = await query(
     `UPDATE users SET ${sets.join(", ")} WHERE id = $1 RETURNING *`,
     params,
+    client,
   );
   return mapUser(rows[0]);
 }

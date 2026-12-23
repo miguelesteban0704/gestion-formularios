@@ -21,7 +21,7 @@ test("entity-admin creates the shared canonical creator URL", () => {
 
   assert.match(
     create,
-    /ensureAccessUrl\(\{\s*entityId,\s*role:\s*ROLES\.CREATOR,\s*createdBy:\s*req\.user\._id,?\s*\}\)/,
+    /ensureAccessUrl\(\{\s*entityId,\s*role:\s*ROLES\.CREATOR,\s*createdBy:\s*req\.user\._id,?\s*\},\s*client\)/,
   );
   assert.doesNotMatch(create, /randomAccessSlug\(\)/);
 });
@@ -35,7 +35,7 @@ test("entity-admin can regenerate only its entity's creator URL", () => {
   assert.match(regenerate, /randomAccessSlug\(\)/);
   assert.match(regenerate, /sealAccessContext\(/);
   assert.match(regenerate, /auditNow\(req,\s*"access_url\.regenerate"/);
-  assert.match(regenerate, /newAccessUrlSlug:\s*url\.slug/);
+  assert.match(regenerate, /newAccessUrlSlug:\s*updated\.slug/);
   assert.match(regenerate, /\.\.\.accessUrlSnapshot\(current\)/);
   assert.match(routes, /router\.post\(["']\/access-urls\/:id\/regenerate["'],\s*entityAdmin\.regenerateAccessUrl\)/);
 });

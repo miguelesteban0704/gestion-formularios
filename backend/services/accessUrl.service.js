@@ -38,8 +38,8 @@ export async function resolveActiveAccessUrl(slug, suppliedContext) {
   return row;
 }
 
-export async function assertAccessUrlFor({ accessUrlId, entityId, role }) {
-  const url = accessUrlId ? await accessUrlRepo.findAccessUrlById(accessUrlId) : null;
+export async function assertAccessUrlFor({ accessUrlId, entityId, role }, client) {
+  const url = accessUrlId ? await accessUrlRepo.findAccessUrlById(accessUrlId, client) : null;
   if (!url || !url.isActive) throw ApiError.badRequest("La URL de acceso no existe o está inactiva");
   if (url.role !== role) throw ApiError.badRequest("La URL de acceso no corresponde al rol seleccionado");
   if ((url.entityId || null) !== (entityId || null)) {
@@ -56,11 +56,11 @@ function existingAccessUrlConflict(existingUrl) {
   });
 }
 
-export async function ensureAccessUrl({ entityId, role, createdBy }) {
-  const existing = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role);
+export async function ensureAccessUrl({ entityId, role, createdBy }, client) {
+  const existing = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role, client);
   if (existing) throw existingAccessUrlConflict(existing);
 
-  const entity = await entityRepo.findEntityById(entityId);
+  const entity = await entityRepo.findEntityById(entityId, client);
   if (!entity || !entity.isActive) throw ApiError.badRequest("Entidad no válida");
 
   const slug = randomAccessSlug();
@@ -71,10 +71,10 @@ export async function ensureAccessUrl({ entityId, role, createdBy }) {
     slug,
     context,
     createdBy,
-  });
+  }, client);
   if (url) return url;
 
-  const canonical = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role);
+  const canonical = await accessUrlRepo.findAccessUrlByEntityAndRole(entityId, role, client);
   if (!canonical) throw ApiError.internal("No se pudo recuperar la URL de acceso canónica");
   throw existingAccessUrlConflict(canonical);
 }

@@ -85,8 +85,8 @@ export async function deactivateByJti(jti) {
   await query(`UPDATE user_sessions SET is_active = false WHERE jti = $1`, [jti]);
 }
 
-export async function deactivateAllByUser(userId) {
-  await query(`UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND is_active = true`, [userId]);
+export async function deactivateAllByUser(userId, client) {
+  await query(`UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND is_active = true`, [userId], client);
 }
 
 export async function deactivateAllExcept(userId, keepJti) {
