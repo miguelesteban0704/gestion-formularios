@@ -2,8 +2,6 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 import * as formService from "../services/form.service.js";
-import { auditNow } from "../middleware/rbac.js";
-import { formSnapshot } from "../utils/auditTarget.js";
 
 export const getForms = asyncHandler(async (req, res) => {
   const { search, filter, visibility, includeArchived } = req.query;
@@ -82,14 +80,18 @@ export const uploadFormLogo = asyncHandler(async (req, res) => {
   const form = await formService.setFormLogo(req.params.id, req.user, {
     buffer: req.file.buffer,
     mimetype: req.file.mimetype,
-  });
+  }, { ip: req.ip, userAgent: req.headers["user-agent"] });
 
   sendSuccess(res, { message: "Logo actualizado", data: { form } });
 });
 
 // ─── DELETE /api/forms/:id/logo ──────────────────────────────────────────────
 export const deleteFormLogo = asyncHandler(async (req, res) => {
-  const form = await formService.clearFormLogo(req.params.id, req.user);
+  const form = await formService.clearFormLogo(
+    req.params.id,
+    req.user,
+    { ip: req.ip, userAgent: req.headers["user-agent"] },
+  );
   sendSuccess(res, { message: "Logo eliminado", data: { form } });
 });
 
@@ -98,20 +100,12 @@ export const deleteFormLogo = asyncHandler(async (req, res) => {
 // camino (el autosave del Builder ya no la escribe). Solo registra el evento si
 // hay cambio real.
 export const setFormVisibility = asyncHandler(async (req, res) => {
-  const { form, from, to } = await formService.setVisibility(
+  const { form } = await formService.setVisibility(
     req.params.id,
     req.user,
     req.body?.visibility,
+    { ip: req.ip, userAgent: req.headers["user-agent"] },
   );
-  if (from !== to) {
-    await auditNow(req, "form.visibility.changed", {
-      entityType: "form",
-      entityId: form._id,
-      ...formSnapshot(form),
-      from,
-      to,
-    });
-  }
   sendSuccess(res, { message: "Visibility updated", data: { form } });
 });
 
@@ -121,6 +115,7 @@ export const publishForm = asyncHandler(async (req, res) => {
     req.params.id,
     req.user,
     shouldPublish,
+    { ip: req.ip, userAgent: req.headers["user-agent"] },
   );
   sendSuccess(res, {
     message: shouldPublish ? "Form published" : "Form unpublished",
@@ -129,7 +124,10 @@ export const publishForm = asyncHandler(async (req, res) => {
 });
 
 export const duplicateForm = asyncHandler(async (req, res) => {
-  const form = await formService.duplicateForm(req.params.id, req.user);
+  const form = await formService.duplicateForm(req.params.id, req.user, {
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
   sendSuccess(res, {
     statusCode: 201,
     message: "Form duplicated",
@@ -138,7 +136,10 @@ export const duplicateForm = asyncHandler(async (req, res) => {
 });
 
 export const deleteForm = asyncHandler(async (req, res) => {
-  await formService.deleteForm(req.params.id, req.user);
+  await formService.deleteForm(req.params.id, req.user, {
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
   sendSuccess(res, { message: "Form deleted" });
 });
 

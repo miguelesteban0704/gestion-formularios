@@ -1,11 +1,14 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { ApiError } from "../utils/ApiError.js";
 import * as formRepo from "../repositories/form.repo.js";
 import * as notificationRepo from "../repositories/notification.repo.js";
+import { withTransaction } from "../config/db.js";
 import { emitPublicStatsUpdated, emitStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
 import { auditNow } from "../middleware/rbac.js";
+import { formSnapshot } from "../utils/auditTarget.js";
 
 /**
  * Control de acceso por rol (rediseño RBAC).
@@ -250,11 +253,22 @@ function restrictedEntityError(visibility) {
     : "Un formulario restringido debe pertenecer a una entidad";
 }
 
+function auditFormMutation(client, actor, action, form, details = {}, options = {}) {
+  return auditNow(
+    { user: actor, headers: {} },
+    action,
+    {
+      entityType: "form",
+      entityId: form._id,
+      ...formSnapshot(form),
+      ...details,
+    },
+    { client, ip: options.ip, userAgent: options.userAgent },
+  );
+}
+
 export async function createForm(actorOrId, payload = {}, options = {}) {
   const actor = asActor(actorOrId);
-  // Añadir ip y userAgent al actor para auditoría
-  actor.ip = options.ip;
-  actor.userAgent = options.userAgent;
 
   if (actor.role === "super_admin") {
     throw ApiError.forbidden("El super_admin no gestiona formularios");
@@ -268,22 +282,20 @@ export async function createForm(actorOrId, payload = {}, options = {}) {
   }
   const { notify = true, ...formPayload } = payload;
   const creationSource = formPayload.creationSource || "blank";
-  const form = await formRepo.createForm(actor._id, {
-    ...formPayload,
-    visibility,
-    entityId,
-  });
-  if (notify) await notificationRepo.createFormCreatedNotification(actor._id, form);
+  const form = await withTransaction(async (client) => {
+    const created = await formRepo.createForm(actor._id, {
+      ...formPayload,
+      visibility,
+      entityId,
+    }, client);
+    if (notify) await notificationRepo.createFormCreatedNotification(actor._id, created, client);
 
-  // Auditar creación de formulario
-  const action = creationSource === "template" ? "form.create_from_template" : "form.create";
-  const reqForAudit = { user: actor, headers: {} };
-  await auditNow(reqForAudit, action, {
-    entityType: "form",
-    entityId: form._id,
-    creationSource,
-    formTitle: form.title,
-  }, { ip: actor.ip, userAgent: actor.userAgent });
+    const action = creationSource === "template" ? "form.create_from_template" : "form.create";
+    await auditFormMutation(client, actor, action, created, {
+      creationSource,
+    }, options);
+    return created;
+  });
 
   emitFormStatsChanged(form);
   return form;
@@ -317,22 +329,15 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
   ) {
     throw ApiError.badRequest(restrictedEntityError(patch.visibility));
   }
-  const form = await formRepo.updateForm(formId, patch);
-
-  // Auditar actualización de formulario (autoguardado y guardado manual)
   const actor = asActor(actorOrId);
-  actor.ip = options.ip;
-  actor.userAgent = options.userAgent;
-  const reqForAudit = { user: actor, headers: {} };
-  await auditNow(reqForAudit, "form.update", {
-    entityType: "form",
-    entityId: form._id,
-    formTitle: form.title,
-  }, { ip: actor.ip, userAgent: actor.userAgent });
-
-  if (["ai", "blank"].includes(current.creationSource)) {
-    await notificationRepo.createFormCreatedNotification(current.owner, form);
-  }
+  const form = await withTransaction(async (client) => {
+    const updated = await formRepo.updateForm(formId, patch, client);
+    await auditFormMutation(client, actor, "form.update", updated, {}, options);
+    if (["ai", "blank"].includes(current.creationSource)) {
+      await notificationRepo.createFormCreatedNotification(current.owner, updated, client);
+    }
+    return updated;
+  });
   if ("isArchived" in patch || "visibility" in patch || "isFavorite" in patch) {
     emitFormStatsChanged(form);
   }
@@ -345,7 +350,7 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
  * estado anterior y el nuevo para que el controlador registre el cambio; sin
  * cambio real no escribe y `from === to`.
  */
-export async function setVisibility(formId, actorOrId, value) {
+export async function setVisibility(formId, actorOrId, value, options = {}) {
   const current = await getWritableForm(formId, actorOrId);
   const visibility = normalizeVisibility(value);
   if (RESTRICTED_VISIBILITIES.includes(visibility) && !current.entityId) {
@@ -354,9 +359,17 @@ export async function setVisibility(formId, actorOrId, value) {
   if (visibility === current.visibility) {
     return { form: current, from: current.visibility, to: visibility };
   }
-  const form = await formRepo.updateForm(formId, {
-    visibility,
-    updatedBy: asActor(actorOrId)._id,
+  const actor = asActor(actorOrId);
+  const form = await withTransaction(async (client) => {
+    const updated = await formRepo.updateForm(formId, {
+      visibility,
+      updatedBy: actor._id,
+    }, client);
+    await auditFormMutation(client, actor, "form.visibility.changed", updated, {
+      from: current.visibility,
+      to: visibility,
+    }, options);
+    return updated;
   });
   emitFormStatsChanged(form);
   return { form, from: current.visibility, to: visibility };
@@ -447,8 +460,23 @@ export function extensionFor(mimetype) {
   return safeExtension(type.slice("image/".length));
 }
 
-export async function setFormLogo(formId, actorOrId, { buffer, mimetype }) {
-  await getWritableForm(formId, actorOrId);
+function localLogoPath(formId, logoUrl) {
+  if (!logoUrl?.startsWith("/form-logos/")) return null;
+  const extension = path.extname(path.basename(logoUrl.split("?")[0]));
+  return extension ? path.join(LOGO_DIR, `${formId}${extension}`) : null;
+}
+
+async function removeLogoFileAfterCommit(filePath) {
+  if (!filePath) return;
+  try {
+    await fs.rm(filePath, { force: true });
+  } catch (error) {
+    console.error(`[form.logo] could not remove committed logo file ${filePath}`, error);
+  }
+}
+
+export async function setFormLogo(formId, actorOrId, { buffer, mimetype }, options = {}) {
+  const current = await getWritableForm(formId, actorOrId);
 
   if (!buffer || !buffer.length) {
     throw ApiError.badRequest("No se recibio ningun archivo.");
@@ -463,37 +491,74 @@ export async function setFormLogo(formId, actorOrId, { buffer, mimetype }) {
   }
 
   await fs.mkdir(LOGO_DIR, { recursive: true });
-  await fs.writeFile(path.join(LOGO_DIR, `${formId}${ext}`), buffer);
+  const filePath = path.join(LOGO_DIR, `${formId}${ext}`);
+  const tempPath = `${filePath}.${randomUUID()}.tmp`;
+  const backupPath = `${filePath}.${randomUUID()}.bak`;
+  let hasBackup = false;
+  let installed = false;
+  let updated;
 
-  // El nombre del archivo es estable (`<id>.<ext>`), asi que el navegador lo
-  // cachearia y seguiria mostrando el logo anterior tras volver a subir uno
-  // nuevo. Una query de version en la URL le da una identidad distinta a cada
-  // subida sin tocar el nombre en disco.
-  const version = Date.now();
-  return formRepo.updateFormLogo(
-    formId,
-    `/form-logos/${formId}${ext}?v=${version}`,
-    asActor(actorOrId)._id,
-  );
+  try {
+    await fs.writeFile(tempPath, buffer);
+    try {
+      await fs.rename(filePath, backupPath);
+      hasBackup = true;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await fs.rename(tempPath, filePath);
+    installed = true;
+
+    const version = Date.now();
+    const actor = asActor(actorOrId);
+    updated = await withTransaction(async (client) => {
+      const form = await formRepo.updateFormLogo(
+        formId,
+        `/form-logos/${formId}${ext}?v=${version}`,
+        actor._id,
+        client,
+      );
+      await auditFormMutation(client, actor, "form.logo.update", form, {}, options);
+      return form;
+    });
+  } catch (error) {
+    try {
+      if (installed) await fs.rm(filePath, { force: true });
+      if (hasBackup) await fs.rename(backupPath, filePath);
+      await fs.rm(tempPath, { force: true });
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "Form logo update failed and its file could not be restored",
+      );
+    }
+    throw error;
+  }
+
+  if (hasBackup) await removeLogoFileAfterCommit(backupPath);
+  const oldFilePath = localLogoPath(formId, current.settings?.logo);
+  if (oldFilePath && oldFilePath !== filePath) await removeLogoFileAfterCommit(oldFilePath);
+  return updated;
 }
 
 /** Quita el logo del formulario y borra el archivo del disco. */
-export async function clearFormLogo(formId, actorOrId) {
+export async function clearFormLogo(formId, actorOrId, options = {}) {
   const form = await getWritableForm(formId, actorOrId);
 
   const previous = form.settings?.logo || "";
-  // Solo se borra un archivo que sea nuestro: si el logo era una URL externa
-  // escrita a mano, no hay nada local que quitar.
-  if (previous.startsWith("/form-logos/")) {
-    // `path.basename` sobre la ruta guardada: así el nombre del archivo sale
-    // de lo que puso el servidor al subir, no de nada que venga del cliente.
-    const ext = path.extname(path.basename(previous.split("?")[0]));
-    await fs.rm(path.join(LOGO_DIR, `${formId}${ext}`), { force: true });
-  }
-  return formRepo.updateFormLogo(formId, "", asActor(actorOrId)._id);
+  if (!previous) return form;
+
+  const actor = asActor(actorOrId);
+  const updated = await withTransaction(async (client) => {
+    const cleared = await formRepo.updateFormLogo(formId, "", actor._id, client);
+    await auditFormMutation(client, actor, "form.logo.delete", cleared, {}, options);
+    return cleared;
+  });
+  await removeLogoFileAfterCommit(localLogoPath(formId, previous));
+  return updated;
 }
 
-export async function setPublishState(formId, actorOrId, shouldPublish) {
+export async function setPublishState(formId, actorOrId, shouldPublish, options = {}) {
   const form = await getWritableForm(formId, actorOrId);
 
   if (shouldPublish && form.questions.length === 0) {
@@ -512,35 +577,49 @@ export async function setPublishState(formId, actorOrId, shouldPublish) {
     }
   }
 
-  const updated = await formRepo.updateForm(formId, {
-    status: shouldPublish ? "published" : "draft",
-    publishedAt: shouldPublish ? new Date() : null,
-    updatedBy: asActor(actorOrId)._id,
-    ...(shouldPublish ? { questionsI18n, questions } : {}),
+  const actor = asActor(actorOrId);
+  const updated = await withTransaction(async (client) => {
+    const form = await formRepo.updateForm(formId, {
+      status: shouldPublish ? "published" : "draft",
+      publishedAt: shouldPublish ? new Date() : null,
+      updatedBy: actor._id,
+      ...(shouldPublish ? { questionsI18n, questions } : {}),
+    }, client);
+    await auditFormMutation(client, actor, "form.publish", form, {
+      published: Boolean(shouldPublish),
+      status: form.status,
+    }, options);
+    return form;
   });
   emitFormStatsChanged(updated);
   return updated;
 }
 
-export async function duplicateForm(formId, actorOrId) {
+export async function duplicateForm(formId, actorOrId, options = {}) {
   const actor = asActor(actorOrId);
   const form = await getWritableForm(formId, actor);
-  const copy = await formRepo.createForm(actor._id, {
-    title: `${form.title} (Copy)`,
-    description: form.description,
-    theme: form.theme,
-    questions: form.questions,
-    settings: form.settings,
-    status: "draft",
-    entityId: form.entityId,
-    categoryId: form.categoryId,
-    visibility: form.visibility,
+  const copy = await withTransaction(async (client) => {
+    const duplicated = await formRepo.createForm(actor._id, {
+      title: `${form.title} (Copy)`,
+      description: form.description,
+      theme: form.theme,
+      questions: form.questions,
+      settings: form.settings,
+      status: "draft",
+      entityId: form.entityId,
+      categoryId: form.categoryId,
+      visibility: form.visibility,
+    }, client);
+    await auditFormMutation(client, actor, "form.duplicate", duplicated, {
+      sourceFormId: form._id,
+    }, options);
+    return duplicated;
   });
   emitFormStatsChanged(copy);
   return copy;
 }
 
-export async function deleteForm(formId, actorOrId) {
+export async function deleteForm(formId, actorOrId, options = {}) {
   const actor = asActor(actorOrId);
   const current = await formRepo.findFormById(formId);
   if (!current) throw ApiError.notFound("Form not found");
@@ -552,7 +631,10 @@ export async function deleteForm(formId, actorOrId) {
   if (!canDeleteForm(actor, current)) {
     throw ApiError.forbidden("Solo el autor del formulario puede eliminarlo");
   }
-  await formRepo.deleteForm(formId);
+  await withTransaction(async (client) => {
+    await formRepo.deleteForm(formId, client);
+    await auditFormMutation(client, actor, "form.delete", current, {}, options);
+  });
   emitFormStatsChanged(current);
 }
 

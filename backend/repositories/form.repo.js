@@ -45,7 +45,7 @@ export function mapForm(row) {
   };
 }
 
-export async function createForm(owner, payload = {}) {
+export async function createForm(owner, payload = {}, client) {
   const settings = { ...defaultSettings(), ...(payload.settings || {}) };
   const { rows } = await query(
     `INSERT INTO forms (owner, title, description, theme, status, slug, questions, settings, published_at, creation_source, entity_id, category_id, visibility)
@@ -67,12 +67,13 @@ export async function createForm(owner, payload = {}) {
         ? payload.visibility
         : "public",
     ],
+    client,
   );
   return mapForm(rows[0]);
 }
 
-export async function findFormById(id) {
-  const { rows } = await query(`SELECT * FROM forms WHERE id = $1`, [id]);
+export async function findFormById(id, client) {
+  const { rows } = await query(`SELECT * FROM forms WHERE id = $1`, [id], client);
   return mapForm(rows[0]);
 }
 
@@ -137,7 +138,7 @@ export async function listPublicForms(owner, { search = "" } = {}) {
 }
 
 
-export async function updateForm(id, updates) {
+export async function updateForm(id, updates, client) {
   const sets = [];
   const params = [id];
   const map = {
@@ -167,12 +168,13 @@ export async function updateForm(id, updates) {
     }
   }
 
-  if (!sets.length) return findFormById(id);
+  if (!sets.length) return findFormById(id, client);
   sets.push("updated_at = now()");
 
   const { rows } = await query(
     `UPDATE forms SET ${sets.join(", ")} WHERE id = $1 RETURNING *`,
     params,
+    client,
   );
   return mapForm(rows[0]);
 }
@@ -186,7 +188,7 @@ export async function updateForm(id, updates) {
  * el usuario todavía no había guardado. Aquí solo se toca una clave y el resto
  * del documento se conserva tal cual.
  */
-export async function updateFormLogo(id, logoUrl, updatedBy = null) {
+export async function updateFormLogo(id, logoUrl, updatedBy = null, client) {
   const { rows } = await query(
     `UPDATE forms
         SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{logo}', $2::jsonb, true),
@@ -195,6 +197,7 @@ export async function updateFormLogo(id, logoUrl, updatedBy = null) {
       WHERE id = $1
       RETURNING *`,
     [id, JSON.stringify(logoUrl ?? ""), updatedBy],
+    client,
   );
   return mapForm(rows[0]);
 }
@@ -231,8 +234,8 @@ export async function setCounters(id, { views, responseCount }) {
   );
 }
 
-export async function deleteForm(id) {
-  await query(`DELETE FROM forms WHERE id = $1`, [id]);
+export async function deleteForm(id, client) {
+  await query(`DELETE FROM forms WHERE id = $1`, [id], client);
 }
 
 /**
