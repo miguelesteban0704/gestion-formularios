@@ -84,8 +84,7 @@ export async function auditNow(req, action, details = {}, options = {}) {
   const userAgent = options.userAgent || clientInfo(req).userAgent;
   // Usar timestamp del cliente si viene en header, si no, fecha del servidor
   const clientTimestamp = req.headers["x-client-timestamp"] || null;
-  try {
-    await writeAudit({
+  const auditInput = {
       actorId: req.user?._id || null,
       actorRole: req.user?.role || null,
       action,
@@ -95,6 +94,11 @@ export async function auditNow(req, action, details = {}, options = {}) {
       userAgent,
       details,
       clientTimestamp,
-    });
+    };
+  if (options.client) {
+    return writeAudit(auditInput, { client: options.client });
+  }
+  try {
+    return await writeAudit(auditInput);
   } catch {}
 }

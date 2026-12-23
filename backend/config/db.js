@@ -13,9 +13,17 @@ export const pool = new Pool({
   connectionString: env.databaseUrl,
 });
 
-export async function query(text, params = []) {
-  const result = await pool.query(text, params);
+export async function query(text, params = [], client = pool) {
+  const result = await client.query(text, params);
   return { rows: result.rows };
+}
+
+const afterCommitCallbacks = new WeakMap();
+
+export function afterCommit(client, callback) {
+  const callbacks = afterCommitCallbacks.get(client);
+  if (!callbacks) throw new Error("No active transaction for post-commit callback");
+  callbacks.push(callback);
 }
 
 /**
@@ -27,15 +35,30 @@ export async function query(text, params = []) {
  */
 export async function withTransaction(fn) {
   const client = await pool.connect();
+  let transactionStarted = false;
   try {
     await client.query("BEGIN");
+    transactionStarted = true;
+    afterCommitCallbacks.set(client, []);
     const value = await fn(client);
     await client.query("COMMIT");
+    const callbacks = afterCommitCallbacks.get(client) || [];
+    afterCommitCallbacks.delete(client);
+    for (const callback of callbacks) {
+      try {
+        callback();
+      } catch (err) {
+        console.error("Post-commit callback failed", err);
+      }
+    }
     return value;
   } catch (err) {
-    try {
-      await client.query("ROLLBACK");
-    } catch {}
+    afterCommitCallbacks.delete(client);
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {}
+    }
     throw err;
   } finally {
     client.release();
@@ -290,6 +313,25 @@ async function migrate() {
       details     jsonb NOT NULL DEFAULT '{}'::jsonb,
       created_at  timestamptz NOT NULL DEFAULT now()
     );
+  `);
+  await query(`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS audit_log_id uuid;`);
+  await query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'notifications_audit_log_id_fkey'
+          AND conrelid = 'notifications'::regclass
+      ) THEN
+        ALTER TABLE notifications
+          ADD CONSTRAINT notifications_audit_log_id_fkey
+          FOREIGN KEY (audit_log_id) REFERENCES audit_logs(id) ON DELETE CASCADE;
+      END IF;
+    END $$;
+  `);
+  await query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_user_audit_log
+      ON notifications(user_id, audit_log_id);
   `);
   await query(`CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs(actor_id, created_at DESC);`);
   await query(`CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);`);

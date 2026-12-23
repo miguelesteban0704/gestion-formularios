@@ -1,7 +1,10 @@
-import { query } from "../config/db.js";
+import { afterCommit, query } from "../config/db.js";
 import { buildAuditWhere } from "../utils/auditFilter.js";
 import { broadcastAudit } from "../services/realtimeStats.js";
 import { applyTargetSnapshot, snapshotFromRow } from "../utils/auditTarget.js";
+import { sanitizeAuditDetails } from "../utils/auditDetails.js";
+import { shouldNotifyEntityAdminAction } from "../utils/auditNotificationPolicy.js";
+import * as notificationRepo from "./notification.repo.js";
 
 /**
  * Nombre legible del objeto afectado (usuario/entidad/formulario/…) para
@@ -32,11 +35,11 @@ const SNAPSHOT_QUERIES = {
                WHERE u.id = ANY($1::uuid[])`,
 };
 
-async function fetchTargetSnapshots(entityType, entityIds) {
+async function fetchTargetSnapshots(entityType, entityIds, client) {
   const sql = SNAPSHOT_QUERIES[entityType];
   const ids = [...new Set((entityIds || []).filter(Boolean).map(String))];
   if (!sql || !ids.length) return new Map();
-  const { rows } = await query(sql, [ids]);
+  const { rows } = await query(sql, [ids], client);
   const byId = new Map();
   for (const row of rows) {
     byId.set(String(row.id), snapshotFromRow(entityType, row));
@@ -44,11 +47,11 @@ async function fetchTargetSnapshots(entityType, entityIds) {
   return byId;
 }
 
-async function enrichDetails(entityType, entityId, details) {
+async function enrichDetails(entityType, entityId, details, client) {
   const base = details || {};
   if (!entityType || !entityId || !SNAPSHOT_QUERIES[entityType]) return base;
   try {
-    const byId = await fetchTargetSnapshots(entityType, [entityId]);
+    const byId = await fetchTargetSnapshots(entityType, [entityId], client);
     return applyTargetSnapshot(base, byId.get(String(entityId)) || null);
   } catch {
     return base;
@@ -78,12 +81,17 @@ async function enrichLogDetails(logs) {
   });
 }
 
-export async function writeAudit({ actorId, actorRole, action, entityType, entityId, ip, userAgent, details, clientTimestamp }) {
+export async function writeAudit(
+  { actorId, actorRole, action, entityType, entityId, ip, userAgent, details, clientTimestamp },
+  { client } = {},
+) {
   const createdAt = clientTimestamp ? new Date(clientTimestamp) : new Date();
   // Nombre/correo del objeto afectado junto al ID (ver cabecera del módulo):
   // lo que falte y la fila aún exista se resuelve ahora; lo borrado ya trae
   // su snapshot del controlador y no se toca.
-  const enrichedDetails = await enrichDetails(entityType, entityId, details);
+  const enrichedDetails = sanitizeAuditDetails(
+    await enrichDetails(entityType, entityId, sanitizeAuditDetails(details || {}), client),
+  );
   const { rows } = await query(
     `INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, ip, user_agent, details, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) RETURNING id`,
@@ -98,6 +106,7 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
       JSON.stringify(enrichedDetails || {}),
       createdAt,
     ],
+    client,
   );
 
   // Mismo enriquecimiento que el listado (`actor_name`/`actor_email` del JOIN
@@ -109,7 +118,7 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
   let actorEmail = null;
   if (actorId) {
     try {
-      const { rows: actors } = await query("SELECT name, email FROM users WHERE id = $1", [actorId]);
+      const { rows: actors } = await query("SELECT name, email FROM users WHERE id = $1", [actorId], client);
       actorName = actors[0]?.name ?? null;
       actorEmail = actors[0]?.email ?? null;
     } catch {}
@@ -132,9 +141,16 @@ export async function writeAudit({ actorId, actorRole, action, entityType, entit
     details: enrichedDetails || {},
     createdAt: createdAt.toISOString(),
   };
-  try {
-    broadcastAudit(log);
-  } catch {}
+  if (shouldNotifyEntityAdminAction(actorRole, action)) {
+    await notificationRepo.createAuditNotifications({ auditLogId: log._id, client });
+  }
+  if (client) afterCommit(client, () => broadcastAudit(log));
+  else {
+    try {
+      broadcastAudit(log);
+    } catch {}
+  }
+  return log;
 }
 
 export async function listAuditLogs({ actorId = "", action = "", group = "", limit = 50, offset = 0 } = {}) {
@@ -163,7 +179,7 @@ export async function listAuditLogs({ actorId = "", action = "", group = "", lim
     entityId: r.entity_id,
     ip: r.ip,
     userAgent: r.user_agent,
-    details: r.details || {},
+    details: sanitizeAuditDetails(r.details || {}),
     createdAt: r.created_at,
   }));
   // Registros antiguos sin snapshot: si el objeto aún existe, se le pone el

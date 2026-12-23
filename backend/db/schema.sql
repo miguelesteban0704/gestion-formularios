@@ -239,6 +239,7 @@ CREATE TABLE notifications (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   form_id     uuid UNIQUE REFERENCES forms(id) ON DELETE CASCADE,
+  audit_log_id uuid REFERENCES audit_logs(id) ON DELETE CASCADE,
   type        text NOT NULL,
   source      text NOT NULL,
   title       text NOT NULL,
@@ -267,6 +268,8 @@ CREATE INDEX IF NOT EXISTS idx_forms_entity           ON forms(entity_id, status
 CREATE INDEX IF NOT EXISTS idx_forms_visibility       ON forms(visibility, status);
 CREATE INDEX IF NOT EXISTS idx_responses_form         ON responses(form, submitted_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user     ON notifications(user_id, is_read, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_user_audit_log
+  ON notifications(user_id, audit_log_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user     ON user_sessions(user_id, is_active, last_active DESC);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_jti      ON user_sessions(jti);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_expiry   ON user_sessions(absolute_expires_at);
