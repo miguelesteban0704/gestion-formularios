@@ -2,6 +2,12 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+### 2026-12-23 — Auditoría: abrir desde la campana el registro exacto
+
+**Cambio:** nuevo `GET /api/admin/audit/:id`, exclusivo de `super_admin`, devuelve el registro saneado. Las notificaciones de auditoría muestran la acción y el objetivo localizados y abren la Bitácora con `?logId=…`; el detalle se carga aparte de los filtros, se cierra limpiando el parámetro y un registro borrado muestra un aviso localizado. Se conservan los destinos de las notificaciones de formularios. Sin cambios de esquema; reiniciar backend y recargar frontend al desplegar.
+
+**Verificación:** backend focalizado 16/16 · frontend focalizado 13/13 · `typecheck` 0 · lint focalizado exit 0 (avisos de hooks) · `git diff --check` OK. Lint global bloqueado por el error de sintaxis preexistente `src/components/admin/AccessUrls.jsx:364`; build bloqueado porque `src/pages/admin/AccessUrls.jsx` importa `./usermodal.css`, que existe en `src/components/admin/`. No se alteraron esos cambios ajenos.
+
 ## Registro de cambios — 2026-12-22
 
 ### Cierre de sesión: tarjeta visible al menos 2 s y sin loader duplicado

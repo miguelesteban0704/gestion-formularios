@@ -70,6 +70,7 @@ import {
 import { useRealtimeAudit } from "../../hooks/useRealtimeAudit.js";
 import { StatusModal } from "../../components/ui/Modal.tsx";
 import { BlackTip } from "../../components/ui/BlackTip.jsx";
+import { useSearchParams } from "react-router-dom";
 
 /* Los Prefijos agrupan la bitácora en lecturas de usuario y no son un adorno:
    "user." son cuentas, "entity." el catálogo de entidades, "access_url." los
@@ -1244,6 +1245,8 @@ function PurgeButton({ purging, onPurge, label, rt }) {
 
 export default function Audit() {
   const rt = useRoleT();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const logId = searchParams.get("logId");
   const [logs, setLogs] = useState([]);
   const [group, setGroup] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1252,8 +1255,17 @@ export default function Audit() {
   const [query, setQuery] = useState("");
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [detailLog, setDetailLog] = useState(null);
+  const [directAuditDetail, setDirectAuditDetail] = useState(null);
 
   const [allLogs, setAllLogs] = useState([]);
+  const currentDirectAuditDetail = logId && directAuditDetail?.id === logId
+    ? directAuditDetail
+    : null;
+  const selectedDetailLog = logId
+    ? (currentDirectAuditDetail?.status === "loaded" ? currentDirectAuditDetail.log : null)
+    : detailLog;
+  const detailLoading = Boolean(logId && !currentDirectAuditDetail);
+  const detailUnavailable = currentDirectAuditDetail?.status === "unavailable";
 
   // Estados para retención de bitácora y purga manual
   const [auditRetentionStatus, setAuditRetentionStatus] = useState(null);
@@ -1313,6 +1325,39 @@ export default function Audit() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!logId) return undefined;
+
+    let active = true;
+    adminApi.auditLog(logId)
+      .then((log) => {
+        if (!active) return;
+        if (String(log?._id || "") !== logId) {
+          setDirectAuditDetail({ id: logId, status: "unavailable" });
+          return;
+        }
+        setDirectAuditDetail({ id: logId, status: "loaded", log });
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error?.response?.status === 404) {
+          setDirectAuditDetail({ id: logId, status: "unavailable" });
+        } else {
+          notifyError(error);
+          setDirectAuditDetail({ id: logId, status: "error" });
+        }
+      });
+    return () => { active = false; };
+  }, [logId]);
+
+  const closeDetail = useCallback(() => {
+    setDetailLog(null);
+    if (!searchParams.has("logId")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("logId");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Purga manual
   const handleManualPurge = async () => {
@@ -1518,6 +1563,15 @@ export default function Audit() {
               : rt("auditLogCount", logs.length)}
         </SummaryBar>
 
+        {detailLoading && (
+          <p role="status" className="mt-4 text-sm text-muted">{rt("auditLoading")}</p>
+        )}
+        {detailUnavailable && (
+          <p role="status" className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+            {rt("auditDetailUnavailable")}
+          </p>
+        )}
+
         <ListSection
           title={rt("auditListTitle")}
           countText={String(filteredLogs.length)}
@@ -1582,8 +1636,8 @@ export default function Audit() {
         }}
       />
 
-      {detailLog && (
-        <AuditDetailModal log={detailLog} rt={rt} onClose={() => setDetailLog(null)} />
+      {selectedDetailLog && (
+        <AuditDetailModal log={selectedDetailLog} rt={rt} onClose={closeDetail} />
       )}
 
       {/* Modal de resumen periódico de auto-purga (cada 60 días) */}
@@ -1627,7 +1681,7 @@ export default function Audit() {
  */
 function AuditRow({ log, index, density, onOpenDetail, rt }) {
   const shortId = `#${String(log._id ?? index).slice(0, 6).toUpperCase()}`;
-  const formatted = formatAction(log.action, rt);
+  const formatted = formatAction(log.action, rt, log.details);
   const actor = formatActor(log, rt);
   const ipLabel = formatIP(log.ip, rt);
 

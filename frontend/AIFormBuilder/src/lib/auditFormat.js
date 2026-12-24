@@ -27,6 +27,10 @@ const USER_ACTIONS = {
   "form.delete": { verb: "auditVerbDelete", object: "auditObjectForm", article: "auditArticleForm", tone: "rose", icon: "FileText" },
   "form.create_from_template": { verb: "auditVerbCreate", object: "auditObjectFormFromTemplate", article: "auditArticleForm", tone: "green", icon: "FileText" },
   "form.visibility.changed": { verb: "auditVerbChange", object: "auditObjectFormVisibility", article: "auditArticleFormVisibility", tone: "brand", icon: "Eye" },
+  "form.publish": { verb: "auditVerbPublish", object: "auditObjectForm", article: "auditArticleForm", tone: "brand", icon: "FileText" },
+  "form.duplicate": { verb: "auditVerbDuplicate", object: "auditObjectForm", article: "auditArticleForm", tone: "green", icon: "FileText" },
+  "form.logo.update": { verb: "auditVerbUpdate", object: "auditObjectForm", article: "auditArticleForm", tone: "amber", icon: "FileText" },
+  "form.logo.delete": { verb: "auditVerbDelete", object: "auditObjectForm", article: "auditArticleForm", tone: "rose", icon: "FileText" },
 
   // Categorías
   "category.create": { verb: "auditVerbCreate", object: "auditObjectCategory", article: "auditArticleCategory", tone: "green", icon: "FolderPlus" },
@@ -72,13 +76,13 @@ export function isSystemAction(action) {
  * Transforma un código de acción en una etiqueta humana para acciones de usuario.
  * Devuelve { label, verb, object, article, tone, icon, code }.
  */
-export function formatAction(action, rt) {
+export function formatAction(action, rt, details = {}) {
   const a = String(action || "");
   const exact = USER_ACTIONS[a];
   if (exact) {
     const formatted = {
       ...exact,
-      verb: rt(exact.verb),
+      verb: rt(a === "form.publish" && details.published === false ? "auditVerbUnpublish" : exact.verb),
       object: rt(exact.object),
       article: rt(exact.article),
       code: a,
@@ -247,7 +251,7 @@ export function getAuditTarget(log = {}, rt) {
 export function formatDetail(log, rt) {
   const details = log?.details || {};
   const action = String(log?.action || "");
-  const formatted = formatAction(action, rt);
+  const formatted = formatAction(action, rt, details);
   const family = String(log?.entityType || action.split(".")[0] || "");
   const articleKey = ENTITY_TYPE_ARTICLES[family];
   const article = articleKey ? rt(articleKey) : formatted.article;
@@ -271,4 +275,20 @@ export function formatDetail(log, rt) {
 
   const raw = Object.keys(details).length ? JSON.stringify(details, null, 2) : null;
   return { summary, raw };
+}
+
+export function formatAuditNotification(notification, rt) {
+  const log = notification?.auditLog;
+  if (
+    !notification?.auditLogId ||
+    !log?._id ||
+    String(log._id) !== String(notification.auditLogId)
+  ) {
+    return null;
+  }
+  const target = getAuditTarget(log, rt);
+  return {
+    title: formatDetail(log, rt).summary,
+    description: target.secondary || "",
+  };
 }

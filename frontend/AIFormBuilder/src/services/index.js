@@ -166,6 +166,7 @@ export const adminApi = {
   toggleAccessUrl: (id, isActive) => api.patch(`/admin/access-urls/${id}`, { isActive }).then((r) => r.data.data.url),
   regenerateAccessUrl: (id) => api.post(`/admin/access-urls/${id}/regenerate`).then((r) => r.data.data.url),
   audit: (params) => api.get("/admin/audit", { params }).then((r) => r.data.data),
+  auditLog: (id) => api.get(`/admin/audit/${id}`).then((r) => r.data.data.log),
   auditRetention: () => api.get("/admin/audit/retention").then((r) => r.data.data),
   auditRetentionPurge: () => api.post("/admin/audit/retention/purge").then((r) => r.data.data),
   publicForms: (params) => api.get("/admin/public-forms", { params }).then((r) => r.data.data),

@@ -1,5 +1,11 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-23 — Campana de notificaciones: abrir la entrada exacta de la Bitácora
+
+Las notificaciones con `auditLogId` presentan acción/objetivo en el idioma activo y llevan a `Auditoría?logId=…`; el detalle se consulta por ID aunque no esté en la lista filtrada, y cerrar limpia la URL. El endpoint protegido de superadmin devuelve el registro normalizado y saneado; si ya no existe, la página lo indica. Los destinos existentes de notificaciones de formularios no cambian.
+
+**Verificación:** backend focalizado 16/16 · frontend focalizado 13/13 · `typecheck` 0 · lint focalizado exit 0 (avisos de hooks) · `git diff --check` OK. Lint global bloqueado por `src/components/admin/AccessUrls.jsx:364` (error de sintaxis en archivo local ajeno); build bloqueado porque `src/pages/admin/AccessUrls.jsx` importa `./usermodal.css`, que existe en `src/components/admin/`. Requiere reiniciar backend y recargar frontend al desplegar.
+
 ### 2026-12-22 — Cierre de sesión: card visible al menos 2 s y sin loader duplicado
 
 **Reporte:** el card «Signing you out… / Cerrando sesión…» desaparecía demasiado rápido; en los gestores de entidad y formularios también se veía el loader de ruta con el círculo.

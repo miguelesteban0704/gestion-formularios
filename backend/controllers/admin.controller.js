@@ -389,6 +389,12 @@ export const listAudit = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: { logs, count: logs.length } });
 });
 
+export const getAuditLogById = asyncHandler(async (req, res) => {
+  const log = await auditRepo.getAuditLogById(req.params.id);
+  if (!log) throw ApiError.notFound("Audit log not found");
+  sendSuccess(res, { data: { log } });
+});
+
 // ── Formularios publicados (solo lectura; público y privado) ────────────────
 function publicSummary(forms, entityName, visibility = "") {
   const n = forms.length;

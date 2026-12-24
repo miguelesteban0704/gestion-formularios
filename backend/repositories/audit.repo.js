@@ -187,3 +187,31 @@ export async function listAuditLogs({ actorId = "", action = "", group = "", lim
   // conserva el ID hasta que los nuevos DELETE traigan el snapshot).
   return enrichLogDetails(logs);
 }
+
+export async function getAuditLogById(id) {
+  const { rows } = await query(
+    `SELECT l.*, u.name AS actor_name, u.email AS actor_email
+     FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_id
+     WHERE l.id = $1
+     LIMIT 1`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return null;
+
+  const [log] = await enrichLogDetails([{
+    _id: row.id,
+    actorId: row.actor_id,
+    actorName: row.actor_name,
+    actorEmail: row.actor_email,
+    actorRole: row.actor_role,
+    action: row.action,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    ip: row.ip,
+    userAgent: row.user_agent,
+    details: sanitizeAuditDetails(row.details || {}),
+    createdAt: row.created_at,
+  }]);
+  return log;
+}

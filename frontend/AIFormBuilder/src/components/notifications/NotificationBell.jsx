@@ -4,7 +4,9 @@ import { notificationApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 import { cn } from "../../lib/utils.js";
-import { builderPath, siteBuilderPath } from "../../lib/routes.js";
+import { buildPanelPath, builderPath, siteBuilderPath } from "../../lib/routes.js";
+import { useRoleT } from "../../lib/roleI18n.js";
+import { formatAuditNotification } from "../../lib/auditFormat.js";
 import { isGuest } from "../../lib/roles.js";
 import "./NotificationBell.css";
 
@@ -71,6 +73,7 @@ function EmptyArt() {
 export function NotificationBell() {
   const { isAuthenticated, user } = useAuth();
   const { t, language } = useLanguage();
+  const rt = useRoleT();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("all"); // "all" | "unread"
   const [ringing, setRinging] = useState(false);
@@ -178,6 +181,11 @@ export function NotificationBell() {
       setNotifications((items) => items.map((item) => item.id === notification.id ? { ...item, isRead: true } : item));
       setUnreadCount((count) => Math.max(0, count - 1));
     }
+    if (notification.auditLogId) {
+      const search = `?logId=${encodeURIComponent(notification.auditLogId)}`;
+      window.location.assign(buildPanelPath("auditoria", language, {}, search, user?.entity?.code));
+      return;
+    }
     if (notification.formId) {
       window.location.assign(enElSitio ? siteBuilderPath(notification.formId) : builderPath(language, notification.formId, {}, user?.entity?.code));
     }
@@ -282,6 +290,7 @@ export function NotificationBell() {
                   <ul className="nb-ul">
                     {group.items.map((notification) => {
                       const i = rowIndex++;
+                      const auditText = formatAuditNotification(notification, rt);
                       return (
                         <li key={notification.id}>
                           <button
@@ -296,8 +305,8 @@ export function NotificationBell() {
                               <FilePlus2 strokeWidth={2} />
                             </span>
                             <span className="nb-body">
-                              <span className="nb-title">{notification.title}</span>
-                              <span className="nb-desc">{notification.description}</span>
+                              <span className="nb-title">{auditText?.title || notification.title}</span>
+                              <span className="nb-desc">{auditText?.description || notification.description}</span>
                               <span className="nb-meta">
                                 <Clock3 strokeWidth={2.2} aria-hidden="true" />
                                 <time dateTime={isoOf(notification.createdAt)} title={isoOf(notification.createdAt) ? formatNotificationDate(notification.createdAt, language) : undefined}>

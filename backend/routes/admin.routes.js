@@ -40,6 +40,7 @@ router.get("/audit", requireRole("super_admin"), admin.listAudit);
 // Retención de bitácora (solo super_admin)
 router.get("/audit/retention", requireRole("super_admin"), getRetentionStatusHandler);
 router.post("/audit/retention/purge", requireRole("super_admin"), runManualPurgeHandler);
+router.get("/audit/:id", requireRole("super_admin"), admin.getAuditLogById);
 
 // Públicos en solo lectura: super_admin (nunca privados).
 router.get("/public-forms", requireRole("super_admin"), admin.listPublicAdmin);
