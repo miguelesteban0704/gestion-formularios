@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -7,6 +7,8 @@ const saveModuleUrl = new URL("../src/lib/builderManualSave.js", import.meta.url
 const saveModule = existsSync(fileURLToPath(saveModuleUrl))
   ? await import(saveModuleUrl.href)
   : null;
+const builderSource = readFileSync(new URL("../src/pages/Builder.jsx", import.meta.url), "utf8");
+const mainSource = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 
 function getSaveModule() {
   assert.ok(saveModule, "builder manual-save behavior is implemented");
@@ -151,6 +153,83 @@ test("leaving saves first or discards without an implicit save", async () => {
     true,
   );
   assert.deepEqual(discardedEvents, ["navigate"]);
+});
+
+test("browser history navigation is held for the same Save/Discard choice", () => {
+  const { initializeBuilderPopstateGuard, installBuilderPopstateGuard } = getSaveModule();
+  assert.equal(typeof initializeBuilderPopstateGuard, "function");
+  assert.equal(typeof installBuilderPopstateGuard, "function");
+
+  const currentEntry = { usr: { origin: "dashboard" }, key: "builder", idx: 4 };
+  const listeners = new Map();
+  const pushes = [];
+  const requests = [];
+  const routerNavigations = [];
+  const windowTarget = {
+    location: {
+      pathname: "/panel-gestion/formularios",
+      search: "?tab=drafts",
+      hash: "#top",
+    },
+    history: {
+      state: currentEntry,
+      pushState(state, _title, url) {
+        pushes.push({ state, url });
+        this.state = state;
+      },
+    },
+    addEventListener(type, listener, capture) {
+      const typeListeners = listeners.get(type) ?? [];
+      typeListeners.push({ listener, capture });
+      listeners.set(type, typeListeners);
+    },
+    removeEventListener(type, listener, capture) {
+      const remaining = (listeners.get(type) ?? []).filter(
+        (entry) => entry.listener !== listener || entry.capture !== capture,
+      );
+      if (remaining.length) listeners.set(type, remaining);
+      else listeners.delete(type);
+    },
+  };
+  const removeInitializer = initializeBuilderPopstateGuard(windowTarget);
+  const routerListener = () => routerNavigations.push("route");
+  windowTarget.addEventListener("popstate", routerListener, false);
+  const removeGuard = installBuilderPopstateGuard({
+    windowTarget,
+    currentUrl: "/constructor/form-9?ai=1",
+    onNavigateRequest: (destination, state) => requests.push({ destination, state }),
+  });
+
+  const destinationState = { from: "forms-dashboard" };
+  windowTarget.location = { pathname: "/panel-gestion", search: "", hash: "" };
+  let stopped = false;
+  const event = {
+    state: { usr: destinationState, key: "dashboard", idx: 3 },
+    stopImmediatePropagation() {
+      stopped = true;
+    },
+  };
+  for (const { listener } of listeners.get("popstate")) {
+    listener(event);
+    if (stopped) break;
+  }
+
+  assert.equal(stopped, true);
+  assert.deepEqual(routerNavigations, []);
+  assert.deepEqual(pushes, [{ state: currentEntry, url: "/constructor/form-9?ai=1" }]);
+  assert.deepEqual(requests, [{
+    destination: "/panel-gestion",
+    state: destinationState,
+  }]);
+  assert.equal(listeners.get("popstate")[0].capture, true);
+  removeGuard();
+  assert.equal(listeners.get("popstate").length, 2);
+  removeInitializer();
+  assert.deepEqual(listeners.get("popstate"), [{ listener: routerListener, capture: false }]);
+  assert.match(builderSource, /installBuilderPopstateGuard/);
+  assert.match(builderSource, /onNavigateRequest:\s*requestLeave/);
+  assert.match(builderSource, /useLayoutEffect\(\(\) => \{[\s\S]*installBuilderPopstateGuard/);
+  assert.match(mainSource, /initializeBuilderPopstateGuard\(window\)/);
 });
 
 test("publishing waits for pending edits to save and skips publish on save failure", async () => {

@@ -13,6 +13,7 @@ import { AlertDialog } from "./components/ui/AlertDialog.tsx";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import { ThemeProvider } from "./contexts/ThemeContext.jsx";
 import { LanguageProvider } from "./contexts/LanguageContext.jsx";
+import { initializeBuilderPopstateGuard } from "./lib/builderManualSave.js";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,6 +24,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+initializeBuilderPopstateGuard(window);
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

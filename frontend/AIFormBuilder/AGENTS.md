@@ -1,5 +1,13 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-23 — Builder: Atrás/Adelante no descarta cambios silenciosamente
+
+**Causa raíz:** el `popstate` del `BrowserRouter` podía ejecutarse antes que el guard asociado al builder y cambiar la ruta antes de pedir confirmación.
+
+**Cambio (solo frontend):** `src/main.jsx` registra un interceptor global antes de montar el router; `Builder.jsx` activa su callback en `useLayoutEffect` solo mientras hay cambios pendientes. El destino y el `location.state` se conservan para las opciones existentes Guardar/Descartar/Cancelar.
+
+**Verificación:** RED→GREEN · regresiones focalizadas 18/18 · prueba en navegador con `BrowserRouter` real para Atrás/Adelante, Cancelar, Guardar y Descartar · `npm run typecheck` 0 · lint enfocado sin errores (warning preexistente de `Sparkles`). Suite frontend completa 365/391; los 26 fallos pertenecen a otras áreas del workspace.
+
 ### 2026-12-23 — Campana de notificaciones: abrir la entrada exacta de la Bitácora
 
 Las notificaciones con `auditLogId` presentan acción/objetivo en el idioma activo y llevan a `Auditoría?logId=…`; el detalle se consulta por ID aunque no esté en la lista filtrada, y cerrar limpia la URL. El endpoint protegido de superadmin devuelve el registro normalizado y saneado; si ya no existe, la página lo indica. Los destinos existentes de notificaciones de formularios no cambian.

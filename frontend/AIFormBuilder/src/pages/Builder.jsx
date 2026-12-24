@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -36,6 +36,7 @@ import { cn } from "../lib/utils.js";
 import { useAutoGrow } from "../lib/useAutoGrow.js";
 import {
   createBuilderSaveController,
+  installBuilderPopstateGuard,
   publishBuilderDraft,
   resolveBuilderExit,
 } from "../lib/builderManualSave.js";
@@ -202,13 +203,14 @@ export default function Builder() {
     if (await saveForm()) toast.success(t("changesSaved"));
   };
 
-  const requestLeave = useCallback((destination) => {
+  const requestLeave = useCallback((destination, state) => {
+    const options = state === undefined ? undefined : { state };
     if (saveController.hasChanges()) {
-      pendingNavigationRef.current = destination;
+      pendingNavigationRef.current = { destination, options };
       setLeaveConfirmationOpen(true);
       return;
     }
-    navigate(destination);
+    navigate(destination, options);
   }, [navigate, saveController]);
 
   const closeLeaveConfirmation = () => {
@@ -219,14 +221,14 @@ export default function Builder() {
 
   const handleLeaveChoice = async (choice) => {
     if (leavingWithSave) return;
-    const destination = pendingNavigationRef.current;
-    if (!destination) return;
+    const pendingNavigation = pendingNavigationRef.current;
+    if (!pendingNavigation) return;
     setLeavingWithSave(choice === "save");
     try {
       const left = await resolveBuilderExit({
         choice,
         save: saveForm,
-        navigate: () => navigate(destination),
+        navigate: () => navigate(pendingNavigation.destination, pendingNavigation.options),
       });
       if (left) {
         pendingNavigationRef.current = null;
@@ -248,6 +250,16 @@ export default function Builder() {
     window.addEventListener("beforeunload", warnBeforeUnload);
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [saveController, saveState]);
+
+  useLayoutEffect(() => {
+    if (!saveController.hasChanges()) return undefined;
+    const currentUrl = `${location.pathname}${location.search}${location.hash}`;
+    return installBuilderPopstateGuard({
+      windowTarget: window,
+      currentUrl,
+      onNavigateRequest: requestLeave,
+    });
+  }, [location.hash, location.pathname, location.search, requestLeave, saveController, saveState]);
 
   /* El chevron de expandir colapsa el abierto y expande el suyo; se estabiliza
      con `useCallback` (y recibe el `id`) para no crear una función nueva por

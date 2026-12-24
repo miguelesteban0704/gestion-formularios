@@ -1,4 +1,5 @@
 const SAVE_FIELDS = ["title", "description", "theme", "questions", "settings"];
+const popstateManagers = new WeakMap();
 
 export function createBuilderSaveController({ update, onStateChange }) {
   let draftRevision = 0;
@@ -71,4 +72,49 @@ export async function publishBuilderDraft({ hasChanges, save, publish }) {
   if (hasChanges() && !(await save())) return false;
   await publish();
   return true;
+}
+
+export function installBuilderPopstateGuard({
+  windowTarget,
+  currentUrl,
+  onNavigateRequest,
+}) {
+  let manager = popstateManagers.get(windowTarget);
+  if (!manager) {
+    initializeBuilderPopstateGuard(windowTarget);
+    manager = popstateManagers.get(windowTarget);
+  }
+
+  const guard = {
+    currentHistoryState: windowTarget.history.state,
+    currentUrl,
+    onNavigateRequest,
+  };
+  manager.activeGuard = guard;
+
+  return () => {
+    if (manager.activeGuard === guard) manager.activeGuard = null;
+  };
+}
+
+export function initializeBuilderPopstateGuard(windowTarget) {
+  if (popstateManagers.has(windowTarget)) return () => {};
+
+  const manager = { activeGuard: null };
+  const handlePopState = (event) => {
+    const guard = manager.activeGuard;
+    if (!guard) return;
+    event.stopImmediatePropagation();
+    const { pathname, search, hash } = windowTarget.location;
+    const destination = `${pathname}${search}${hash}`;
+    windowTarget.history.pushState(guard.currentHistoryState, "", guard.currentUrl);
+    guard.onNavigateRequest(destination, event.state?.usr);
+  };
+
+  windowTarget.addEventListener("popstate", handlePopState, true);
+  popstateManagers.set(windowTarget, manager);
+  return () => {
+    windowTarget.removeEventListener("popstate", handlePopState, true);
+    popstateManagers.delete(windowTarget);
+  };
 }

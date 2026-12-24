@@ -2,6 +2,14 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+### 2026-12-23 — Builder: proteger Atrás/Adelante con cambios pendientes
+
+**Causa raíz:** el listener del `BrowserRouter` podía procesar `popstate` antes que el guard instalado desde el efecto del builder; la ruta cambiaba y podía desmontar el guard antes de que apareciera la confirmación.
+
+**Cambio (solo frontend):** el guard global se registra antes de montar `BrowserRouter`; el builder lo activa sincrónicamente en `useLayoutEffect` mientras haya cambios pendientes. Atrás y Adelante usan el mismo diálogo Guardar/Descartar/Cancelar y conservan el estado de navegación.
+
+**Verificación:** regresiones focalizadas 18/18 · integración en navegador con `BrowserRouter` real (Atrás/Adelante, Cancelar, Guardar y Descartar) · typecheck 0 · lint enfocado sin errores (warning preexistente de `Sparkles`). Suite completa frontend 365/391; 26 fallos en pruebas de otras áreas del workspace, ninguno del builder.
+
 ### 2026-12-23 — Auditoría: abrir desde la campana el registro exacto
 
 **Cambio:** nuevo `GET /api/admin/audit/:id`, exclusivo de `super_admin`, devuelve el registro saneado. Las notificaciones de auditoría muestran la acción y el objetivo localizados y abren la Bitácora con `?logId=…`; el detalle se carga aparte de los filtros, se cierra limpiando el parámetro y un registro borrado muestra un aviso localizado. Se conservan los destinos de las notificaciones de formularios. Sin cambios de esquema; reiniciar backend y recargar frontend al desplegar.
