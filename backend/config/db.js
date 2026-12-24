@@ -484,7 +484,7 @@ export async function connectDB() {
     await migrate();
     console.log("OK Schema ready");
   } catch (error) {
-    console.error("x Postgres connection error:", error.message);
+    console.error("x Postgres connection error:", error && (error.stack || error.message));
     process.exit(1);
   }
 }

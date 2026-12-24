@@ -34,7 +34,7 @@ export const getPublicForm = asyncHandler(async (req, res) => {
 // `visibility = 'private'` y los "unlisted" siguen excluidos.
 export const guestListForms = asyncHandler(async (req, res) => {
   const { search, entityId, visibility } = req.query;
-  const listedOnly = visibility !== "private";
+  const listedOnly = visibility !== "unlisted";
   const forms = await formService.listGuestForms({ search, entityId, visibility, listedOnly });
   sendSuccess(res, { data: { forms, count: forms.length } });
 });

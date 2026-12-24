@@ -333,15 +333,17 @@ export async function listPublishedForGuests({ search = "", entityId = "", visib
     "f.is_archived = false",
   ];
   const params = [];
-  if (listedOnly) where.push("COALESCE(f.visibility, 'public') <> 'unlisted'", "COALESCE(f.visibility, 'public') <> 'private'");
+  if (listedOnly) where.push("COALESCE(f.visibility, 'public') <> 'unlisted'");
   if (search.trim()) {
     params.push(`%${search.trim()}%`);
     where.push(`(f.title ILIKE $${params.length} OR f.description ILIKE $${params.length})`);
   }
   if (entityId) { params.push(entityId); where.push(`f.entity_id = $${params.length}`); }
-  if (visibility === "public" || visibility === "unlisted" || visibility === "private") {
+  if (visibility === "public") {
+    where.push(`COALESCE(f.visibility, 'public') IN ('public', 'private')`);
+  } else if (visibility === "unlisted" || visibility === "private") {
     params.push(visibility);
-    where.push(`f.visibility = $${params.length}`);
+    where.push(`COALESCE(f.visibility, 'public') = $${params.length}`);
   }
   const { rows } = await query(
     `${GUEST_SELECT} WHERE ${where.join(" AND ")}
@@ -424,7 +426,9 @@ export async function listPublicFormsScoped({ search = "", entityId = "", visibi
     "f.is_archived = false",
   ];
   const params = [];
-  if (visibility === "public" || visibility === "unlisted" || visibility === "private") {
+  if (visibility === "public") {
+    where.push(`f.visibility IN ('public', 'private')`);
+  } else if (visibility === "unlisted" || visibility === "private") {
     params.push(visibility);
     where.push(`f.visibility = $${params.length}`);
   }

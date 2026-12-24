@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as realtimeStats from "../services/realtimeStats.js";
 
-test("public response total excludes private and unlisted form responses", () => {
+test("public response total excludes unlisted form responses (requires-auth counts as public)", () => {
   const forms = [
     { _id: "public-form", status: "published", visibility: "public", isArchived: false },
     { _id: "private-form", status: "published", visibility: "private", isArchived: false },
@@ -20,5 +20,5 @@ test("public response total excludes private and unlisted form responses", () =>
     ? realtimeStats.sumPublicResponseCounts(forms, responseCounts)
     : undefined;
 
-  assert.equal(total, 21);
+  assert.equal(total, 22);
 });

@@ -113,7 +113,7 @@ export function isPublicStatsForm(form) {
   if (!form || form.isArchived) return false;
   if (!["published", "visible", "publico"].includes(form.status)) return false;
   const visibility = form.visibility || "public";
-  return visibility !== "private" && visibility !== "unlisted";
+  return visibility !== "unlisted";
 }
 
 export function sumPublicResponseCounts(forms, responseCounts) {

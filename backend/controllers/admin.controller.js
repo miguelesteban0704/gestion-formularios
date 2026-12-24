@@ -422,9 +422,11 @@ export const publicAggregate = asyncHandler(async (req, res) => {
   const all = await formRepo.listPublicFormsScoped({ entityId });
   const visibilityCounts = countFormVisibility(all);
   const forms =
-    visibility === "public" || visibility === "unlisted" || visibility === "private"
+    visibility === "unlisted" || visibility === "private"
       ? all.filter((f) => f.visibility === visibility)
-      : all;
+      : visibility === "public"
+        ? all.filter((f) => f.visibility === "public" || f.visibility === "private")
+        : all;
   const counts = await responseRepo.countsByForms(all.map((f) => f._id));
   const byId = new Map(counts.map((r) => [String(r.form), r.count]));
   const perForm = forms.map((f) => ({

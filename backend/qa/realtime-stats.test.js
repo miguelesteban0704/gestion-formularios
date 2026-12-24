@@ -145,7 +145,7 @@ describe("realtimeStats - Gestor SSE de estadísticas", () => {
     );
     assert.strictEqual(
       realtimeStats.isPublicStatsForm?.({ status: "published", visibility: "private", isArchived: false }),
-      false,
+      true,
     );
     assert.strictEqual(
       realtimeStats.isPublicStatsForm?.({ status: "published", visibility: "unlisted", isArchived: false }),
