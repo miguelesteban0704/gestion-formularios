@@ -4,11 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   Activity,
-  AtSign,
   Building2,
   ClipboardList,
   Copy,
-  Dices,
   KeyRound,
   LayoutGrid,
   Link2,
@@ -33,13 +31,15 @@ import { ROLE_LABEL, ROLE_I18N_KEY } from "../../lib/roles.js";
 import { accessLoginPath } from "../../lib/routes.js";
 import { copyText } from "../../lib/clipboard.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
+import { EntityUserCreateFields } from "../../components/admin/EntityUserCreateFields.jsx";
+import { EntityUserEditFields } from "../../components/admin/EntityUserEditFields.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
-import { PasswordToggle } from "../../components/ui/PasswordToggle.jsx";
 import { cn } from "../../lib/utils.js";
 import { BlackTip } from "../../components/ui/BlackTip.jsx";
+import { createEntityUserPayload } from "../../lib/entityUserCreate.js";
 import {
   AdminHeader,
   AdminPanel,
@@ -49,11 +49,6 @@ import {
   notifyDeleted,
   notifyError,
 } from "../../components/admin/AdminKit.jsx";
-import {
-  AdminFieldGroup,
-  AdminInput,
-  FieldLabel,
-} from "../../components/admin/FormFields.jsx";
 import {
   applySpotlightQuery,
   IconPill,
@@ -109,14 +104,16 @@ export default function EntityUsers() {
   const rt = useRoleT();
   const { confirm } = useConfirm();
   const { user } = useAuth();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const { guard } = useOfflineGuard();
   const isSpanish = language === "es";
   const entityName = user?.entity?.name || "-";
 
   const [users, setUsers] = useState([]);
+  const [accessUrlOptions, setAccessUrlOptions] = useState([]);
   const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', user}
   const [generated, setGenerated] = useState(null); // {slug, fullUrl} de la URL recién creada
+  const [createUrlPending, setCreateUrlPending] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [density, setDensity] = useState("b");
@@ -149,6 +146,19 @@ export default function EntityUsers() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (modal?.mode !== "create") return undefined;
+    let active = true;
+    entityAdminApi.accessUrls()
+      .then(({ urls }) => {
+        if (active) setAccessUrlOptions(urls);
+      })
+      .catch((error) => {
+        if (active) notifyError(error);
+      });
+    return () => { active = false; };
+  }, [modal?.mode]);
+
   useSpotlightHotkey(spotlightOpen, setSpotlightOpen);
 
   const counts = useMemo(() => {
@@ -174,6 +184,7 @@ export default function EntityUsers() {
   const openCreate = () => {
     reset({ name: "", email: "", username: "", password: "", accessUrlId: "" });
     setGenerated(null);
+    setCreateUrlPending(false);
     setModal({ mode: "create" });
   };
   const openEdit = (target) => {
@@ -185,49 +196,35 @@ export default function EntityUsers() {
       accessUrlId: target.accessUrlId || "",
     });
     setGenerated(null);
+    setCreateUrlPending(false);
     setModal({ mode: "edit", user: target });
   };
 
-  /* En altas obtiene la URL canónica; en edición rota la existente, lo que
-     actualiza el enlace compartido por todos los creadores de la entidad. */
+  /* En altas solo se registra la intención local; la URL nace en la misma
+     transacción que la cuenta al confirmar Crear. En edición, regenerar sí es
+     una acción independiente y confirmada. */
   const generateUrl = async () => {
+    if (modal?.mode === "create") {
+      setCreateUrlPending(true);
+      return;
+    }
     setGenerating(true);
     try {
-      if (modal?.mode === "edit") {
-        const accessUrlId = modal.user?.accessUrlId;
-        if (!accessUrlId) throw new Error(rt("noAccessUrl"));
-        await confirm({
-          title: rt("regenerate"),
-          description: rt("accessUrlRegenerateWarn"),
-          confirmText: rt("regenerate"),
-          icon: RefreshCw,
-          onConfirm: async () => {
-            const url = await entityAdminApi.regenerateAccessUrl(accessUrlId);
-            setValue("accessUrlId", url._id, { shouldValidate: true });
-            setGenerated({ slug: url.slug });
-            notifySaved(rt("regenerate"));
-          },
-        });
-        return;
-      }
-
-      const url = await entityAdminApi.createAccessUrl();
-      setValue("accessUrlId", url._id, { shouldValidate: true });
-      setGenerated({ slug: url.slug });
-      notifySaved(rt("generateAccessUrl"));
+      const accessUrlId = modal?.user?.accessUrlId;
+      if (!accessUrlId) throw new Error(rt("noAccessUrl"));
+      await confirm({
+        title: rt("regenerate"),
+        description: rt("accessUrlRegenerateWarn"),
+        confirmText: rt("regenerate"),
+        icon: RefreshCw,
+        onConfirm: async () => {
+          const url = await entityAdminApi.regenerateAccessUrl(accessUrlId);
+          setValue("accessUrlId", url._id, { shouldValidate: true });
+          setGenerated({ slug: url.slug });
+          notifySaved(rt("regenerate"));
+        },
+      });
     } catch (err) {
-      if (err?.details?.code === "access_url_exists" && err.details.existingUrl) {
-        const existingUrl = err.details.existingUrl;
-        if (existingUrl.isActive) {
-          setValue("accessUrlId", existingUrl._id, { shouldValidate: true });
-          setGenerated({ slug: existingUrl.slug });
-          notifySaved(rt("accessUrlExists", true));
-        } else {
-          setValue("accessUrlId", "", { shouldValidate: true });
-          notifyError(new Error(rt("accessUrlExists", false)));
-        }
-        return;
-      }
       notifyError(err);
     } finally {
       setGenerating(false);
@@ -246,10 +243,6 @@ export default function EntityUsers() {
 
   const submit = async (values) => {
     const isCreate = modal?.mode === "create";
-    if (isCreate && !values.accessUrlId) {
-      notifyError(new Error("Completa la URL de acceso del gestor"));
-      return;
-    }
     setBusy(true);
     try {
       if (isCreate) {
@@ -263,12 +256,7 @@ export default function EntityUsers() {
           }
           throw err;
         }
-        const { mail } = await entityAdminApi.createUser({
-          name: values.name,
-          email: values.email,
-          username: values.username || undefined,
-          accessUrlId: values.accessUrlId,
-        });
+        const { mail } = await entityAdminApi.createUser(createEntityUserPayload(values));
         // Sin modal de resultado: el toast de confirmación dice en palabras
         // normales si las credenciales salieron por correo o quedan pendientes.
         notifySaved(rt("newCreator"), {
@@ -287,7 +275,7 @@ export default function EntityUsers() {
           password: values.password || undefined,
           accessUrlId: values.accessUrlId || null,
         });
-        notifySaved(isSpanish ? "Usuario actualizado" : "User updated");
+        notifySaved(t("entityUsersUserUpdated"));
         setModal(null);
         load();
       }
@@ -300,9 +288,9 @@ export default function EntityUsers() {
 
   const remove = async (target) => {
     await confirm({
-      title: `Eliminar a ${target.name}`,
-      description: "La cuenta y sus sesiones quedan invalidadas. Esta acción no se puede deshacer.",
-      confirmText: "Eliminar usuario",
+      title: t("entityUsersDeleteTitle", target.name),
+      description: t("entityUsersDeleteDescription"),
+      confirmText: t("entityUsersDeleteConfirm"),
       onConfirm: async () => {
         await entityAdminApi.deleteUser(target._id);
         notifyDeleted("Usuario");
@@ -392,7 +380,8 @@ export default function EntityUsers() {
   const isCreate = modal?.mode === "create";
   // En edición, sin regenerar se muestra la URL ya asignada a la cuenta.
   const currentSlug = !isCreate && modal?.user?.accessUrlSlug ? modal.user.accessUrlSlug : null;
-  const displaySlug = generated?.slug || currentSlug;
+  const selectedAccessUrl = accessUrlOptions.find((url) => url._id === accessUrlValue);
+  const displaySlug = generated?.slug || currentSlug || (isCreate ? selectedAccessUrl?.slug : null);
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
@@ -525,7 +514,7 @@ export default function EntityUsers() {
               type="submit"
               form="entity-user-form"
               loading={busy}
-              disabled={busy || (isCreate && !accessUrlValue)}
+              disabled={busy || (isCreate && !accessUrlValue && !createUrlPending)}
             >
               {isCreate ? "Crear cuenta" : "Guardar cambios"}
             </Button>
@@ -533,104 +522,34 @@ export default function EntityUsers() {
         }
       >
         <form id="entity-user-form" onSubmit={handleSubmit(submit)} className="space-y-4 pt-1" noValidate>
-          {isCreate && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-line/70 bg-surface-2/50 px-3 py-2.5">
-              <Building2 className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-              <p className="text-sm text-ink">
-                <span className="font-semibold">{entityName}</span>
-                <span className="ml-1 text-ink-muted">{rt("entityFixedHint")}</span>
-              </p>
-            </div>
-          )}
-
-          <AdminInput
-            id="entity-user-name"
-            label="Nombre"
-            icon={UserRound}
-            placeholder="Nombre completo"
-            autoComplete="name"
-            control={control}
-            name="name"
-            error={errors.name?.message}
-          />
-
-          <AdminInput
-            id="entity-user-email"
-            label="Correo"
-            icon={Mail}
-            type="email"
-            placeholder="persona@entidad.cu"
-            autoComplete="email"
-            control={control}
-            name="email"
-            error={errors.email?.message}
-          />
-
-          <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
-            <AdminInput
-              id="entity-user-username"
-              label="Usuario"
-              hint="Opcional"
-              icon={AtSign}
-              placeholder="@usuario"
-              autoComplete="username"
+          {isCreate ? (
+            <EntityUserCreateFields
               control={control}
-              name="username"
-              error={errors.username?.message}
+              errors={errors}
+              entityName={entityName}
+              entityId={user?.entityId || user?.entity?._id}
+              displaySlug={displaySlug}
+              accessUrlOptions={accessUrlOptions}
+              createUrlPending={createUrlPending}
+              generating={false}
+              busy={busy}
+              onGenerateUrl={generateUrl}
+              onCopyUrl={copyUrl}
             />
-            {!isCreate && (
-              <AdminInput
-                id="entity-user-password"
-                label="Contraseña"
-                icon={Lock}
-                type={showPassword ? "text" : "password"}
-                placeholder="Déjala en blanco para no cambiarla"
-                hint="Solo si quieres cambiarla"
-                autoComplete="off"
-                control={control}
-                name="password"
-                error={errors.password?.message}
-                trail={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
-              />
-            )}
-          </AdminFieldGroup>
-
-          {/* URL de acceso: el alta obtiene la canónica; en edición se conserva
-              la asignada y la regeneración rota el enlace compartido. */}
-          <div className="space-y-1.5 pt-1">
-            <FieldLabel label={rt("accessUrl")} required={isCreate} />
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                loading={generating}
-                disabled={generating || busy}
-                onClick={generateUrl}
-              >
-                <Dices className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-                {isCreate ? rt("generateAccessUrl") : "Regenerar"}
-              </Button>
-              {displaySlug && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 bg-surface-2/50 px-2.5 py-1.5">
-                  <Link2 className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                  <span className="adm-mono text-xs text-ink">{accessLoginPath(displaySlug)}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyUrl(displaySlug)}
-                    className="rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
-                    aria-label={rt("copyLink")}
-                    title={rt("copyLink")}
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-            </div>
-            {!isCreate && !displaySlug && (
-              <p className="text-xs text-ink-muted">Sin URL de acceso asignada.</p>
-            )}
-          </div>
+          ) : (
+            <EntityUserEditFields
+              control={control}
+              errors={errors}
+              entityName={entityName}
+              displaySlug={displaySlug}
+              generating={generating}
+              busy={busy}
+              onGenerateUrl={generateUrl}
+              onCopyUrl={copyUrl}
+              showPassword={showPassword}
+              onTogglePassword={() => setShowPassword((v) => !v)}
+            />
+          )}
         </form>
       </FormModal>
     </div>
