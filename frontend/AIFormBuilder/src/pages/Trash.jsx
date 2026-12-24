@@ -33,32 +33,32 @@ export default function Trash() {
       toast.success(t("formRestored"));
       setForms((prev) => prev.filter((f) => f.id !== formId));
     } catch (e) {
-      toast.error("Error al restaurar");
+      toast.error(t("trashRestoreError"));
     }
   };
 
   const handleSingleDelete = async (formId) => {
     try {
       await formApi.remove(formId);
-      toast.success("Formulario eliminado permanentemente");
+      toast.success(t("trashDeletedPermanently"));
       setForms((prev) => prev.filter((f) => f.id !== formId));
     } catch (e) {
-      toast.error("Error al borrar");
+      toast.error(t("trashDeleteError"));
     }
   };
 
   const handleBulkDelete = async (count) => {
     const formsToDelete = forms.slice(0, count);
-    if (!window.confirm(`¿Eliminar permanentemente ${count} ${count === 1 ? "formulario" : "formularios"}?`)) return;
+    if (!window.confirm(t("trashConfirmBulk", count))) return;
     try {
       formsToDelete.forEach((f) => {
         formApi.remove(f.id);
       });
-      toast.success(`${count} ${count === 1 ? t("form") : t("forms")} eliminados permanentemente`);
+      toast.success(t("trashBulkDeleted", count));
       setForms((prev) => prev.filter((f) => !formsToDelete.some((tf) => tf.id === f.id)));
       setDeleteCount(1);
     } catch (e) {
-      toast.error("Error al borrar");
+      toast.error(t("trashDeleteError"));
     }
   };
 

@@ -14,6 +14,38 @@ Las notificaciones con `auditLogId` presentan acción/objetivo en el idioma acti
 
 **Verificación:** backend focalizado 16/16 · frontend focalizado 13/13 · `typecheck` 0 · lint focalizado exit 0 (avisos de hooks) · `git diff --check` OK. Lint global bloqueado por `src/components/admin/AccessUrls.jsx:364` (error de sintaxis en archivo local ajeno); build bloqueado porque `src/pages/admin/AccessUrls.jsx` importa `./usermodal.css`, que existe en `src/components/admin/`. Requiere reiniciar backend y recargar frontend al desplegar.
 
+### 2026-12-23 — Toast global al perder y recuperar internet
+
+**Reporte:** al desconectar el cable de red no aparecía el toast de conexión perdida; el estado también debe comunicarse al reconectar, sin depender de la página, sesión o rol.
+
+**Causas raíz:** el fallback a `/api/health` podía declarar internet disponible aunque solo siguiera viva la API local. A su vez, `offline` se podía ignorar durante una sonda; y el toast del sistema propio se enviaba con `duration: Infinity` (un temporizador que se vence inmediatamente) y se descartaba por un ID que el store no generaba.
+
+**Cambio (solo frontend):**
+- `src/lib/connectionMonitor.js` — eventos nativos para pérdida/restauración inmediata/verificada, sonda externa cada 5 s como respaldo, dos fallos consecutivos para evitar falsos positivos, y generación para ignorar resultados obsoletos. No toma el endpoint local como evidencia de internet.
+- `src/components/ConnectionStatus.jsx` — conserva el montaje global de `App.jsx`; aviso persistente con `duration: 0`, clave para deduplicar y el ID real retornado por el store para descartarlo al recuperar conexión. Toast de éxito al confirmar acceso externo.
+- `src/contexts/LanguageContext.jsx` — mensajes ES/EN.
+- `qa/connection-status.test.js` — API local sin internet no se considera conectividad y un resultado tardío no revierte una desconexión/restauración.
+
+**Verificación:** regresión nueva 2/2 · prueba en navegador: toast perdido visible después de 1,2 s y toast de restauración al recuperar · `typecheck` 0 · `oxlint` 0 en tocados · build OK · suite frontend 348/370; los 22 fallos son los mismos del baseline, ajenos a este cambio. Sin cambios de backend.
+
+### 2026-12-23 — URLs de acceso: `t` fuera del alcance en las filas
+
+**Reporte:** al abrir URLs de acceso del dashboard de superadmin aparecía `t is not defined`.
+
+**Causa raíz:** `AccessUrlRow`, un componente a nivel de módulo, llamaba a `t()` aunque `useLanguage()` estaba declarado solamente en `AccessUrls`.
+
+**Cambio (solo frontend):** `AccessUrls` crea el rótulo localizado de acciones y lo pasa como `actionsLabel`; la fila ya no referencia la función fuera de su alcance. Regresión en `qa/access-url-shared.test.js`, comprobada en rojo antes y verde después.
+
+**Verificación:** `qa/access-url-shared.test.js` 7/7 · `typecheck` 0 · lint 0 errores (un warning preexistente por `SelectField` sin uso) · build OK. Sin backend.
+
+### 2026-12-23 — 404: corregir `es is not defined`
+
+**Causa raíz:** al migrar parte del texto de `NotFound.jsx` a `LanguageContext`, se retiró la variable local `es`, pero `pistaListo` y `pie` seguían usándola.
+
+**Cambio:** ambos textos usan ahora las claves ya existentes `notFoundHintDone` y `notFoundFooter`; regresión en `qa/not-found-language.test.js`.
+
+**Verificación:** regresión focalizada 1/1 · `typecheck` 0 · `oxlint` 0 · build OK (avisos preexistentes de CSS y tamaño de chunks) · `git diff --check` OK. Sin cambios de backend.
+
 ### 2026-12-22 — Cierre de sesión: card visible al menos 2 s y sin loader duplicado
 
 **Reporte:** el card «Signing you out… / Cerrando sesión…» desaparecía demasiado rápido; en los gestores de entidad y formularios también se veía el loader de ruta con el círculo.

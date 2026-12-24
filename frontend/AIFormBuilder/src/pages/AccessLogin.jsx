@@ -280,7 +280,7 @@ export default function AccessLogin() {
   return (
     <>
     <AuthCard
-      eyebrow={language === "es" ? "Acceso" : "Access"}
+      eyebrow={t("accessLoginEyebrow")}
       title={mode === "register" ? t("accessCreateAccount") : rt("loginWithAccount")}
       subtitle={mode === "register" ? t("accessRegisterSubtitle") : undefined}
       entity={accessContext?.entity}

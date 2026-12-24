@@ -146,25 +146,16 @@ export default function NotFound() {
   const destino = siteHomePath(user, language);
   const alSitio = destino === "/";
 
-  /* Textos propios de esta página con ternarios inline (como `AccessLogin`),
-     para no tocar el diccionario global. */
-  const es = String(language).startsWith("es");
-  const labelRuta = es ? "Ruta solicitada" : "Requested route";
-  const labelCampo = es ? "campo vacío" : "empty field";
-  const labelListo = es ? "¡colocado!" : "placed!";
-  const labelAtras = es ? "Volver atrás" : "Go back";
-  const labelCopiar = es ? "Copiar ruta" : "Copy route";
-  const labelCopiada = es ? "Ruta copiada" : "Route copied";
-  const ayudaRuta = es
-    ? "Esta ruta no existe. Revisa que esté bien escrita o vuelve al inicio."
-    : "This route doesn't exist. Check the spelling or head back home.";
-  const pista = es ? "Arrastra el bloque hasta el 0" : "Drag the block into the 0";
-  const pistaListo = es
-    ? "Listo: ya no falta ningún campo… salvo la página."
-    : "Done: no field is missing now… except the page.";
-  const pie = es
-    ? "Tranquilo: ninguna respuesta se perdió en esta búsqueda."
-    : "Relax: no responses were harmed in this search.";
+  const labelRuta = t("notFoundLabelRoute");
+  const labelCampo = t("notFoundLabelEmptyField");
+  const labelListo = t("notFoundLabelPlaced");
+  const labelAtras = t("notFoundLabelBack");
+  const labelCopiar = t("notFoundLabelCopy");
+  const labelCopiada = t("notFoundLabelCopied");
+  const ayudaRuta = t("notFoundHelpRoute");
+  const pista = t("notFoundHintDrag");
+  const pistaListo = t("notFoundHintDone");
+  const pie = t("notFoundFooter");
 
   /* La ruta que falló, tal cual la escribió la persona (React la escapa). */
   const rutaPedida = `${location.pathname}${location.search}`;

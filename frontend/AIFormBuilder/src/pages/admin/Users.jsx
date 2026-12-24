@@ -51,6 +51,8 @@ import {
 import { EntitySelectField } from "../../components/admin/EntitySelectField.jsx";
 import { AccessUrlField } from "../../components/admin/AccessUrlField.jsx";
 import { PasswordToggle } from "../../components/ui/PasswordToggle.jsx";
+import { UserModalHero, UserSection } from "../../components/admin/UserModalKit.jsx";
+import "../../components/admin/usermodal.css";
 import {
   applySpotlightQuery,
   IconPill,
@@ -154,6 +156,8 @@ export default function Users() {
   const roleValue = watch("role");
   const entityValue = watch("entityId");
   const accessUrlValue = watch("accessUrlId");
+  const nameValue = watch("name");
+  const emailValue = watch("email");
 
   const load = () =>
     adminApi.users({ role }).then((d) => setUsers(d.users)).catch(notifyUsersError);
@@ -358,6 +362,22 @@ export default function Users() {
     !original ||
     roleValue !== (original.role || "") ||
     (entityValue || "") !== (original.entityId || "");
+
+  // Textos de las secciones del modal. Si la clave aún no existe en el
+  // diccionario, `t` devuelve la propia clave: se cae al texto por defecto.
+  const tx = (key, fallback) => {
+    const v = t(key);
+    return !v || v === key ? fallback : v;
+  };
+  // Avance del alta, para el medidor de la cabecera y los checks del riel.
+  const sec1Done =
+    String(nameValue || "").trim().length >= 2 &&
+    /^\S+@\S+\.\S+$/.test(String(emailValue || "").trim()) &&
+    !errors.name && !errors.email && !errors.username && !errors.password;
+  const sec2Done = !editingSuper && !!roleValue && !errors.role;
+  const sec3Done = !editingSuper && !!entityValue && !!accessUrlValue && !errors.entityId && !errors.accessUrlId;
+  const sectionFlags = editingSuper ? [sec1Done] : [sec1Done, sec2Done, sec3Done];
+  const doneCount = sectionFlags.filter(Boolean).length;
 
   const closeSpotlight = () => {
     setSpotlightOpen(false);
@@ -589,97 +609,135 @@ export default function Users() {
           </>
         }
       >
-        <form id="admin-user-form" onSubmit={handleSubmit(submit)} className="space-y-4 pt-1" noValidate>
-          <AdminInput
-            id="adm-user-name"
-            label={t("usersName")}
+        <form id="admin-user-form" onSubmit={handleSubmit(submit)} className="um-form" noValidate>
+          <UserModalHero
+            name={nameValue}
+            email={emailValue}
+            roleLabel={editingSuper ? localizedRole("super_admin", t, rt) : localizedRole(roleValue, t, rt)}
+            superAdmin={editingSuper}
+            done={doneCount}
+            total={sectionFlags.length}
+            label={tx("usersFormProgress", "Progreso")}
+          />
+
+          <UserSection
+            n={1}
+            index={0}
             icon={UserRound}
-            placeholder={t("usersNamePlaceholder")}
-            autoComplete="name"
-            control={control}
-            name="name"
-            error={errors.name?.message}
-          />
-
-          <AdminInput
-            id="adm-user-email"
-            label={t("usersEmail")}
-            icon={Mail}
-            type="email"
-            placeholder={t("usersEmailPlaceholder")}
-            autoComplete="email"
-            disabled={!isCreate}
-            control={control}
-            name="email"
-            error={errors.email?.message}
-          />
-
-          {/* El Usuario se muestra también al CREAR: el acceso acepta correo
-              o usuario, así que la cuenta debe nacer con uno (si se deja vacío,
-              el backend deriva uno del correo). La contraseña, en cambio, solo
-              se pide al editar (al crear llega por el correo de bienvenida). */}
-          <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
+            done={sec1Done}
+            title={tx("usersSecIdentity", "Identidad")}
+            hint={tx("usersSecIdentityHint", "Quién es y cómo entrará a la plataforma.")}
+          >
             <AdminInput
-              id="adm-user-username"
-              label={t("usersUsername")}
-              hint={t("usersUsernameHint")}
-              icon={AtSign}
-              placeholder={t("usersUsernamePlaceholder")}
-              autoComplete="username"
+              id="adm-user-name"
+              label={t("usersName")}
+              icon={UserRound}
+              placeholder={t("usersNamePlaceholder")}
+              autoComplete="name"
               control={control}
-              name="username"
-              error={errors.username?.message}
+              name="name"
+              error={errors.name?.message}
             />
-            {!isCreate && (
+
+            <AdminInput
+              id="adm-user-email"
+              label={t("usersEmail")}
+              icon={Mail}
+              type="email"
+              placeholder={t("usersEmailPlaceholder")}
+              autoComplete="email"
+              disabled={!isCreate}
+              control={control}
+              name="email"
+              error={errors.email?.message}
+            />
+
+            {/* El Usuario se muestra también al CREAR: el acceso acepta correo
+                o usuario, así que la cuenta debe nacer con uno (si se deja vacío,
+                el backend deriva uno del correo). La contraseña, en cambio, solo
+                se pide al editar (al crear llega por el correo de bienvenida). */}
+            <AdminFieldGroup className="grid-cols-1 sm:grid-cols-2">
               <AdminInput
-                id="adm-user-password"
-                label={t("usersPassword")}
-                icon={Lock}
-                type={showPassword ? "text" : "password"}
-                placeholder={t("usersPasswordPlaceholder")}
-                hint={t("usersPasswordHint")}
-                autoComplete="off"
+                id="adm-user-username"
+                label={t("usersUsername")}
+                hint={t("usersUsernameHint")}
+                icon={AtSign}
+                placeholder={t("usersUsernamePlaceholder")}
+                autoComplete="username"
                 control={control}
-                name="password"
-                error={errors.password?.message}
-                trail={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+                name="username"
+                error={errors.username?.message}
               />
+              {!isCreate && (
+                <AdminInput
+                  id="adm-user-password"
+                  label={t("usersPassword")}
+                  icon={Lock}
+                  type={showPassword ? "text" : "password"}
+                  placeholder={t("usersPasswordPlaceholder")}
+                  hint={t("usersPasswordHint")}
+                  autoComplete="off"
+                  control={control}
+                  name="password"
+                  error={errors.password?.message}
+                  trail={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+                />
+              )}
+            </AdminFieldGroup>
+            {!isCreate && (
+              <p className="-mt-2 text-xs text-muted">{t("usersBcryptHint")}</p>
             )}
-          </AdminFieldGroup>
-          {!isCreate && (
-            <p className="-mt-2 text-xs text-muted">{t("usersBcryptHint")}</p>
-          )}
+          </UserSection>
 
           {!editingSuper && (
             <>
-              <AdminOptionGroup
-                label={rt("role")}
-                control={control}
-                name="role"
-                required
-                error={errors.role?.message}
-                options={[
-                  { value: "form_creator", label: t("roleCreator"), icon: ClipboardList, description: rt("roleCreatorDescription") },
-                  { value: "entity_admin", label: t("roleEntity"), icon: UserShield, description: rt("roleEntityDescription") },
-                ]}
-              />
-              <EntitySelectField
-                control={control}
-                name="entityId"
-                entities={entities}
-                label={rt("entity")}
-                error={errors.entityId?.message}
-              />
-              <AccessUrlField
-                control={control}
-                name="accessUrlId"
-                entityId={entityValue}
-                role={roleValue}
-                accessUrls={accessUrls}
-                label={rt("accessUrl")}
-                error={errors.accessUrlId?.message}
-                required={accessUrlRequired}
-              />
+              <UserSection
+                n={2}
+                index={1}
+                icon={KeyRound}
+                done={sec2Done}
+                title={tx("usersSecRole", "Rol")}
+                hint={tx("usersSecRoleHint", "Define qué puede hacer dentro de su entidad.")}
+              >
+                <AdminOptionGroup
+                  label={rt("role")}
+                  control={control}
+                  name="role"
+                  required
+                  error={errors.role?.message}
+                  options={[
+                    { value: "form_creator", label: t("roleCreator"), icon: ClipboardList, description: rt("roleCreatorDescription") },
+                    { value: "entity_admin", label: t("roleEntity"), icon: UserShield, description: rt("roleEntityDescription") },
+                  ]}
+                />
+              </UserSection>
+
+              <UserSection
+                n={3}
+                index={2}
+                icon={Building2}
+                done={sec3Done}
+                title={tx("usersSecAccess", "Entidad y acceso")}
+                hint={tx("usersSecAccessHint", "A qué entidad pertenece y por qué URL ingresará.")}
+              >
+                <EntitySelectField
+                  control={control}
+                  name="entityId"
+                  entities={entities}
+                  label={rt("entity")}
+                  error={errors.entityId?.message}
+                />
+                <AccessUrlField
+                  control={control}
+                  name="accessUrlId"
+                  entityId={entityValue}
+                  role={roleValue}
+                  accessUrls={accessUrls}
+                  label={rt("accessUrl")}
+                  error={errors.accessUrlId?.message}
+                  required={accessUrlRequired}
+                />
+              </UserSection>
             </>
           )}
         </form>

@@ -16,6 +16,24 @@ Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
 **Verificación:** backend focalizado 16/16 · frontend focalizado 13/13 · `typecheck` 0 · lint focalizado exit 0 (avisos de hooks) · `git diff --check` OK. Lint global bloqueado por el error de sintaxis preexistente `src/components/admin/AccessUrls.jsx:364`; build bloqueado porque `src/pages/admin/AccessUrls.jsx` importa `./usermodal.css`, que existe en `src/components/admin/`. No se alteraron esos cambios ajenos.
 
+## Registro de cambios — 2026-12-23
+
+### Toast global de conexión perdida y restaurada
+
+**Causa raíz:** el sondeo aceptaba `/api/health` como prueba de internet (aunque la API local siga disponible sin internet). Además, el sistema de toast propio no admite `duration: Infinity` ni interpreta un `id` pasado en las opciones: el aviso desaparecía enseguida y no se podía descartar al reconectar.
+
+**Cambio (solo frontend):** `ConnectionStatus` permanece montado globalmente, detecta `offline` de inmediato y confirma la recuperación con sondas externas. Los resultados tardíos no pisan eventos más recientes. El aviso persistente usa `duration: 0` y el identificador real que devuelve el store; textos localizados es/en. Regresión de sondas y cambios de estado, además de prueba en navegador del toast.
+
+**Verificación:** regresión focalizada 2/2 · `typecheck` 0 · lint 0 · build OK · suite frontend 348/370 (los mismos 22 fallos preexistentes ajenos). Sin cambios de backend.
+
+### Superadmin: corregir `t is not defined` en URLs de acceso
+
+La fila `AccessUrlRow` usaba `t` para rotular su menú, pero `t` solo existe dentro de `AccessUrls`. La página ahora resuelve el texto localizado y lo pasa como prop a la fila. Regresión vista en rojo antes del cambio y verde después (7/7 URLs de acceso); typecheck y build correctos. Sin cambios de backend.
+
+### 404: corregir `es is not defined`
+
+La página «Página no encontrada» aún usaba `es` para dos textos después de migrar el resto de sus etiquetas a `LanguageContext`; la variable ya no estaba definida. Ahora esos textos también usan las claves existentes `notFoundHintDone` y `notFoundFooter`. Regresión focalizada en `qa/not-found-language.test.js`.
+
 ## Registro de cambios — 2026-12-22
 
 ### Cierre de sesión: tarjeta visible al menos 2 s y sin loader duplicado

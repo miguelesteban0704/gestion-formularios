@@ -69,7 +69,7 @@ const TRIGGER_ID = "adm-entity-forms-spotlight-trigger";
 export default function EntityForms() {
   const rt = useRoleT();
   const { user } = useAuth();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
   const entitySlug = user?.entity?.code || "";
   const isSpanish = language === "es";
@@ -375,7 +375,7 @@ function EntityFormRow({ form, index, density, router, entitySlug, language, rt,
                     if (ok) {
                       notifySaved(rt("linkCopied"));
                     } else {
-                      notifyError(new Error("No se pudo copiar"));
+                      notifyError(new Error(t("entityFormsCopyError")));
                     }
                   },
                 },

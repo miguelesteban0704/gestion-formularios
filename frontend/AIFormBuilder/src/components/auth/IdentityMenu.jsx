@@ -1,21 +1,20 @@
 import { useCallback, useState } from "react";
-import { UserRound, Building2, Link2, Settings, LogOut, ChevronDown } from "lucide-react";
+import { Building2, Link2, Settings, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { cn } from "../../lib/utils.js";
-import { Dropdown, MenuItem, MenuDivider } from "../ui/Dropdown.jsx";
+import { Dropdown, MenuItem } from "../ui/Dropdown.jsx";
 import { Avatar } from "../ui/Avatar.jsx";
-import { RoleBadge, roleVisual } from "../auth/RoleBadge.jsx";
+import { roleVisual } from "../auth/RoleBadge.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { useAuth } from "../../hooks/useAuth.js";
-import { isGuest, isSuper, isEntityAdmin, isCreator } from "../../lib/roles.js";
+import { isGuest, isEntityAdmin, isCreator } from "../../lib/roles.js";
 import { accessDoorFor } from "../../lib/accessDoor.js";
 import { settingsPath } from "../../lib/routes.js";
+import "./IdentityMenu.css";
 
 /**
- * Avatar con el anillo del rol. Es la identidad "colapsada": cuando la
- * insignia (`RoleBadge`) no cabe —cabecera estrecha, móvil— el color del
- * anillo sigue diciendo de quién es la sesión.
+ * Avatar con el anillo del rol. Es la identidad "colapsada" clásica; se
+ * conserva exportado por compatibilidad (el menú nuevo usa `IdentityOrb`).
  */
 export function RoleAvatar({ user, size = "sm", withStatus = false }) {
   const visual = roleVisual(user?.role, isGuest(user));
@@ -25,6 +24,27 @@ export function RoleAvatar({ user, size = "sm", withStatus = false }) {
         <Avatar name={user?.name || user?.email} avatarUrl={user?.avatarUrl} size={size} />
       </span>
       {withStatus && <span className="identity-status" aria-hidden="true" />}
+    </span>
+  );
+}
+
+/**
+ * Orbe de identidad: avatar dentro del anillo del rol (estilos `idm-*`).
+ * `large` es el de la credencial; el normal es el del disparador, que además
+ * lleva la insignia del rol acoplada a la esquina.
+ */
+function IdentityOrb({ user, visual, large = false, dock = false, status = false }) {
+  const RoleIcon = visual.Icon;
+  return (
+    <span className={large ? "idm-orb idm-orb--lg" : "idm-orb"}>
+      <span className="idm-orb__ring" aria-hidden="true" />
+      <Avatar name={user?.name || user?.email} avatarUrl={user?.avatarUrl} size={large ? "lg" : "md"} />
+      {dock && (
+        <span className="idm-dock" aria-hidden="true">
+          <RoleIcon strokeWidth={2.6} />
+        </span>
+      )}
+      {status && <span className="idm-status" aria-hidden="true" />}
     </span>
   );
 }
@@ -50,26 +70,34 @@ function doorSlugFor(user) {
 }
 
 /**
- * Identidad del usuario autenticado. El rol mostrado es SIEMPRE el del objeto
- * `user`, que `AuthContext` carga del **realm activo** (`/auth/me`): no se lee
- * un token suelto ni se asume el último rol guardado.
+ * Identidad del usuario autenticado — «Credencial viva».
+ *
+ * El rol mostrado es SIEMPRE el del objeto `user`, que `AuthContext` carga del
+ * **realm activo** (`/auth/me`): no se lee un token suelto ni se asume el
+ * último rol guardado.
+ *
+ * Disparador: orbe con el anillo del rol y su insignia acoplada. Menú: una
+ * credencial (nombre, correo, rol, entidad y puerta) con un destello
+ * holográfico que sigue al cursor, y debajo las acciones. Los estilos son
+ * IdentityMenu.css; el color de identidad sale de `--rb-accent`.
  */
 export function IdentityMenu({ user }) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const rt = useRoleT();
   const { logout } = useAuth();
+  const L = (es, en) => (language === "en" ? en : es);
 
   const guest = isGuest(user);
   const visual = roleVisual(user?.role, guest);
+  const RoleIcon = visual.Icon;
+  // La etiqueta corta solo existe para el gestor de formularios (es la más larga).
+  const roleLabel = rt(user?.role === "form_creator" ? "roleCreatorShort" : visual.labelKey);
   const slug = doorSlugFor(user);
   const name = displayNameFor(user, t);
-  // El "usuario" (la cuenta) es el correo para el super_admin: su `name` es el
-  // nombre de la consola, no una persona. El resto muestra su nombre real.
-  const accountLabel = isSuper(user) ? user?.email || name : name;
 
-  // Estado controlado del menú: el disparador refleja apertura (borde, fondo y
-  // chevron) sin que el `Dropdown` tenga que exponer su estado interno.
+  // Estado controlado del menú: el disparador refleja apertura (anillo y fondo)
+  // sin que el `Dropdown` tenga que exponer su estado interno.
   const [open, setOpen] = useState(false);
   // Guarda de cierre de sesión: `logout` es asíncrono (audita y navega); evita
   // reentradas si el botón se pulsa dos veces mientras el proceso corre.
@@ -85,107 +113,120 @@ export function IdentityMenu({ user }) {
     }
   }, [loggingOut, logout]);
 
+  // Inclinación suave de la credencial y foco de luz que siguen al cursor
+  // (variables CSS directas en el nodo: sin re-render).
+  const tilt = useCallback((e) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--mx", `${px * 100}%`);
+    el.style.setProperty("--my", `${py * 100}%`);
+    el.style.setProperty("--rx", `${(px - 0.5) * 8}deg`);
+    el.style.setProperty("--ry", `${(0.5 - py) * 6}deg`);
+  }, []);
+  const untilt = useCallback((e) => {
+    const el = e.currentTarget;
+    ["--rx", "--ry"].forEach((p) => el.style.setProperty(p, "0deg"));
+    el.style.setProperty("--mx", "50%");
+    el.style.setProperty("--my", "0%");
+  }, []);
+
   return (
-    // El menú se ensancha para las filas «Usuario»/«Rol» (etiqueta + insignia).
     <Dropdown
       align="right"
       ariaLabel={rt("identity")}
-      className="min-w-[16.5rem]"
+      className="idm-panel"
       open={open}
       onOpenChange={setOpen}
       trigger={
         <button
           type="button"
-          className={cn(
-            "identity-trigger group flex h-11 items-center gap-1 rounded-2xl border pl-1 pr-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60",
-            open
-              ? "border-line bg-surface-2 shadow-[var(--shadow-pop)]"
-              : "border-line/60 bg-surface-2/40 hover:border-line hover:bg-surface-2 hover:shadow-[var(--shadow-pop)]"
-          )}
+          className="idm-trigger"
+          data-open={open}
+          style={{ "--rb-accent": visual.accent }}
+          aria-label={`${name}, ${roleLabel}`}
         >
-          {/* Estructura clásica de profile-dropdown: el disparador es el avatar
-              (anillo de rol + punto de sesión) + chevron; el detalle completo
-              (nombre, correo, rol, entidad) vive en la cabecera del menú. Sin
-              tooltip de rol (petición del usuario). */}
-          <RoleAvatar user={user} withStatus />
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 text-ink-muted transition-transform duration-200",
-              open && "rotate-180"
-            )}
-          />
+          <IdentityOrb user={user} visual={visual} dock />
         </button>
       }
     >
-      <div className="identity-hero mx-1.5 mb-1 mt-1 px-3 py-3" style={{ "--rb-accent": visual.accent }}>
-        <span className="identity-hero__glow" aria-hidden="true" />
-        <div className="relative flex items-center gap-3">
-          <RoleAvatar user={user} size="lg" withStatus />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{name}</p>
-            <p className="truncate text-[11px] text-ink-muted">{user?.email}</p>
-            {user?.entity?.name && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
-                <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{user.entity.name}</span>
-              </p>
-            )}
-            {slug && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
-                <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate font-mono">/a/{slug}</span>
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-      <MenuDivider />
-      {/* Ficha de identidad en formato "etiqueta ← → insignia": «Usuario» y
-          «Rol» como filas claras. La pastilla del Usuario toma el ACENTO DEL
-          PERFIL (la marca viva); el rol va en la insignia con su propio acento. */}
-      <div className="px-1.5 py-1">
-        <div className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-            {rt("userLabel")}
-          </span>
-          <span className="inline-flex max-w-[10.5rem] items-center gap-1.5 rounded-full border border-brand-500/30 bg-gradient-to-r from-brand-500/15 to-brand-500/5 py-1 pl-1 pr-2.5 text-xs font-semibold text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_8px_22px_-14px_var(--color-brand-500)]">
-            <span className="grid h-[1.15rem] w-[1.15rem] shrink-0 place-items-center rounded-full bg-brand-500 text-on-brand-500 shadow-[inset_0_1px_0_rgb(255_255_255_/_0.5)]">
-              <UserRound className="h-3 w-3" aria-hidden="true" strokeWidth={2.5} />
+      <div className="idm-sheet" style={{ "--rb-accent": visual.accent }}>
+        {/* Credencial: nombre, correo, rol, entidad y puerta de acceso */}
+        <div className="idm-card" onPointerMove={tilt} onPointerLeave={untilt}>
+          <div className="idm-card__top">
+            <span className="idm-role">
+              <span className="idm-role__gem" aria-hidden="true">
+                <RoleIcon strokeWidth={2.4} />
+              </span>
+              {roleLabel}
             </span>
-            <span className="truncate">{accountLabel}</span>
-          </span>
+            <span className="idm-live">
+              <i aria-hidden="true" />
+              {L("Sesión activa", "Active session")}
+            </span>
+          </div>
+
+          <div className="idm-card__id">
+            <IdentityOrb user={user} visual={visual} large status />
+            <div className="idm-card__text">
+              <p className="idm-name">{name}</p>
+              {user?.email && <p className="idm-mail">{user.email}</p>}
+            </div>
+          </div>
+
+          {(user?.entity?.name || slug) && (
+            <dl className="idm-fields">
+              {user?.entity?.name && (
+                <div className="idm-field">
+                  <span className="idm-field__icon" aria-hidden="true">
+                    <Building2 />
+                  </span>
+                  <div>
+                    <dt>{L("Entidad", "Entity")}</dt>
+                    <dd>{user.entity.name}</dd>
+                  </div>
+                </div>
+              )}
+              {slug && (
+                <div className="idm-field">
+                  <span className="idm-field__icon" aria-hidden="true">
+                    <Link2 />
+                  </span>
+                  <div>
+                    <dt>{L("Acceso", "Access")}</dt>
+                    <dd className="idm-mono">/a/{slug}</dd>
+                  </div>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-            {rt("roleLabel")}
-          </span>
-          <RoleBadge role={user?.role} isGuest={guest} short />
+
+        <div className="idm-actions">
+          {/* «Ajustes» solo para quien conserva la página de configuración:
+              el gestor de entidad y el gestor de formularios ya no la tienen. */}
+          {!isEntityAdmin(user) && !isCreator(user) && (
+            <MenuItem
+              icon={Settings}
+              description={t("settingsDesc")}
+              onClick={() => navigate(settingsPath(language, user?.entity?.code))}
+              className="idm-item idm-item--go"
+            >
+              {t("settings")}
+            </MenuItem>
+          )}
+          <MenuItem
+            icon={LogOut}
+            danger
+            disabled={loggingOut}
+            onClick={handleLogout}
+            className="idm-item idm-item--out"
+          >
+            {t("logOut")}
+          </MenuItem>
         </div>
       </div>
-      {/* «Ajustes» solo para quien conserva la página de configuración:
-          el gestor de entidad y el gestor de formularios ya no la tienen. */}
-      {!isEntityAdmin(user) && !isCreator(user) && (
-        <>
-          <MenuDivider />
-          <MenuItem
-            icon={Settings}
-            description={t("settingsDesc")}
-            onClick={() => navigate(settingsPath(language, user?.entity?.code))}
-          >
-            {t("settings")}
-          </MenuItem>
-          <MenuDivider />
-        </>
-      )}
-      <MenuItem
-        icon={LogOut}
-        danger
-        disabled={loggingOut}
-        onClick={handleLogout}
-        className="justify-center font-semibold"
-      >
-        {t("logOut")}
-      </MenuItem>
     </Dropdown>
   );
 }

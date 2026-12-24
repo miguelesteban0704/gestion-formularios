@@ -62,6 +62,20 @@ test("super-admin URL management removes deletion and handles duplicate creates"
   assert.match(accessUrls, /sharedLabel=\{\(count\) => rt\("accessUrlShared", count\)\}/);
 });
 
+test("super-admin access URL rows receive their localized action label from the page", () => {
+  const rowStart = accessUrls.indexOf("function AccessUrlRow(");
+  assert.notEqual(rowStart, -1);
+  const row = accessUrls.slice(rowStart);
+
+  assert.match(
+    accessUrls,
+    /<AccessUrlRow[\s\S]*?actionsLabel=\{t\("urlsActionsOf",\s*\{\s*name:\s*u\.entityName\s*\|\|\s*t\("urlsThisUrl"\)\s*\}\)\}/,
+  );
+  assert.match(row, /actionsLabel,/);
+  assert.match(row, /<FabSpeedDial label=\{actionsLabel\} actions=\{actions\}/);
+  assert.doesNotMatch(row, /\bt\(/);
+});
+
 test("API exposes entity URL regeneration but no access URL deletion", () => {
   const adminApi = sourceOfBlock(services, "export const adminApi =", "\n//-------Gestión de Entidad");
   const entityApi = sourceOfBlock(services, "export const entityAdminApi =", "\n//-------URLs de acceso");

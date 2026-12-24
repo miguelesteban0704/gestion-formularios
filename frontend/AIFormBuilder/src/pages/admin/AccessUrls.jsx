@@ -21,7 +21,8 @@ import {
 } from "lucide-react";
 import { adminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
-import { ROLE_LABEL } from "../../lib/roles.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { ROLE_I18N_KEY, ROLE_LABEL } from "../../lib/roles.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
 import { MetricTile } from "../../components/admin/PublicFormCard.jsx";
 import { EntitySelect } from "../../components/admin/EntitySelect.jsx";
@@ -32,10 +33,11 @@ import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { cn } from "../../lib/utils.js";
+import { UserModalHero, UserSection } from "../../components/admin/UserModalKit.jsx";
+import "../../components/admin/usermodal.css";
 import {
   AdminHeader,
   AdminPanel,
-  SelectField,
   StatTile,
   useConfirm,
   notifySaved,
@@ -87,6 +89,7 @@ function assignedText(url) {
 /** Gestión de URLs canónicas de acceso por entidad y rol. */
 export default function AccessUrls() {
   const rt = useRoleT();
+  const { t } = useLanguage();
   const { confirm } = useConfirm();
   const [urls, setUrls] = useState([]);
   const [entities, setEntities] = useState([]);
@@ -101,11 +104,28 @@ export default function AccessUrls() {
   const [spotlightOpen, setSpotlightOpen] = useState(false);
 
   // react-hook-form: un único estado para el modal de creación.
-  const { control, handleSubmit, reset, formState: { errors } } = useForm({
+  const { control, handleSubmit, reset, watch, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { entityId: "", role: "entity_admin" },
     mode: "onChange",
   });
+
+  // Valores actuales de los campos (para hero y secciones)
+  const entityValue = watch("entityId");
+  const roleValue = watch("role");
+
+  // Textos de secciones con respaldo si la clave no existe aún.
+  const tx = (key, fallback) => {
+    const v = t(key);
+    return !v || v === key ? fallback : v;
+  };
+
+  // Avance del alta, para el medidor de la cabecera y los checks del riel.
+  const sec1Done = !!entityValue && !errors.entityId;
+  const sec2Done = !!roleValue && !errors.role;
+  const sectionFlags = [sec1Done, sec2Done];
+  const doneCount = sectionFlags.filter(Boolean).length;
+  const modalEntityName = entityValue ? entities.find((e) => e._id === entityValue)?.name : undefined;
 
   const load = useCallback(
     () => adminApi.accessUrls({ entityId, role }).then((d) => setUrls(d.urls)).catch((e) => notifyError(e)),
@@ -145,7 +165,7 @@ export default function AccessUrls() {
     try {
       await adminApi.createAccessUrl({ entityId: values.entityId, role: values.role });
       notifySaved("URL creada");
-      setModal(false);
+      setModal(null);
       reset({ entityId: "", role: "entity_admin" });
       load();
     } catch (err) {
@@ -154,7 +174,7 @@ export default function AccessUrls() {
         setEntityId(existingUrl.entityId || values.entityId);
         setRole(existingUrl.role || values.role);
         setQuery(existingUrl.slug || "");
-        setModal(false);
+        setModal(null);
         reset({ entityId: "", role: "entity_admin" });
         notifyError(new Error(rt("accessUrlExists", existingUrl.isActive)));
         return;
@@ -413,40 +433,70 @@ export default function AccessUrls() {
       />
 
 <FormModal
-        open={modal}
-        onClose={() => (busy ? undefined : setModal(false))}
+        open={!!modal}
+        onClose={() => (busy ? undefined : setModal(null))}
         title={rt("newUrl")}
-        description="El slug se genera al azar y el contexto se cifra con el secreto del sitio. No se pueden escribir a mano."
+        description={t("urlsModalDescription")}
         size="md"
         closeOnOverlay={!busy}
         closeOnEsc={!busy}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setModal(false)} disabled={busy}>{rt("cancel")}</Button>
+            <Button type="button" variant="ghost" onClick={() => setModal(null)} disabled={busy}>{rt("cancel")}</Button>
             <Button type="submit" form="admin-url-form" loading={busy}>{rt("createUrl")}</Button>
           </>
         }
       >
-        <form id="admin-url-form" onSubmit={handleSubmit(create)} className="space-y-4 pt-1" noValidate>
-          <EntitySelectField
-            control={control}
-            name="entityId"
-            entities={entities}
-            label={rt("entity")}
-            error={errors.entityId?.message}
+        <form id="admin-url-form" onSubmit={handleSubmit(create)} className="um-form" noValidate>
+          <UserModalHero
+            name={modalEntityName}
+            email="/a/••••••••"
+            mono
+            icon={Link2}
+            roleLabel={ROLE_I18N_KEY[roleValue] ? t(ROLE_I18N_KEY[roleValue]) : ROLE_LABEL[roleValue] || roleValue}
+            done={doneCount}
+            total={sectionFlags.length}
+            label={tx("usersFormProgress", "Progreso")}
           />
-          <AdminSelect
-            id="admin-url-role"
-            label={rt("role")}
+
+          <UserSection
+            n={1}
+            index={0}
+            icon={Building2}
+            done={sec1Done}
+            title={tx("urlsSecIdentity", "Identidad")}
+            hint={tx("urlsSecIdentityHint", "A qué entidad pertenecerá esta URL de acceso.")}
+          >
+            <EntitySelectField
+              control={control}
+              name="entityId"
+              entities={entities}
+              label={rt("entity")}
+              error={errors.entityId?.message}
+            />
+          </UserSection>
+
+          <UserSection
+            n={2}
+            index={1}
             icon={KeyRound}
-            control={control}
-            name="role"
-            error={errors.role?.message}
-            options={[
-              <option key="entity_admin" value="entity_admin">{ROLE_LABEL.entity_admin}</option>,
-              <option key="form_creator" value="form_creator">{ROLE_LABEL.form_creator}</option>,
-            ]}
-          />
+            done={sec2Done}
+            title={tx("urlsSecAccess", "Acceso")}
+            hint={tx("urlsSecAccessHint", "Qué rol tendrán las cuentas que utilicen este enlace.")}
+          >
+            <AdminSelect
+              id="admin-url-role"
+              label={rt("role")}
+              icon={KeyRound}
+              control={control}
+              name="role"
+              error={errors.role?.message}
+              options={[
+                <option key="entity_admin" value="entity_admin">{ROLE_LABEL.entity_admin}</option>,
+                <option key="form_creator" value="form_creator">{ROLE_LABEL.form_creator}</option>,
+              ]}
+            />
+          </UserSection>
         </form>
       </FormModal>
     </div>

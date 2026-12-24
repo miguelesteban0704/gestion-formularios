@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Activity, Building2, Hash, Layers, LayoutGrid, Pencil, Plus, PowerOff, Settings, Tag, Trash2 } from "lucide-react";
+import { Activity, Building2, Layers, LayoutGrid, Pencil, Plus, PowerOff, Settings, Trash2 } from "lucide-react";
 import { adminApi } from "../../services/index.js";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { Pill } from "../../components/admin/AdminTable.jsx";
@@ -14,11 +14,7 @@ import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "../../lib/utils.js";
-import {
-  AdminFieldGroup,
-  AdminInput,
-  AdminSelect,
-} from "../../components/admin/FormFields.jsx";
+import { EntityFormFields } from "../../components/admin/EntityFormFields.jsx";
 import {
   AdminHeader,
   AdminPanel,
@@ -425,52 +421,12 @@ export default function Entities() {
           </>
         }
       >
-        <form id="admin-entity-form" onSubmit={handleSubmit(submit)} className="space-y-4 pt-1" noValidate>
-          {isCreate && (
-            <AdminInput
-              id="adm-entity-code"
-              label={t("entitiesCode")}
-              icon={Hash}
-              placeholder={t("entitiesCodeExample")}
-              autoComplete="off"
-              spellCheck={false}
-              className="adm-mono"
-              control={control}
-              name="code"
-              error={errors.code?.message}
-            />
-          )}
-          <AdminInput
-            id="adm-entity-name"
-            label={t("entitiesOfficialName")}
-            icon={Building2}
-            placeholder={t("entitiesOfficialNamePlaceholder")}
+        <form id="admin-entity-form" onSubmit={handleSubmit(submit)} noValidate>
+          <EntityFormFields
             control={control}
-            name="name"
-            error={errors.name?.message}
-          />
-          <AdminInput
-            id="adm-entity-shortname"
-            label={t("entitiesShortName")}
-            icon={Tag}
-            placeholder={t("entitiesShortNamePlaceholder")}
-            autoComplete="off"
-            spellCheck={false}
-            hint={t("entitiesShortNameHint")}
-            control={control}
-            name="shortName"
-            error={errors.shortName?.message}
-          />
-          <AdminSelect
-            id="adm-entity-category"
-            label={t("entitiesCategoryLabel")}
-            icon={Layers}
-            control={control}
-            name="category"
-            error={errors.category?.message}
-            options={categoryOptions.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
+            errors={errors}
+            isCreate={isCreate}
+            lockedCode={modal?.entity?.code}
           />
         </form>
       </FormModal>

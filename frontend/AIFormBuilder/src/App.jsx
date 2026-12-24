@@ -18,6 +18,7 @@ import { ADMIN_PAGES, canSeeAdminPage, canSeeEntityAdminPage, canSeeStatsPage, i
 import { applyDocumentTitle } from "./lib/pageTitle.js";
 import { PreferencesSync } from "./components/settings/PreferencesSync.jsx";
 import { BlackTipManager } from "./components/ui/BlackTipManager.jsx";
+import ConnectionStatus from "./components/ConnectionStatus.jsx";
 import { SpotlightSurfaceManager } from "./components/ui/SpotlightSurfaceManager.jsx";
 import { LocaleSync } from "./components/LocaleSync.jsx";
 import {
@@ -319,6 +320,9 @@ export default function App() {
   return (
     <>
       <PreferencesSync />
+      {/* Monitor global de conectividad: toast al perder/restaurar internet,
+          en cualquier página, con o sin sesión y con cualquier rol. */}
+      <ConnectionStatus />
       {/* Todo `title` nativo suelto del sitio se pinta como tooltip negro
           premium en vez del cuadro por defecto del navegador. */}
       <BlackTipManager />

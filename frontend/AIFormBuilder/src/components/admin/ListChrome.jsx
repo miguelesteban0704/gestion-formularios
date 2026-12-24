@@ -15,6 +15,7 @@ import { Tooltip } from "../ui/Tooltip.jsx";
 import { BlackTip } from "../ui/BlackTip.jsx";
 import { Pill } from "./AdminTable.jsx";
 import { EmptyState } from "./AdminKit.jsx";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "@/shared/skills";
 import "./admin.css";
 

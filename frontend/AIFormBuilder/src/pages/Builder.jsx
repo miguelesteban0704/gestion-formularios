@@ -891,10 +891,10 @@ function DropSlot({ innerRef, side, isOver, isDragging }) {
           <span className="cv-slot-txt">
             <b>
               {isOver
-                ? top ? "Suelta aquí — al inicio" : "Suelta aquí — al final"
-                : top ? "Arrastra aquí para colocar al inicio" : "Arrastra aquí para colocar al final"}
+                ? top ? t("builderDropSlotOverTop") : t("builderDropSlotOverBottom")
+                : top ? t("builderDropSlotTop") : t("builderDropSlotBottom")}
             </b>
-            {isOver && <small>{top ? "Se insertará como primer campo" : "Se añadirá después del último campo"}</small>}
+            {isOver && <small>{top ? t("builderDropSlotFirst") : t("builderDropSlotLast")}</small>}
           </span>
         </div>
       </div>

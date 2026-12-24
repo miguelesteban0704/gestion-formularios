@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useId, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Search, Check, X, Lock, Unlock, MapPin } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { getDropdownWidth } from "./chronoSelectUtils.js";
@@ -37,16 +37,43 @@ export function ChronoSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [rect, setRect] = useState(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const selectRef = useRef(null);
   const triggerRef = useRef(null);
+  const keyboardNav = useRef(false);
+  const listboxId = `chrono-select-${useId()}`;
+  const optionId = (i) => `${listboxId}-option-${i}`;
 
   const placeholderText = placeholder ?? (t ? t("placeholder") : "Seleccionar…");
 
+  // `searchText` (p. ej. "Nombre CODE") permite buscar por más campos sin
+  // ensuciar el rótulo visible; sin él se busca por `label` como siempre.
   const filtered = options.filter((opt) => {
     if (!query) return true;
     const q = query.toLowerCase();
-    return String(opt.label).toLowerCase().includes(q);
+    return String(opt.searchText ?? opt.label ?? "").toLowerCase().includes(q);
   });
+
+  // Agrupación opcional por `opt.group` (catálogo de entidades por categoría).
+  // Los selects sin `group` siguen pintando la lista plana de siempre.
+  const groups = [];
+  if (filtered.some((opt) => opt.group)) {
+    const byGroup = new Map();
+    for (const opt of filtered) {
+      const key = opt.group ?? "";
+      if (!byGroup.has(key)) byGroup.set(key, { label: key, icon: opt.groupIcon, items: [] });
+      byGroup.get(key).items.push(opt);
+    }
+    for (const group of byGroup.values()) groups.push(group);
+  }
+
+  // Con listas largas (p. ej. 80+ entidades), la navegación por teclado
+  // mantiene visible la opción activa sin que el puntero provoque saltos.
+  useEffect(() => {
+    if (!isOpen || !keyboardNav.current) return;
+    keyboardNav.current = false;
+    document.getElementById(`${listboxId}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, isOpen, listboxId]);
 
   // Bloqueo por dependencia (p. ej. municipio sin provincia)
   const locked = Boolean(requires) && !requires.met;
@@ -144,6 +171,31 @@ export function ChronoSelect({
     setIsOpen(false);
     setQuery("");
     onChange(opt.value);
+    requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+  };
+
+  const onListKeyDown = (event) => {
+    if (!filtered.length) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      keyboardNav.current = true;
+      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      keyboardNav.current = true;
+      setActiveIndex((i) => Math.max(i - 1, 0));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      keyboardNav.current = true;
+      setActiveIndex(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      keyboardNav.current = true;
+      setActiveIndex(filtered.length - 1);
+    } else if (event.key === "Enter" && filtered[activeIndex]) {
+      event.preventDefault();
+      handleSelect(filtered[activeIndex]);
+    }
   };
 
   const toggle = () => {
@@ -151,7 +203,11 @@ export function ChronoSelect({
     if (disabled) return;
     setIsOpen((prev) => {
       const next = !prev;
-      if (next) positionDropdown();
+      if (next) {
+        positionDropdown();
+        setActiveIndex(0);
+        keyboardNav.current = false;
+      }
       return next;
     });
     if (!isOpen && searchable) setQuery("");
@@ -160,6 +216,54 @@ export function ChronoSelect({
   const selectedOpt = options.find((o) => o.value === value);
   const dropdownWidth = rect ? getDropdownWidth(rect.width, dropdownMinWidth) : 0;
   const textStyle = textColor ? { color: textColor } : undefined;
+
+  const renderOption = (opt, i) => {
+    const isSelected = opt.value === value;
+    return (
+      <motion.button
+        key={opt.value}
+        id={optionId(i)}
+        type="button"
+        role="option"
+        aria-selected={isSelected}
+        data-active={i === activeIndex ? "true" : undefined}
+        onMouseMove={() => setActiveIndex(i)}
+        whileHover={{ scale: 1.02, transition: { duration: 0.02 } }}
+        onClick={(e) => { e.stopPropagation(); handleSelect(opt); }}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-base transition-all duration-200 cursor-pointer text-left",
+          "lumo-select-option",
+          optionClassName,
+          i === activeIndex && "bg-slate-50/80 dark:bg-slate-800/70",
+          isSelected
+            ? "lumo-select-option--selected bg-gradient-to-r from-brand-500/10 to-brand-100/30 border border-brand-500/75 text-brand-700 font-medium shadow-[0_0_20px_rgba(59,130,246,0.15)] dark:bg-brand-900/30 dark:border-brand-700/70 dark:text-brand-300"
+            : "border-slate-300 dark:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
+        )}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: Math.min(i, 10) * 0.03, duration: 0.2 }}
+      >
+        {isSelected && (
+          <div className="h-2 w-2 shrink-0 rounded-full bg-brand-600 dark:bg-brand-400" />
+        )}
+        <Check
+          className={cn(
+            "h-4 w-4 shrink-0",
+            isSelected
+              ? "lumo-select-check--checked text-brand-600 dark:text-brand-400"
+              : "opacity-0"
+          )}
+        />
+        {opt.icon ?? null}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate" style={textStyle}>{opt.label}</span>
+          {opt.subtitle && (
+            <span className="mt-0.5 block truncate text-xs text-fg-muted">{opt.subtitle}</span>
+          )}
+        </span>
+      </motion.button>
+    );
+  };
 
   const triggerClasses = cn(
     "chrono-select-trigger relative flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-base transition-all duration-300 bg-white/60 dark:bg-slate-900/50 backdrop-blur-sm",
@@ -197,7 +301,14 @@ export function ChronoSelect({
       className={triggerClasses}
       aria-label={locked && ariaLabel ? `${ariaLabel}. ${lockMessage}` : ariaLabel}
       aria-haspopup="listbox"
+      aria-controls={isOpen ? listboxId : undefined}
       aria-expanded={isOpen}
+      onKeyDown={(event) => {
+        if (!isOpen) return;
+        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.key === "Enter") {
+          onListKeyDown(event);
+        }
+      }}
     >
       {locked ? (
         <span className={cn("cs-route", !Icon && "cs-route--bare")}>
@@ -228,14 +339,21 @@ export function ChronoSelect({
                 </motion.span>
               </div>
             )}
-            <span
-              className={cn(
-                "truncate min-w-0 text-fg dark:text-slate-100 font-medium",
-                !value && !selectedOpt ? "opacity-60 italic" : ""
+            <span className="min-w-0 flex-1 text-left">
+              <span
+                className={cn(
+                  "block truncate text-fg dark:text-slate-100 font-medium",
+                  !value && !selectedOpt ? "opacity-60 italic" : ""
+                )}
+                style={textStyle}
+              >
+                {selectedOpt?.label || value || (justUnlocked && options.length ? readyText : placeholderText)}
+              </span>
+              {selectedOpt?.subtitle && (
+                <span className="mt-0.5 block truncate text-xs text-fg-muted">
+                  {selectedOpt.subtitle}
+                </span>
               )}
-              style={textStyle}
-            >
-              {selectedOpt?.label || value || (justUnlocked && options.length ? readyText : placeholderText)}
             </span>
           </div>
           <span className="flex shrink-0 items-center gap-2">
@@ -312,7 +430,17 @@ export function ChronoSelect({
                   <input
                     type="text"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setActiveIndex(0);
+                      keyboardNav.current = false;
+                    }}
+                    onKeyDown={onListKeyDown}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={isOpen}
+                    aria-controls={listboxId}
+                    aria-activedescendant={filtered[activeIndex] ? optionId(activeIndex) : undefined}
                     placeholder={t ? t("search") : "Buscar…"}
                     className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-slate-50/60 dark:bg-slate-800/60 dark:border-slate-600 dark:text-slate-100"
                     autoFocus
@@ -321,46 +449,27 @@ export function ChronoSelect({
               ) : null}
 
               {filtered.length > 0 ? (
-                <AnimatePresence mode="wait">
-                  {filtered.map((opt, i) => {
-                    const isSelected = opt.value === value;
-                    return (
-                      <motion.button
-                        key={opt.value}
-                        type="button"
-                        whileHover={{ scale: 1.02, transition: { duration: 0.02 } }}
-                        onClick={(e) => { e.stopPropagation(); handleSelect(opt); }}
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-base transition-all duration-200 cursor-pointer text-left",
-                          "lumo-select-option",
-                          optionClassName,
-                          isSelected
-                            ? "lumo-select-option--selected bg-gradient-to-r from-brand-500/10 to-brand-100/30 border border-brand-500/75 text-brand-700 font-medium shadow-[0_0_20px_rgba(59,130,246,0.15)] dark:bg-brand-900/30 dark:border-brand-700/70 dark:text-brand-300"
-                            : "border-slate-300 dark:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
-                        )}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.04, duration: 0.2 }}
-                      >
-                        {isSelected && (
-                          <div className="h-2 w-2 shrink-0 rounded-full bg-brand-600 dark:bg-brand-400" />
-                        )}
-                        <Check
-                          className={cn(
-                            "h-4 w-4 shrink-0",
-                            isSelected
-                              ? "lumo-select-check--checked text-brand-600 dark:text-brand-400"
-                              : "opacity-0"
+                <div id={listboxId} role="listbox" aria-label={ariaLabel || placeholderText}>
+                  {groups.length ? (
+                    groups.map((group, gi) => {
+                      const start = filtered.indexOf(group.items[0]);
+                      return (
+                        <div key={group.label || `group-${gi}`} role="group" aria-label={group.label || undefined} className="mb-1 last:mb-0">
+                          {group.label && (
+                            <p className="flex items-center gap-2 px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.08em] text-fg-muted">
+                              {group.icon}
+                              <span className="truncate">{group.label}</span>
+                              <span className="ml-auto opacity-70">{group.items.length}</span>
+                            </p>
                           )}
-                        />
-                        {opt.icon ?? null}
-                        <span className="flex-1 truncate" style={textStyle}>
-                          {opt.label}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </AnimatePresence>
+                          {group.items.map((opt, j) => renderOption(opt, start + j))}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    filtered.map(renderOption)
+                  )}
+                </div>
               ) : (
                 <div className="px-4 py-3 text-sm opacity-60 text-center dark:text-slate-400 italic">
                   {query ? (t ? t("noMatches") : "Sin coincidencias") : (t ? t("noOptions") : "Sin opciones")}

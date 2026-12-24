@@ -41,13 +41,10 @@ export default function Settings() {
   const [tab, setTab] = useState("appearance");
   const tabRefs = useRef({});
 
-  /* Textos propios con ternarios inline para no tocar el diccionario global. */
-  const es = String(language).startsWith("es");
-
   const TABS = [
-    { id: "perfil", icon: User, label: t("tabProfile"), desc: es ? "Identidad y datos de la cuenta" : "Identity and account details" },
-    { id: "appearance", icon: Palette, label: t("tabAppearance"), desc: es ? "Tema, idioma y color de acento" : "Theme, language and accent color" },
-    { id: "devices", icon: Laptop, label: t("tabDevices"), desc: es ? "Sesiones y dispositivos activos" : "Active sessions and devices" },
+    { id: "perfil", icon: User, label: t("tabProfile"), desc: t("settingsTabPerfilDesc") },
+    { id: "appearance", icon: Palette, label: t("tabAppearance"), desc: t("settingsTabAppearanceDesc") },
+    { id: "devices", icon: Laptop, label: t("tabDevices"), desc: t("settingsTabDevicesDesc") },
   ];
 
   /* Identidad: los campos exactos dependen de la sesión; se cae con elegancia. */
@@ -138,7 +135,7 @@ export default function Settings() {
         <div className="st-hero-copy">
           <span className="st-role">
             <ShieldCheck aria-hidden="true" />
-            {es ? "Super administrador" : "Super admin"}
+            {t("settingsSuperAdminRole")}
             <i className="st-role-dot" aria-hidden="true" />
           </span>
           <h1 className="st-h1">{t("settings")}</h1>
@@ -195,7 +192,6 @@ function AppearanceSettings() {
   const { theme, setTheme, accent, setAccent } = useTheme();
   const { language, changeLanguage } = useLanguage();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: settingsApi.get });
-  const es = String(language).startsWith("es");
 
   // Guardado explícito: mientras esta pestaña está abierta, PreferencesSync no
   // autoguarda. Solo el botón "Guardar cambios" persiste tema+acento+idioma.
@@ -302,7 +298,7 @@ function AppearanceSettings() {
                 {dirty ? t("unsavedChanges") : t("appearanceUpToDate")}
               </p>
               {dirty && cambios.length > 0 ? (
-                <ul className="st-chips" aria-label={es ? "Cambios pendientes" : "Pending changes"}>
+                <ul className="st-chips" aria-label={t("settingsPendingChangesAria")}>
                   {cambios.map((c) => (
                     <li key={c} className="st-chip">
                       {c}

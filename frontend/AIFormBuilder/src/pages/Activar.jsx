@@ -47,7 +47,7 @@ export default function Activar() {
   const navigate = useNavigate();
   const rt = useRoleT();
   const { language, t } = useLanguage();
-  const es = language === "es";
+
   /* Se lee en el render, como en `LocalLogin`: la URL no cambia bajo los pies
      de esta página, así que no hace falta un efecto para guardarlo en estado. */
   const params = new URLSearchParams(window.location.search);
@@ -114,7 +114,7 @@ export default function Activar() {
     <main className="bg-app flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md text-center">
         <h1 className="text-2xl font-semibold text-fg" style={{ fontFamily: "var(--font-display)" }}>
-          {es ? "Enlace no válido" : "Invalid link"}
+          {t("activationInvalidTitle")}
         </h1>
         <p className="mt-3 text-sm text-muted">{message}</p>
         <Link

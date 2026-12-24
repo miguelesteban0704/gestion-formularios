@@ -141,7 +141,9 @@ test("los cinco bentos del panel y las tarjetas de formulario quedan intactos", 
     /spotlight=\{false\}/,
     "la fila de formularios de la entidad ya no opta out del spotlight",
   );
-  for (const file of ["AdminKit.jsx", "FormFields.jsx", "AccessUrlSelect.jsx", "EntitySelect.jsx"]) {
+  // EntitySelect pasó a ChronoSelect (desplegable en portal), así que ya no
+  // pertenece a las superficies `card-surface--menu`.
+  for (const file of ["AdminKit.jsx", "FormFields.jsx", "AccessUrlSelect.jsx"]) {
     assert.match(read(`src/components/admin/${file}`), /card-surface card-surface--menu/);
   }
   assert.match(card, /spotlight = true/);

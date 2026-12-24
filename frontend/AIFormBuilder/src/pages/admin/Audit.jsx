@@ -537,7 +537,7 @@ function relativeTime(date, locale) {
    El tono sale de la acción (formatAction.tone); el medallón dibuja su anillo
    alrededor del icono de la acción. Los estilos son DETAIL_MODAL_CSS (arriba). */
 function AuditDetailModal({ log, onClose, rt }) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const isEs = language !== "en";
   const L = (es, en) => (isEs ? es : en);
   const locale = isEs ? "es" : "en";
@@ -947,7 +947,7 @@ function AuditDetailModal({ log, onClose, rt }) {
                   <pre className="adt-json" dangerouslySetInnerHTML={{ __html: jsonHtml }} />
                   {collapsible && (
                     <button type="button" className="adt-more" aria-expanded={jsonOpen} onClick={() => setJsonOpen((v) => !v)}>
-                      {jsonOpen ? L("Contraer", "Collapse") : L("Ver todo", "Show all")}
+                      {jsonOpen ? t("auditDetailCollapse") : t("auditDetailShowAll")}
                       <ChevronDown aria-hidden="true" />
                     </button>
                   )}
@@ -959,7 +959,7 @@ function AuditDetailModal({ log, onClose, rt }) {
           <footer className="adt-foot">
             <span className="adt-hint">
               <kbd className="adt-kbd">Esc</kbd>
-              {L("para cerrar", "to close")}
+              {t("auditDetailCloseHint")}
             </span>
             <button
               ref={closeRef}
