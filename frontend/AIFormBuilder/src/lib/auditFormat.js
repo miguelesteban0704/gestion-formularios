@@ -277,6 +277,42 @@ export function formatDetail(log, rt) {
   return { summary, raw };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────
+// 6. Tipo de cambio y antes/después del modal de detalle
+// ─────────────────────────────────────────────────────────────────────────────────────
+const AUDIT_CREATION_RE = /^(user|entity|category|form|access_url)\.create(?:_from_template)?$/;
+const AUDIT_MODIFICATION_RE = /\.(update|toggle|regenerate|publish|visibility\.changed)$/;
+
+/** Acción que creó un elemento nuevo (el alta en administración). */
+export function isAuditCreation(action) {
+  return AUDIT_CREATION_RE.test(String(action || ""));
+}
+
+/** Acción que modificó un elemento existente. */
+export function isAuditModification(action) {
+  return AUDIT_MODIFICATION_RE.test(String(action || ""));
+}
+
+const changeNorm = (v) =>
+  v === null || v === undefined || v === "" ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+
+/**
+ * Extrae las filas antes/después guardadas por el backend en `details.changes`.
+ * Devuelve `{ before, after, rows }` (solo campos con diferencia) o `null` en
+ * registros sin diff (antiguos o acciones que no lo registran).
+ */
+export function getAuditChanges(log = {}) {
+  const changes = log?.details?.changes;
+  if (!changes || typeof changes !== "object") return null;
+  const before = changes.before && typeof changes.before === "object" ? changes.before : {};
+  const after = changes.after && typeof changes.after === "object" ? changes.after : {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const rows = keys
+    .filter((key) => changeNorm(before[key]) !== changeNorm(after[key]))
+    .map((key) => ({ key, before: before[key], after: after[key] }));
+  return rows.length ? { before, after, rows } : null;
+}
+
 export function formatAuditNotification(notification, rt) {
   const log = notification?.auditLog;
   if (

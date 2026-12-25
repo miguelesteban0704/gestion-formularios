@@ -272,6 +272,7 @@ export default function Entities() {
           eyebrow={rt("entities")}
           title={t("entitiesTitle")}
           description={t("entitiesDesc")}
+          icon={Building2}
         >
           <Button size="md" onClick={openCreate}>
             <Building2 className="h-4 w-4" strokeWidth={1.7} />

@@ -16,6 +16,7 @@ import { getFormAnalytics } from "../services/analytics.service.js";
 import { randomAccessSlug, sealAccessContext } from "../utils/urlCrypto.js";
 import { ROLES, auditNow } from "../middleware/rbac.js";
 import { accessUrlSnapshot, userSnapshot } from "../utils/auditTarget.js";
+import { auditChangesFor } from "../utils/auditChanges.js";
 
 /**
  * Panel del `entity_admin` (Gestión de Entidad).
@@ -227,11 +228,12 @@ export const updateUser = asyncHandler(async (req, res) => {
         reason: deactivated ? "entity_admin" : "credentials",
       }, { client });
     }
+    const changes = auditChangesFor("user", target, updated);
     await auditNow(req, "user.update", {
       entityType: "user",
       entityId: updated._id,
       scopeEntityId: entityId,
-      ...auditData,
+      ...(changes ? { changes } : auditData),
       ...userSnapshot(updated),
     }, { client });
     return updated;
@@ -367,12 +369,14 @@ export const regenerateAccessUrl = asyncHandler(async (req, res) => {
     }, client);
     if (!updated) throw ApiError.notFound("URL de acceso no encontrada");
 
+    const changes = auditChangesFor("access_url", current, updated);
     await auditNow(req, "access_url.regenerate", {
       entityType: "access_url",
       entityId: updated._id,
       ...accessUrlSnapshot(current),
       scopeEntityId: entityId,
       newAccessUrlSlug: updated.slug,
+      ...(changes ? { changes } : {}),
     }, { client });
     return updated;
   });

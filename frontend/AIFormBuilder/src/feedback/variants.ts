@@ -11,6 +11,9 @@ export const dialogSize = cva("", {
       md: "max-w-[560px]",
       lg: "max-w-[680px]",
       xl: "max-w-[880px]",
+      /* Vista previa del builder: el formulario dentro necesita más aire que
+         los diálogos de gestión para lucir igual que en la página publicada. */
+      "2xl": "max-w-[1040px]",
     },
   },
   defaultVariants: { size: "md" },
@@ -43,5 +46,5 @@ export const buttonVariant = cva("", {
 });
 
 export type AlertTone = "success" | "error" | "warning" | "info" | "loading";
-export type DialogSize = "sm" | "md" | "lg" | "xl";
+export type DialogSize = "sm" | "md" | "lg" | "xl" | "2xl";
 export type FeedbackButtonVariant = "neutral" | "primary" | "success" | "danger" | "info";

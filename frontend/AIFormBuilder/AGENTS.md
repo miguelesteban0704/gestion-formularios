@@ -1,5 +1,36 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-25 — Modal de vista previa y preguntas del formulario publicado, más anchos
+
+**Reporte:** dar un poco más de ancho al modal de vista previa del builder y a la sección de preguntas de los formularios publicados.
+
+**Cambio (solo frontend):**
+- `src/feedback/variants.ts` — `dialogSize` gana el tamaño `2xl` (`max-w-[1040px]`), ampliado desde `xl` (`880px`), y se añade a `DialogSize`. El resto de variantes (`sm`/`md`/`lg`/`xl`) quedan intactas.
+- `src/pages/Builder.jsx` — el `Modal` de vista previa pasa de `size="xl"` a `size="2xl"`.
+- `src/components/public/FormView.jsx` — el `<form>` que envuelve cabecera, preguntas y envío pasa de `max-w-xl` (576 px) a `max-w-3xl` (768 px): el bloque `space-y-6` de preguntas pasa de 480 a 672 px de área útil tanto en la página publicada como en la vista previa del modal.
+
+**Regresión nueva:** `qa/preview-modal-and-questions-width.test.js` (3: variante `2xl` del modal, `dialogSize` `xl`/`2xl` y SSR real de `FormView` en modo público y preview).
+
+**Verificación:** sonda Chrome headless con el CSS compilado: modal 1040 px, formulario 768 px, preguntas 672 px; formulario publicado a 1440 px = 768 px (columna de 778 px), a 1280 px = 691 px, a 1024 px = 553 px · focalizado 32/32 (nueva + builder, `form-title-i18n`, `conditional-fields`, `chrono-select-ready-text-width`, `province-municipality-chronoselect`) · `tsc` 0 · `oxlint` 0 errores (warning preexistente de `Sparkles`) · `build` 0 · `git diff --check` solo avisos CRLF. Sin backend ni reinicio; basta recargar el frontend.
+
+### 2026-12-25 — «Municipios disponibles: N» ya no recorta el número al desbloquear
+
+**Reporte:** al elegir una provincia, el Municipio anuncia «Municipios disponibles: N» en el trigger junto a la pastilla con el nombre de la provincia; en la vista previa del builder (y en formularios estrechos) el número del final se quedaba acortado con puntos suspensivos por falta de espacio.
+
+**Causa raíz:** en `ChronoSelect.jsx`, el texto del aviso y el grupo derecho (`cs-chip` de hasta 9 rem + chevrón) competían por la misma fila; el `div` del texto no tenía `flex-1` y el `truncate` del `readyText` recortaba el final antes de ceder espacio la pastilla decorativa.
+
+**Cambio (solo frontend):** `showReadyText` gobierna el aviso y marca el trigger con `cs-unlocked`; `ChronoSelect.css` da prioridad a `.cs-main` (`min-width: 12.5rem`) y permite que `.cs-trailing` y `.cs-chip` se encojan mientras el aviso está visible. El número completo se lee en es/en sin tocar el aspecto del resto de estados. Regresión nueva: `qa/chrono-select-ready-text-width.test.js` (3).
+
+**Verificación:** sonda Chrome headless con CSS compilado en 15 combinaciones (es/en, provincia corta/larga, trigger de 536 a 260 px): 0 recortes (antes se recortaba desde 340 px), texto ≥ 200 px y pastilla encogiéndose · focalizado 3/3 nueva + 8/8 vecinas (`province-municipality-chronoselect`, `entity-select-chrono`; los 3 fallos de `chrono-select-search` son preexistentes en HEAD) · `tsc` 0 · `oxlint` 0 errores (warnings preexistentes) · `build` 0. Sin backend ni reinicio; basta recargar el frontend.
+
+### 2026-12-25 — Builder: `t is not defined` al arrastrar en las ranuras del lienzo
+
+**Causa raíz:** el commit `fc24728` sustituyó los literales de `DropSlot` (componente a nivel de módulo en `src/pages/Builder.jsx`) por claves `t("builderDropSlot*")`, pero `t` solo existe dentro de `Builder` (`useLanguage()`). Al abrir un formulario con preguntas y arrastrar un campo se montaban las ranuras superior/inferior y reventaban con `ReferenceError: t is not defined`.
+
+**Cambio (solo frontend):** `DropSlot` obtiene su propio `t` con `useLanguage()` (ya importado en el archivo) y se exporta para permitir regresión real. Prueba nueva `qa/builder-drop-slot-i18n.test.js` con SSR en es/en para los cuatro estados (arriba/abajo, dentro/fuera); vista en rojo con el error exacto antes del cambio.
+
+**Verificación:** focalizado 11/11 (nueva + `builder-header-button-clearance` + `builder-mobile-field-modal`) · `typecheck` 0 · `oxlint` 0 errores (warning preexistente de `Sparkles`) · `build` OK. Los 401 de `/api/auth/local/login` en consola no vienen del builder: son respuestas de intentos de login local fallidos (`localAuthApi.login` con `NO_LOGOUT`), ajenos a `Builder.jsx`. Sin backend ni reinicio; basta recargar el frontend.
+
 ### 2026-12-23 — Builder: Atrás/Adelante no descarta cambios silenciosamente
 
 **Causa raíz:** el `popstate` del `BrowserRouter` podía ejecutarse antes que el guard asociado al builder y cambiar la ruta antes de pedir confirmación.

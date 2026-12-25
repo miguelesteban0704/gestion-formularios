@@ -26,7 +26,7 @@ import "./admin.css";
    Mismo lenguaje que el resto del panel: título grande, eyebrow con punto de marca
    y descripción en `text-ink-muted`. El contador se escribe en la
    interfaz además de anunciarse por `aria-live`. */
-export function AdminHeader({ eyebrow, title, description, children }) {
+export function AdminHeader({ eyebrow, title, description, icon: Icon, children }) {
   return (
     <header className="adm-rise flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" style={{ "--i": 0 }}>
       <div className="min-w-0">
@@ -36,9 +36,16 @@ export function AdminHeader({ eyebrow, title, description, children }) {
             {eyebrow}
           </p>
         )}
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-fg sm:text-4xl">
-          {title}
-        </h1>
+        <div className="mt-2 flex items-center gap-3">
+          {Icon && (
+            <span className="grid h-11 w-11 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm backdrop-blur-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white">
+              <Icon className="h-5 w-5" />
+            </span>
+          )}
+          <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
+            {title}
+          </h1>
+        </div>
         {description && <p className="mt-2 max-w-2xl text-sm text-ink-muted">{description}</p>}
       </div>
       {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}

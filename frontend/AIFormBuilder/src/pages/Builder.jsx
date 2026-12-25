@@ -625,7 +625,7 @@ export default function Builder() {
 
           {/* Center: canvas — modern drop canvas with perfect light/dark contrast */}
           <main className="min-w-0 flex-1 overflow-y-auto scrollbar-thin bg-slate-50 dark:bg-[#070a12]">
-            <div className="mx-auto max-w-[640px] px-4 py-8">
+            <div className="mx-auto max-w-[760px] px-4 py-8">
               {/* Mobile: la columna de campos solo existe en escritorio, así que
                   aquí se abre la misma paleta dentro de un modal. */}
               <div className="mb-4 lg:hidden">
@@ -772,7 +772,7 @@ export default function Builder() {
       </DndContext>
 
       {/* Preview */}
-      <Modal open={preview} onClose={() => setPreview(false)} size="xl" title={t("preview")} orb={
+      <Modal open={preview} onClose={() => setPreview(false)} size="2xl" title={t("preview")} orb={
         /* Sin `--cr-orb`: mismo motivo que en Compartir y en el generador de
            IA — el orbe se tiñe con `--glass-chroma` y el diálogo sigue al
            acento de la cuenta. */
@@ -874,7 +874,8 @@ function DragPreview({ drag }) {
 /** Zona de soltar de los bordes (inicio / final). Cerrada mide 0 y no recibe
     punteros; al arrastrar se abre con una transición de altura (grid 0fr→1fr)
     y, bajo el cursor, se ilumina como una «ranura» de luz. */
-function DropSlot({ innerRef, side, isOver, isDragging }) {
+export function DropSlot({ innerRef, side, isOver, isDragging }) {
+  const { t } = useLanguage();
   const top = side === "top";
   return (
     <div

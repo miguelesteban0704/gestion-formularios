@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Link2,
   Lock,
+  LayoutDashboard as LayoutDashboardIcon,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
@@ -101,6 +102,9 @@ export default function Dashboard() {
       {/* Greeting */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
+          <span className="inline-grid h-10 w-10 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white mr-2 align-middle">
+            <LayoutDashboardIcon className="h-5 w-5" />
+          </span>
           {isAuthenticated ? `${greeting}, ${user?.name?.split(" ")[0]}!` : t("publicDashboard")}
         </h1>
         <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} className="shadow-glow self-start sm:self-auto">

@@ -282,6 +282,7 @@ export default function AccessUrls() {
           eyebrow={rt("accessUrls")}
           title="URLs de acceso"
           description="Una dirección por entidad y rol. El contexto va cifrado y atado al slug, así que un enlace no se puede traslado a otra entidad."
+          icon={Link2}
         >
           <Button size="md" onClick={() => setModal(true)}>
             <Link2 className="h-4 w-4" strokeWidth={1.7} /> {rt("newUrl")}

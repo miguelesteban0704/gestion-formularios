@@ -4,6 +4,7 @@ import {
   Braces,
   Building2,
   Building,
+  ArrowLeftRight,
   Check,
   ChevronDown,
   Clock,
@@ -47,7 +48,10 @@ import {
   formatIP,
   formatDetail,
   formatRole,
+  getAuditChanges,
   getAuditTarget,
+  isAuditCreation,
+  isAuditModification,
   isSystemAction,
 } from "../../lib/auditFormat.js";
 import {
@@ -260,6 +264,19 @@ const DETAIL_MODAL_CSS = `
 .adt-bool::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--color-success);box-shadow:0 0 6px color-mix(in srgb,var(--color-success) 70%,transparent)}
 .adt-bool[data-v="false"]::before{background:var(--fg-muted);box-shadow:none}
 
+/* Antes / después de una modificación */
+.adt-diff{border-radius:14px;border:1px solid color-mix(in srgb,var(--border) 85%,transparent);overflow:hidden}
+.adt-diff-head,.adt-diff-row{display:grid;grid-template-columns:minmax(6.5rem,11rem) minmax(0,1fr) minmax(0,1fr);gap:.35rem 1rem;padding:.6rem .8rem}
+.adt-diff-head{font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted);background:color-mix(in srgb,var(--fg) 4%,transparent);border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
+.adt-diff-list{margin:0}
+.adt-diff-row{border-top:1px solid color-mix(in srgb,var(--border) 70%,transparent);font-size:.85rem;line-height:1.5}
+.adt-diff-row:first-child{border-top:0}
+.adt-diff-row dt{padding-top:.1rem;font-family:var(--font-mono);font-size:.72rem;color:var(--fg-muted);overflow-wrap:anywhere}
+.adt-diff-row dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
+.adt-diff-before{color:var(--fg-muted)}
+.adt-diff-after{font-weight:600}
+.adt-diff-tag{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
 /* JSON */
 .adt-tabs{display:inline-flex;padding:3px;border-radius:12px;border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 4%,transparent)}
 .adt-tab{padding:.28rem .7rem;border-radius:9px;font-size:.74rem;font-weight:600;color:var(--fg-muted);transition:background-color .2s ease,color .2s ease,transform 280ms cubic-bezier(.22,1,.36,1)}
@@ -320,6 +337,9 @@ const DETAIL_MODAL_CSS = `
   .adt-foot{padding-inline:1.1rem}
   .adt-hint{display:none}
   .adt-kv-row{grid-template-columns:minmax(0,1fr)}
+  .adt-diff-head{display:none}
+  .adt-diff-row{grid-template-columns:minmax(0,1fr);gap:.3rem}
+  .adt-diff-tag{position:static;width:auto;height:auto;margin:0 0 0 .35rem;clip:auto;overflow:visible;display:inline-block;font-size:.72rem;font-weight:600;color:var(--fg-muted)}
   .adt-medal{width:3.5rem;height:3.5rem}
 }
 `;
@@ -413,6 +433,7 @@ function DETAIL_FIELD_LABELS(L) {
     slug: L("Enlace de acceso", "Access link"),
     accessUrlId: L("URL de acceso (ID)", "Access URL (ID)"),
     scopeEntityId: L("Entidad (ID)", "Entity (ID)"),
+    entityId: L("Entidad (ID)", "Entity (ID)"),
     name: L("Nombre", "Name"),
     name_es: L("Nombre (ES)", "Name (ES)"),
     name_en: L("Nombre (EN)", "Name (EN)"),
@@ -425,6 +446,7 @@ function DETAIL_FIELD_LABELS(L) {
     creationSource: L("Origen", "Source"),
     from: L("Antes", "Before"),
     to: L("Después", "After"),
+    visibility: L("Visibilidad", "Visibility"),
     keys: L("Claves modificadas", "Changed keys"),
     reason: L("Motivo", "Reason"),
     evicted: L("Sesiones cerradas", "Closed sessions"),
@@ -600,6 +622,19 @@ function AuditDetailModal({ log, onClose, rt }) {
     }
   }, [raw]);
   const fields = useMemo(() => flattenDetails(details), [details]);
+  // Antes/después guardado por el backend en las modificaciones; cuando existe,
+  // sustituye al volcado plano de campos (que ya no se muestra dos veces).
+  const changes = useMemo(() => getAuditChanges(safeLog), [safeLog]);
+  const modified = isAuditModification(safeLog.action);
+  const isCreation = isAuditCreation(safeLog.action);
+  const hasBeforeAfter = modified && !!changes;
+  const detailTitle = t(
+    modified
+      ? "auditDetailModifiedTitle"
+      : isCreation
+        ? "auditDetailCreatedTitle"
+        : "auditDetailFieldsTitle",
+  );
   // Campos TAL COMO se muestran: sin duplicar lo que ya dice el sistema
   // (tipo/ID del objeto en su tarjeta, nombre canónico ya presentado como
   // titular) y sin claves alias que repiten el mismo valor dos veces.
@@ -614,6 +649,9 @@ function AuditDetailModal({ log, onClose, rt }) {
   const displayFields = useMemo(
     () =>
       fields.filter((f) => {
+        if (f.path === "changes" || f.path.startsWith("changes.")) return false;
+        // Si la tabla antes/después ya los pinta, no repetir pares antiguos.
+        if (hasBeforeAfter && (f.path === "from" || f.path === "to" || f.path === "newAccessUrlSlug")) return false;
         if (f.path === "entityType" || f.path === "entityId") return false;
         if (f.path === "scopeEntityId" && dEntityName) return false;
         if (f.path === "accessUrlId" && (dAccessUrlSlug || dSlug)) return false;
@@ -625,7 +663,7 @@ function AuditDetailModal({ log, onClose, rt }) {
         if (f.path === "code" && dCodeShown) return false;
         return true;
       }),
-    [fields, dEntityName, dFormTitle, dUserName, dCategoryName, dUserEmail, dAccessUrlSlug, dSlug, dCodeShown],
+    [fields, hasBeforeAfter, dEntityName, dFormTitle, dUserName, dCategoryName, dUserEmail, dAccessUrlSlug, dSlug, dCodeShown],
   );
 
   const [jsonView, setJsonView] = useState(raw ? "details" : "record");
@@ -888,12 +926,42 @@ function AuditDetailModal({ log, onClose, rt }) {
                 </section>
               )}
 
-              {/* Campos del detalle */}
-              {displayFields.length > 0 ? (
+              {/* Detalles del elemento: antes/después al modificar, campos del nuevo al crear */}
+              {hasBeforeAfter ? (
+                <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
+                  <h3 className="adt-label">
+                    <span className="adt-label-icon"><ArrowLeftRight aria-hidden="true" /></span>
+                    {detailTitle}
+                    <span className="adt-label-end adt-mono">{changes.rows.length}</span>
+                  </h3>
+                  <div className="adt-diff">
+                    <div className="adt-diff-head" aria-hidden="true">
+                      <span>{t("auditDetailChangedField")}</span>
+                      <span>{t("auditDetailBefore")}</span>
+                      <span>{t("auditDetailAfter")}</span>
+                    </div>
+                    <dl className="adt-diff-list">
+                      {changes.rows.map((row) => (
+                        <div className="adt-diff-row" key={row.key}>
+                          <dt>{detailFieldLabel(row.key, L, safeLog.action)}</dt>
+                          <dd className="adt-diff-before">
+                            <span className="adt-diff-tag">{t("auditDetailBefore")}</span>
+                            <FieldValue value={row.before} isEs={isEs} path={row.key} action={safeLog.action} rt={rt} />
+                          </dd>
+                          <dd className="adt-diff-after">
+                            <span className="adt-diff-tag">{t("auditDetailAfter")}</span>
+                            <FieldValue value={row.after} isEs={isEs} path={row.key} action={safeLog.action} rt={rt} />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </section>
+              ) : displayFields.length > 0 ? (
                 <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
                   <h3 className="adt-label">
                     <span className="adt-label-icon"><Files aria-hidden="true" /></span>
-                    {L("Campos del detalle", "Detail fields")}
+                    {detailTitle}
                     <span className="adt-label-end adt-mono">{displayFields.length}</span>
                   </h3>
                   <dl className="adt-kv">
@@ -909,7 +977,7 @@ function AuditDetailModal({ log, onClose, rt }) {
                 <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
                   <h3 className="adt-label">
                     <span className="adt-label-icon"><Files aria-hidden="true" /></span>
-                    {L("Campos del detalle", "Detail fields")}
+                    {detailTitle}
                   </h3>
                   <p className="adt-sub">
                     {L(
@@ -1500,6 +1568,7 @@ export default function Audit() {
           eyebrow={rt("audit")}
           title={rt("auditPageTitle")}
           description={rt("auditPageDescription")}
+          icon={ScrollText}
         />
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-label={rt("auditSummaryLabel")}>

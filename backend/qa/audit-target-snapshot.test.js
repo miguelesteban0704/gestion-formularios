@@ -10,6 +10,8 @@ import {
   hasHumanTarget,
   userSnapshot,
 } from "../utils/auditTarget.js";
+import { auditChangesFor, buildAuditChanges } from "../utils/auditChanges.js";
+import { sanitizeAuditDetails } from "../utils/auditDetails.js";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -77,7 +79,7 @@ test("eliminar usuario captura el snapshot antes del DELETE (super y entidad)", 
 
   const entityAdmin = read("../controllers/entityAdmin.controller.js");
   const removeE = entityAdmin.slice(entityAdmin.indexOf("export const removeUser"), admin.indexOf("export const removeUser") === -1 ? undefined : entityAdmin.indexOf("// Reenvía el correo de bienvenida/activación a un creador"));
-  assert.ok(removeE.indexOf("userSnapshot(target)") < removeE.indexOf("deleteUser(target._id)"));
+  assert.ok(removeE.indexOf("userSnapshot(target)") < removeE.search(/deleteUser\(target\._id/));
 });
 
 test("eliminar entidad/categoría captura el nombre antes del DELETE", () => {
@@ -106,4 +108,97 @@ test("el repo enriquece escritura y listado con el objeto actual si falta el nom
   // Listado: batch por tipo para registros antiguos cuyo objeto aún existe.
   assert.match(repo, /enrichLogDetails/);
   assert.match(repo, /ANY\(\$1/);
+});
+
+// ── Antes/después de una modificación ────────────────────────────────────────
+
+test("buildAuditChanges guarda solo los campos que cambiaron, con before y after", () => {
+  assert.deepEqual(
+    buildAuditChanges(
+      { name: "Ana Pérez", role: "form_creator", isActive: true },
+      { name: "Ana Gómez", role: "form_creator", isActive: false },
+      ["name", "role", "isActive"],
+    ),
+    { before: { name: "Ana Pérez", isActive: true }, after: { name: "Ana Gómez", isActive: false } },
+  );
+  assert.equal(
+    buildAuditChanges({ name: "Ana" }, { name: "Ana" }, ["name"]),
+    null,
+    "sin cambios no se emite un diff vacío",
+  );
+  // Un campo vaciado aparece en before y ausente en after.
+  assert.deepEqual(
+    buildAuditChanges({ username: "mike" }, { username: null }, ["username"]),
+    { before: { username: "mike" }, after: {} },
+  );
+});
+
+test("auditChangesFor sanea por tipo y nunca incluye secretos ni metadatos", () => {
+  const changes = auditChangesFor("user",
+    { name: "Ana", email: "ana@ejemplo.cu", role: "form_creator", password_hash: "x", updatedAt: "a" },
+    { name: "Ana", email: "nueva@ejemplo.cu", role: "entity_admin", password_hash: "y", updatedAt: "b" },
+  );
+  assert.deepEqual(changes, {
+    before: { email: "ana@ejemplo.cu", role: "form_creator" },
+    after: { email: "nueva@ejemplo.cu", role: "entity_admin" },
+  });
+  assert.deepEqual(
+    auditChangesFor("category", { name_es: "Salud", is_active: true }, { name_es: "Salud", is_active: false }),
+    { before: { isActive: true }, after: { isActive: false } },
+    "categoría (snake_case SQL) resuelve isActive",
+  );
+  assert.deepEqual(
+    auditChangesFor("access_url", { slug: "viejo-abc", isActive: true }, { slug: "nuevo-xyz", isActive: true }),
+    { before: { slug: "viejo-abc" }, after: { slug: "nuevo-xyz" } },
+  );
+  assert.equal(auditChangesFor("settings", { a: 1 }, { a: 2 }), null);
+});
+
+test("sanitizeAuditDetails conserva el antes/después pero limpia claves sensibles dentro", () => {
+  const clean = sanitizeAuditDetails({
+    changes: {
+      before: { email: "ana@ejemplo.cu", password: "no-debe-salir" },
+      after: { email: "nueva@ejemplo.cu", passwordHash: "tampoco" },
+    },
+  });
+  assert.deepEqual(clean, {
+    changes: {
+      before: { email: "ana@ejemplo.cu" },
+      after: { email: "nueva@ejemplo.cu" },
+    },
+  });
+});
+
+test("las ediciones administrativas capturan el estado previo y auditan changes", () => {
+  const admin = read("../controllers/admin.controller.js");
+  const entityAdmin = read("../controllers/entityAdmin.controller.js");
+  const section = (src, start, end) => {
+    const from = src.indexOf(start);
+    const to = end ? src.indexOf(end, from + start.length) : src.length;
+    return src.slice(from, to);
+  };
+
+  const updateUser = section(admin, "export const updateUser", "export const removeUser");
+  assert.match(updateUser, /auditChangesFor\("user", target, user\)/);
+  assert.match(updateUser, /changes \? \{ changes \} : data/);
+
+  const updateEntity = section(admin, "export const updateEntity", "export const deleteEntity");
+  assert.ok(updateEntity.indexOf("findEntityById") < updateEntity.indexOf("updateEntity(req.params.id, data)"));
+  assert.match(updateEntity, /auditChangesFor\("entity", before, entity\)/);
+
+  const updateCategory = section(admin, "export const updateCategory", "export const deleteCategory");
+  assert.ok(updateCategory.indexOf("SELECT \* FROM form_categories") < updateCategory.indexOf("UPDATE form_categories"));
+  assert.match(updateCategory, /auditChangesFor\("category", beforeRows\[0\], rows\[0\]\)/);
+
+  const toggle = section(admin, "export const toggleAccessUrl", "export const regenerateAccessUrl");
+  assert.ok(toggle.indexOf("findAccessUrlById") < toggle.indexOf("updateAccessUrl"));
+  assert.match(toggle, /auditChangesFor\("access_url", before, url\)/);
+
+  const regenerate = section(admin, "export const regenerateAccessUrl", "export const resolveAccessUrl");
+  assert.match(regenerate, /auditChangesFor\("access_url", current, url\)/);
+
+  const entityUpdateUser = section(entityAdmin, "export const updateUser", "export const removeUser");
+  assert.match(entityUpdateUser, /auditChangesFor\("user", target, updated\)/);
+  const entityRegenerate = section(entityAdmin, "export const regenerateAccessUrl");
+  assert.match(entityRegenerate, /auditChangesFor\("access_url", current, updated\)/);
 });

@@ -190,6 +190,7 @@ export default function EntityForms() {
         eyebrow={rt("roleEntity")}
         title={rt("entityForms")}
         description={rt("entityFormsDesc")}
+        icon={FolderOpen}
       />
 
       <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5" aria-label={rt("entityForms")}>

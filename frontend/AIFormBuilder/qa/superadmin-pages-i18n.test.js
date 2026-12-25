@@ -376,6 +376,12 @@ test("audit page localizes labels and accessible detail-modal text", () => {
       `roleI18n must define audit key ${key} in both supported languages`,
     );
   }
+  for (const [, key] of auditPage.matchAll(/\bt\("(audit[^"]+)"/g)) {
+    assert.ok(
+      translationKeyCount(languageContext, key) >= 2,
+      `LanguageContext must define audit key ${key} in both supported languages`,
+    );
+  }
 
   assert.doesNotMatch(auditPage, /aria-label="Detalle de la entrada de bitácora"/);
   assert.doesNotMatch(auditPage, /title="Reconectar tiempo real"/);
@@ -388,7 +394,7 @@ test("audit page localizes labels and accessible detail-modal text", () => {
   assert.doesNotMatch(auditPage, /formatIP\(l\.ip\)/);
   assert.match(auditPage, /log\.action/);
   assert.match(auditPage, /actor\.primary/);
-  assert.match(auditPage, /formatDetail\(log/);
+  assert.match(auditPage, /formatDetail\(l, rt\)/);
 });
 
 test("settings localizes section names, control labels, and accessible text", () => {

@@ -31,9 +31,9 @@ import {
 import {
   GENDER_OPTIONS,
   CUBA_EDUCATION_OPTIONS,
-  localizedOptions,
 } from "./inclusiveOptions.js";
 import { defaultLikertColumns } from "./likertScale.js";
+import { defaultNomenclatorOptions } from "./specialOptions.js";
 
 /**
  * Single source of truth for every supported field type.
@@ -333,22 +333,11 @@ export function createField(type) {
     ];
   }
 
-  // Inicializar nomenclator personalizado para gender y education_level
+  // Inicializar nomenclator personalizado con las opciones por defecto del
+  // catálogo (bilingües, con `value` estable) para que el autor pueda editarlas,
+  // añadir o borrar desde la configuración del campo.
   if (def.hasNomenclator) {
-    const lang = "es"; // Idioma por defecto para las opciones iniciales
-    if (type === "gender") {
-      base.customOptions = localizedOptions(GENDER_OPTIONS, lang).map((label, i) => ({
-        id: uid("opt"),
-        value: label,
-        label,
-      }));
-    } else if (type === "education_level") {
-      base.customOptions = localizedOptions(CUBA_EDUCATION_OPTIONS, lang).map((label, i) => ({
-        id: uid("opt"),
-        value: label,
-        label,
-      }));
-    }
+    base.customOptions = defaultNomenclatorOptions(type, "es");
   }
 
   /* Las tres escalas llevan `scale`, y solo ellas: meterla en el resto de

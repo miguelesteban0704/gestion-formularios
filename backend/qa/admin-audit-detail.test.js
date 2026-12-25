@@ -61,6 +61,37 @@ test("getAuditLogById returns the exact sanitized audit record", async () => {
   });
 });
 
+test("getAuditLogById entrega el antes/después saneado de una modificación", async () => {
+  await withPoolQuery(async () => ({
+    rows: [{
+      id: auditId,
+      actor_id: "actor-1",
+      actor_name: "Ana",
+      actor_email: "ana@example.org",
+      actor_role: "super_admin",
+      action: "user.update",
+      entity_type: "user",
+      entity_id: "user-1",
+      ip: "127.0.0.1",
+      user_agent: "test",
+      details: {
+        userName: "Ana Pérez",
+        changes: {
+          before: { role: "form_creator", password: "no-debe-salir" },
+          after: { role: "entity_admin" },
+        },
+      },
+      created_at: new Date("2026-12-24T10:00:00.000Z"),
+    }],
+  }), async () => {
+    const log = await auditRepo.getAuditLogById(auditId);
+    assert.deepEqual(log.details, {
+      userName: "Ana Pérez",
+      changes: { before: { role: "form_creator" }, after: { role: "entity_admin" } },
+    });
+  });
+});
+
 test("getAuditLogById returns null for a missing or purged log", async () => {
   await withPoolQuery(async (_text, params) => {
     assert.deepEqual(params, [auditId]);

@@ -23,7 +23,12 @@ export default function MyForms() {
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
             {t("yourForms")}
           </span>
-          <h1 className="mf-title">{t("myForms")}</h1>
+          <div className="flex items-center gap-3 mt-2">
+            <span className="inline-grid h-10 w-10 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white">
+              <FolderOpen className="h-5 w-5" />
+            </span>
+            <h1 className="mf-title">{t("myForms")}</h1>
+          </div>
           <p className="mf-sub">{t("allFormsDescription")}</p>
           <Button className="mf-cta" onClick={() => navigate(builderPath(language, "new", {}, user?.entity?.code))}>
             <Plus className="mf-cta-ico h-4 w-4" strokeWidth={2.6} /> {t("newForm")}

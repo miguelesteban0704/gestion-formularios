@@ -11,7 +11,7 @@ import { ImageUpload } from "./ImageUpload.jsx";
 import { BuilderSelect } from "./BuilderSelect.jsx";
 import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCALE, MIN_SCALE_STEPS, MAX_SCALE_STEPS, isStatic, optionAnswerValue, RATING_TYPES, RATING_RANGE_LABEL_KEYS } from "../../lib/fieldTypes.js";
 import { defaultLikertColumns, blankLikertColumns, MAX_LIKERT_COLUMNS } from "../../lib/likertScale.js";
-import { specialOptionsFor } from "../../lib/specialOptions.js";
+import { specialOptionsFor, nomenclatorOptionsFor, defaultNomenclatorOptions } from "../../lib/specialOptions.js";
 import { localizedStoredLabel } from "../../lib/i18n.js";
 import { aiApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -155,6 +155,38 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
     if (oldIndex < 0 || newIndex < 0) return;
     set({ options: arrayMove(field.options, oldIndex, newIndex) });
   };
+
+  /* Nomenclator de Género / Escolaridad: campos de lista desplegable con
+     opciones personalizables. Muestran el catálogo por defecto y permiten
+     añadir, editar y borrar opciones. El `value` se conserva estable al editar
+     el texto para no romper respuestas ni condiciones ya guardadas; la primera
+     edición materializa el catálogo completo en `field.customOptions`. */
+  const nomenclatorOptions = () => nomenclatorOptionsFor(field.type, { language: activeLang, field });
+  const setNomenclator = (options, extra = {}) => set({ customOptions: options, ...extra });
+  const updateNomenclatorOption = (id, updates) =>
+    setNomenclator(nomenclatorOptions().map((o) => (o.id === id ? { ...o, ...updates } : o)));
+  const addNomenclatorOption = () => {
+    const current = nomenclatorOptions();
+    const text = `Option ${current.length + 1}`;
+    setNomenclator([
+      ...current,
+      { id: uid("opt"), value: text, label: text, label_i18n: { [activeLang]: text } },
+    ]);
+  };
+  const removeNomenclatorOption = (id) => {
+    const current = nomenclatorOptions();
+    const removed = current.find((o) => o.id === id);
+    const clearCondition =
+      removed &&
+      field.visibleIf?.sameFieldCondition != null &&
+      String(removed.value ?? removed.label) === String(field.visibleIf.sameFieldCondition);
+    setNomenclator(
+      current.filter((o) => o.id !== id),
+      clearCondition ? { visibleIf: { ...field.visibleIf, sameFieldCondition: undefined } } : {},
+    );
+  };
+  const restoreDefaultNomenclator = () =>
+    setNomenclator(defaultNomenclatorOptions(field.type, activeLang));
 
   const suggestValidation = async () => {
     setAiBusy(true);
@@ -363,6 +395,47 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
           <Button variant="ghost" size="sm" className="mt-1.5" onClick={addOption}>
             <Plus className="h-3.5 w-3.5" /> {t("addOption")}
           </Button>
+        </div>
+      )}
+
+      {def.hasNomenclator && (
+        <div>
+          <div className="mb-2">
+            <Label>{t("nomenclatorOptions")}</Label>
+            <p className="mt-1 text-xs text-muted">{t("nomenclatorDescription")}</p>
+          </div>
+          <div className="space-y-1.5">
+            {nomenclatorOptions().map((o) => (
+              <div key={o.id} className="flex items-center gap-1.5">
+                <Input
+                  value={getI18nValue(o.label_i18n, activeLang, o.label)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const label_i18n = setI18nValue(o.label_i18n, activeLang, val);
+                    const patch = { label_i18n };
+                    if (activeLang === language || !o.label) patch.label = val;
+                    updateNomenclatorOption(o.id, patch);
+                  }}
+                  className="h-9"
+                  placeholder={t("optionLabelPlaceholder", { language: activeLang === "es" ? "Español" : "English" })}
+                  aria-label={t("optionLabelPlaceholder", { language: activeLang === "es" ? "Español" : "English" })}
+                />
+                <Button variant="ghost" size="icon-sm" onClick={() => removeNomenclatorOption(o.id)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={addNomenclatorOption}>
+              <Plus className="h-3.5 w-3.5" /> {t("addOption")}
+            </Button>
+            {Array.isArray(field.customOptions) && field.customOptions.length === 0 && (
+              <Button variant="ghost" size="sm" onClick={restoreDefaultNomenclator}>
+                {t("initializeNomenclator")}
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -804,7 +877,9 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
       }));
     }
     if (field.type === "education_level") {
-      return specialOptionsFor("education_level", { language: lang }).map((o) => ({
+      // Igual que Género: pasar `field` para que la condición use las opciones
+      // personalizadas del nomenclator y no el catálogo por defecto.
+      return specialOptionsFor("education_level", { language: lang, field }).map((o) => ({
         value: o.value,
         label: o.label,
       }));

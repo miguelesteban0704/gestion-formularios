@@ -298,9 +298,12 @@ export function FormView({ form, preview = false, onSubmit, submitting = false }
   };
 
   const formBody = (
+    /* Más ancho para el bloque de preguntas, tanto en el formulario publicado
+       como en la vista previa del builder: el espacio sobrante del panel de
+       ilustración y del modal se aprovecha en vez de quedar vacío. */
     <form
       onSubmit={handleSubmit}
-      className="mx-auto w-full max-w-xl px-6 py-12 sm:px-10 lg:px-12"
+      className="mx-auto w-full max-w-3xl px-6 py-12 sm:px-10 lg:px-12"
       style={
         form.settings?.borderRadius
           ? { borderRadius: `${form.settings.borderRadius}px` }

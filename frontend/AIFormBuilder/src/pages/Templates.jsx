@@ -18,6 +18,7 @@ import {
   Star,
   X,
   LayoutGrid,
+  LayoutTemplate,
   Layers,
 } from "lucide-react";
 import { TEMPLATES, TEMPLATE_CATEGORIES, localizeTemplateForm, normalizeTemplateForm } from "../lib/templates.js";
@@ -293,9 +294,14 @@ export default function Templates({ guestMode = false }) {
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             {copy.gallery}
           </span>
-          <h1 className="tp-title" style={{ fontFamily: "var(--font-display)" }}>
-            {t("templates")}
-          </h1>
+          <div className="flex items-center gap-3 mt-2">
+            <span className="inline-grid h-10 w-10 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white">
+              <LayoutTemplate className="h-5 w-5" />
+            </span>
+            <h1 className="tp-title" style={{ fontFamily: "var(--font-display)" }}>
+              {t("templates")}
+            </h1>
+          </div>
           <p className="tp-sub">{t("premiumTemplates")}</p>
 
           {/* Buscador: «/» lo enfoca desde cualquier punto de la página. */}

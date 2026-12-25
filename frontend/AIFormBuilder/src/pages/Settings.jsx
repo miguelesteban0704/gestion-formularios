@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Languages,
   Pipette,
+  Settings as SettingsIcon,
 } from "lucide-react";
 
 import { settingsApi } from "../services/index.js";
@@ -138,7 +139,12 @@ export default function Settings() {
             {t("settingsSuperAdminRole")}
             <i className="st-role-dot" aria-hidden="true" />
           </span>
-          <h1 className="st-h1">{t("settings")}</h1>
+          <h1 className="st-h1">
+            <span className="inline-grid h-10 w-10 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white mr-2 align-middle">
+              <SettingsIcon className="h-5 w-5" />
+            </span>
+            {t("settings")}
+          </h1>
           <p className="st-lead">{t("settingsSubtitle")}</p>
           {(nombre || correo) && (
             <p className="st-ident">

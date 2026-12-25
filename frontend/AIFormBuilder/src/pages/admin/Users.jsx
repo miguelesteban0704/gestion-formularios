@@ -457,6 +457,7 @@ export default function Users() {
           eyebrow={rt("users")}
           title={t("usersTitle")}
           description={t("usersDesc")}
+          icon={UsersIcon}
         >
           <Button size="md" onClick={openCreate}>
             <UserPlus className="h-4 w-4" strokeWidth={1.7} /> {rt("newUser")}

@@ -2,6 +2,24 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+### 2026-12-25 — Más ancho en el modal de vista previa, el canvas, las preguntas y el texto de Municipio
+
+`dialogSize` gana `2xl` (`max-w-[1040px]`, antes `xl` = 880 px) y el modal de vista previa del builder pasa a `size="2xl"`; el contenedor `<form>` de `FormView` pasa de `max-w-xl` (576 px) a `max-w-3xl` (768 px), así que el bloque de preguntas crece tanto en el formulario publicado como en la vista previa (área útil 480 → 672 px); el contenedor del canvas del builder pasa de `max-w-[640px]` a `max-w-[760px]` (tarjeta 608 → 728 px a 1440 px). En `ChronoSelect.css` el área de texto del trigger (`.chrono-select-trigger .cs-main`) pasa a `flex: 1 1 auto; min-width: min(16rem, calc(100% - 3rem))` para TODOS los estados —antes solo `.cs-unlocked` con `12.5rem`—, de modo que ni «Selecciona primero una provincia» en el canvas ni «Municipios disponibles: N» al desbloquear en vista previa/publicado se recortan; la pastilla de la provincia y la flecha ceden espacio. Regresiones `qa/preview-modal-and-questions-width.test.js` (4) y `qa/chrono-select-ready-text-width.test.js` (4, con SSR real del placeholder del canvas). Verificación: sonda Chrome headless con CSS compilado (modal 1040 px, form 768 px, preguntas 672 px; canvas 760 px / tarjeta 728 px / placeholder 600 px a 1440 px; 0 recortes en 10 casos de aviso y 6 de canvas) · focalizado 30/30 · `tsc` 0 · `oxlint` 0 errores · `build` OK · `git diff --check` solo avisos CRLF. Solo frontend; basta recargar. Sin commitear.
+
+> **Supersede:** la nota «Municipios disponibles: N» sin recortar el número» (`min-width: 12.5rem` solo bajo `.cs-unlocked`): el ancho ahora es `16rem` y aplica al área de texto de todo el trigger, incluido el placeholder del canvas.
+
+### 2026-12-25 — Builder: corregir `t is not defined` en las ranuras de arrastre
+
+`DropSlot` (`frontend/AIFormBuilder/src/pages/Builder.jsx`) usaba `t(...)` sin tener `t` en su ámbito tras la migración al `LanguageContext`; ahora llama a `useLanguage()` en el propio componente. Regresión SSR nueva `qa/builder-drop-slot-i18n.test.js` (rojo con el error exacto, verde tras el cambio). Verificación: focalizado 11/11 · `typecheck` 0 · `oxlint` 0 errores · `build` OK. Los 401 de `/api/auth/local/login` son intentos de login fallidos ajenos al builder. Solo frontend; basta recargar. Sin commitear.
+
+### 2026-12-24 — Bitácora: «Detalles del elemento modificado / nuevo» y tabla antes/después
+
+**Cambio (backend + frontend):** el modal Detalle rotula la sección según la acción (`Detalles del elemento modificado`, `Detalles del elemento nuevo` o `Campos del detalle` en el resto), con claves nuevas en `LanguageContext` ES/EN. En modificaciones con diferencias, una tabla «Campo | Antes | Después» reutiliza `DETAIL_FIELD_LABELS` y `FieldValue` y sustituye al volcado plano de campos; el JSON técnico sigue mostrando el registro completo.
+
+**Datos:** nuevo helper puro `backend/utils/auditChanges.js` (`buildAuditChanges`/`auditChangesFor`) guarda en `details.changes = { before, after }` únicamente los campos que cambiaron, con claves legibles alineadas con el frontend (`is_active` de categorías resuelto a `isActive`). Lo capturan `user.update`, `updateEntity`, `updateCategory`, `toggleAccessUrl` y `regenerateAccessUrl` en `admin.controller.js`, y `user.update` y `access_url.regenerate` en `entityAdmin.controller.js`. Saneado de secretos y enriquecimiento de snapshots intactos; sin cambios de esquema (JSONB `details`).
+
+**Verificación:** backend focalizado 23/23 · frontend focalizado 20/21 (único fallo preexistente ajeno: `settings localizes…`, `1 !== 2` en `superadmin-pages-i18n.test.js:417`) · `tsc` 0 · `oxlint` enfocado 0 errores (warnings preexistentes) · `node --check` 0 · `build` 0 · `qa:brand` 0 conflictos · `qa:routes` baseline · `git diff --check` OK (solo avisos CRLF). **Reiniciar el backend** para cargar la captura de `changes`; el frontend basta recargar. Sin commitear.
+
 ### 2026-12-23 — Builder: proteger Atrás/Adelante con cambios pendientes
 
 **Causa raíz:** el listener del `BrowserRouter` podía procesar `popstate` antes que el guard instalado desde el efecto del builder; la ruta cambiaba y podía desmontar el guard antes de que apareciera la confirmación.

@@ -28,6 +28,7 @@ import {
   entitySnapshot,
   userSnapshot,
 } from "../utils/auditTarget.js";
+import { auditChangesFor } from "../utils/auditChanges.js";
 
 /**
  * Panel del super_admin (+ estadísticas de entidad para entity_admin).
@@ -157,7 +158,15 @@ export const updateUser = asyncHandler(async (req, res) => {
       reason: passwordChanged ? "credentials" : roleChanged ? "role" : entityChanged ? "entity" : deactivated ? "deactivated" : "admin",
     });
   }
-  await auditNow(req, "user.update", { entityType: "user", entityId: user._id, ...data, ...userSnapshot(user) });
+  // Antes/después de lo que realmente cambió: sustituye al volcado plano del
+  // body para no repetir los mismos campos dos veces en el detalle.
+  const changes = auditChangesFor("user", target, user);
+  await auditNow(req, "user.update", {
+    entityType: "user",
+    entityId: user._id,
+    ...(changes ? { changes } : data),
+    ...userSnapshot(user),
+  });
   sendSuccess(res, { message: "Usuario actualizado", data: { user } });
 });
 
@@ -238,9 +247,16 @@ export const createEntity = asyncHandler(async (req, res) => {
 
 export const updateEntity = asyncHandler(async (req, res) => {
   const data = entitySchema.partial().extend({ isActive: z.boolean().optional() }).parse(req.body);
+  const before = await entityRepo.findEntityById(req.params.id).catch(() => null);
   const entity = await entityRepo.updateEntity(req.params.id, data);
   if (!entity) throw ApiError.notFound("Entidad no encontrada");
-  await auditNow(req, "entity.update", { entityType: "entity", entityId: entity._id, ...data, ...entitySnapshot(entity) });
+  const changes = auditChangesFor("entity", before, entity);
+  await auditNow(req, "entity.update", {
+    entityType: "entity",
+    entityId: entity._id,
+    ...(changes ? { changes } : data),
+    ...entitySnapshot(entity),
+  });
   sendSuccess(res, { message: "Entidad actualizada", data: { entity } });
 });
 
@@ -282,9 +298,16 @@ export const updateCategory = asyncHandler(async (req, res) => {
   if (data.name_en !== undefined) { params.push(data.name_en); sets.push(`name_en = $${params.length}`); }
   if (data.isActive !== undefined) { params.push(!!data.isActive); sets.push(`is_active = $${params.length}`); }
   if (!sets.length) throw ApiError.badRequest("Nada que actualizar");
+  const { rows: beforeRows } = await query(`SELECT * FROM form_categories WHERE id = $1`, [req.params.id]);
   const { rows } = await query(`UPDATE form_categories SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, params);
   if (!rows[0]) throw ApiError.notFound("Categoría no encontrada");
-  await auditNow(req, "category.update", { entityType: "category", entityId: rows[0].id, ...categorySnapshot(rows[0]) });
+  const changes = auditChangesFor("category", beforeRows[0], rows[0]);
+  await auditNow(req, "category.update", {
+    entityType: "category",
+    entityId: rows[0].id,
+    ...(changes ? { changes } : {}),
+    ...categorySnapshot(rows[0]),
+  });
   sendSuccess(res, { message: "Categoría actualizada", data: { category: rows[0] } });
 });
 
@@ -317,9 +340,16 @@ export const createAccessUrl = asyncHandler(async (req, res) => {
 
 export const toggleAccessUrl = asyncHandler(async (req, res) => {
   const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+  const before = await accessUrlRepo.findAccessUrlById(req.params.id);
   const url = await accessUrlRepo.updateAccessUrl(req.params.id, { isActive });
   if (!url) throw ApiError.notFound("URL no encontrada");
-  await auditNow(req, "access_url.toggle", { entityType: "access_url", entityId: url._id, ...accessUrlSnapshot(url), isActive });
+  const changes = auditChangesFor("access_url", before, url);
+  await auditNow(req, "access_url.toggle", {
+    entityType: "access_url",
+    entityId: url._id,
+    ...(changes ? { changes } : { isActive }),
+    ...accessUrlSnapshot(before || url),
+  });
   sendSuccess(res, { message: isActive ? "URL activada" : "URL desactivada", data: { url } });
 });
 
@@ -336,12 +366,14 @@ export const regenerateAccessUrl = asyncHandler(async (req, res) => {
   });
   const url = await accessUrlRepo.updateAccessUrl(current._id, { slug, context, isActive: true });
   // El titular es el enlace que se regeneró (el slug anterior vive en
-  // `current`); el nuevo viaja como campo propio para ver el reemplazo.
+  // `current`); el nuevo viaja como campo propio y en `changes` (antes/después).
+  const changes = auditChangesFor("access_url", current, url);
   await auditNow(req, "access_url.regenerate", {
     entityType: "access_url",
     entityId: url._id,
     ...accessUrlSnapshot(current),
     newAccessUrlSlug: url.slug,
+    ...(changes ? { changes } : {}),
   });
   sendSuccess(res, { message: "Slug regenerado", data: { url } });
 });

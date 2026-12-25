@@ -214,6 +214,7 @@ export function ChronoSelect({
   };
 
   const selectedOpt = options.find((o) => o.value === value);
+  const showReadyText = justUnlocked && options.length > 0 && !value && !selectedOpt;
   const dropdownWidth = rect ? getDropdownWidth(rect.width, dropdownMinWidth) : 0;
   const textStyle = textColor ? { color: textColor } : undefined;
 
@@ -278,6 +279,7 @@ export function ChronoSelect({
     className,
     locked && "cs-locked",
     locked && error && "cs-locked--error",
+    showReadyText && "cs-unlocked",
     calling && "cs-calling"
   );
 
@@ -325,7 +327,7 @@ export function ChronoSelect({
         </span>
       ) : (
         <>
-          <div className="flex items-center gap-3 overflow-hidden">
+          <div className="cs-main flex items-center gap-3 overflow-hidden">
             {Icon && (
               <div className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-brand-500/10 dark:bg-brand-900/20 border border-brand-500/20 dark:border-brand-900/30">
                 <motion.span
@@ -347,7 +349,7 @@ export function ChronoSelect({
                 )}
                 style={textStyle}
               >
-                {selectedOpt?.label || value || (justUnlocked && options.length ? readyText : placeholderText)}
+                {selectedOpt?.label || value || (showReadyText ? readyText : placeholderText)}
               </span>
               {selectedOpt?.subtitle && (
                 <span className="mt-0.5 block truncate text-xs text-fg-muted">
@@ -356,7 +358,7 @@ export function ChronoSelect({
               )}
             </span>
           </div>
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="cs-trailing flex shrink-0 items-center gap-2">
             {requires?.selected && (
               <motion.span
                 key={requires.selected}

@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { formatDetail, getAuditTarget } from "../src/lib/auditFormat.js";
+import {
+  formatDetail,
+  getAuditChanges,
+  getAuditTarget,
+  isAuditCreation,
+  isAuditModification,
+} from "../src/lib/auditFormat.js";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const auditPage = read("../src/pages/admin/Audit.jsx");
+const languageContext = read("../src/contexts/LanguageContext.jsx");
 
 const translations = {
   en: {
@@ -154,7 +161,88 @@ test("el modal muestra nombre + contexto + ID siempre copiable del objeto", () =
   assert.match(auditPage, /safeLog\.entityId/);
   // Sin campos extra, el detalle lo dice en vez de dejar un hueco.
   assert.match(auditPage, /Sin campos adicionales/);
-  // Etiquetas humanas para los campos técnicos.
+  // Etiquetas humanas para los campos técnicos (incl. entityId, que puede cambiar en el diff).
   assert.match(auditPage, /DETAIL_FIELD_LABELS/);
   assert.match(auditPage, /detailFieldLabel/);
+  assert.match(auditPage, /entityId: L\("Entidad \(ID\)", "Entity \(ID\)"\)/);
+});
+
+// ── Títulos localizados y antes/después de una modificación ─────────────────
+
+test("los tres títulos de la sección de detalles viven en LanguageContext (ES/EN)", () => {
+  for (const [key, es, en] of [
+    ["auditDetailFieldsTitle", "Campos del detalle", "Detail fields"],
+    ["auditDetailModifiedTitle", "Detalles del elemento modificado", "Modified element details"],
+    ["auditDetailCreatedTitle", "Detalles del elemento nuevo", "New element details"],
+    ["auditDetailChangedField", "Campo", "Field"],
+    ["auditDetailBefore", "Antes", "Before"],
+    ["auditDetailAfter", "Después", "After"],
+  ]) {
+    assert.ok(languageContext.includes(`${key}: "${es}"`), `${key} debe existir en español`);
+    assert.ok(languageContext.includes(`${key}: "${en}"`), `${key} debe existir en inglés`);
+  }
+  assert.doesNotMatch(auditPage, /L\("Campos del detalle", "Detail fields"\)/);
+  assert.match(auditPage, /"auditDetailModifiedTitle"/);
+  assert.match(auditPage, /"auditDetailCreatedTitle"/);
+  assert.match(auditPage, /"auditDetailFieldsTitle"/);
+  assert.match(auditPage, /const detailTitle = t\(/);
+});
+
+test("isAuditCreation / isAuditModification distinguen altas de cambios", () => {
+  for (const action of ["user.create", "entity.create", "category.create", "form.create_from_template", "access_url.create"]) {
+    assert.equal(isAuditCreation(action), true, action);
+    assert.equal(isAuditModification(action), false, action);
+  }
+  for (const action of [
+    "user.update", "entity.update", "category.update", "access_url.toggle",
+    "access_url.regenerate", "form.visibility.changed", "form.publish",
+  ]) {
+    assert.equal(isAuditModification(action), true, action);
+    assert.equal(isAuditCreation(action), false, action);
+  }
+  assert.equal(isAuditCreation("user.delete"), false);
+  assert.equal(isAuditModification("user.delete"), false);
+});
+
+test("getAuditChanges devuelve solo los campos cambiados y tolera registros antiguos", () => {
+  assert.equal(getAuditChanges({ details: { userName: "Ana" } }), null);
+  assert.equal(getAuditChanges({ details: { changes: { before: { name: "Ana" }, after: { name: "Ana" } } } }), null);
+  const diff = getAuditChanges({
+    details: {
+      changes: {
+        before: { name: "Ana Pérez", role: "form_creator", isActive: true },
+        after: { name: "Ana Gómez", role: "form_creator", isActive: false },
+      },
+    },
+  });
+  assert.deepEqual(diff.rows, [
+    { key: "name", before: "Ana Pérez", after: "Ana Gómez" },
+    { key: "isActive", before: true, after: false },
+  ]);
+  // El resumen y el JSON técnico siguen funcionando con `changes` presente.
+  const detail = formatDetail({
+    action: "user.update",
+    entityType: "user",
+    entityId: "u1",
+    details: { userName: "Ana Gómez", ...{ changes: diff } },
+  }, (key) => ({ auditActionUserUpdate: [key] })[key] || key);
+  assert.match(detail.summary, /Ana Gómez/);
+  assert.match(detail.raw, /"changes"/);
+});
+
+test("el modal pinta la tabla antes/después en modificaciones y oculta el diff crudo", () => {
+  assert.match(auditPage, /hasBeforeAfter \? \(/);
+  assert.match(auditPage, /changes\.rows\.map/);
+  assert.match(auditPage, /adt-diff-before/);
+  assert.match(auditPage, /adt-diff-after/);
+  assert.match(auditPage, /t\("auditDetailBefore"\)/);
+  assert.match(auditPage, /t\("auditDetailAfter"\)/);
+  assert.match(auditPage, /f\.path === "changes" \|\| f\.path\.startsWith\("changes\."\)/);
+  // Los valores del diff pasan por el mismo formateador humano (roles, booleanos, UUID…).
+  assert.match(auditPage, /detailFieldLabel\(row\.key, L, safeLog\.action\)/);
+  assert.match(auditPage, /<FieldValue value=\{row\.before\}/);
+  assert.match(auditPage, /<FieldValue value=\{row\.after\}/);
+  // Etiqueta del campo de visibilidad y sin duplicar los pares antiguos.
+  assert.match(auditPage, /visibility: L\("Visibilidad", "Visibility"\)/);
+  assert.match(auditPage, /hasBeforeAfter && \(f\.path === "from"/);
 });

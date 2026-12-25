@@ -247,6 +247,16 @@
 .dark .cs-chip { color: var(--color-brand-300); }
 @media (max-width: 420px) { .cs-chip { display: none; } }
 
+/* El área del texto del trigger manda: conserva 16 rem (tanto para el
+   placeholder «Selecciona primero una provincia» del canvas como para
+   «Municipios disponibles: N» al desbloquear) y crece con el trigger, de
+   modo que ni la última letra ni el número final se recortan. La pastilla
+   decorativa de la provincia y la flecha ceden espacio si va justo; el
+   `min()` evita desbordes en cajas estrechas. */
+.chrono-select-trigger .cs-main { flex: 1 1 auto; min-width: min(16rem, calc(100% - 3rem)); }
+.chrono-select-trigger .cs-trailing { flex: 0 1 auto; min-width: 0; }
+.chrono-select-trigger .cs-chip { flex-shrink: 1; min-width: 0; }
+
 /* El hilo se completa al desbloquear */
 .cs-seal {
   position: absolute;

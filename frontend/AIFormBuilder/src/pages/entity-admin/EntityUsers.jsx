@@ -389,6 +389,7 @@ export default function EntityUsers() {
         eyebrow={rt("roleEntity")}
         title={rt("entityUsers")}
         description={rt("entityUsersDesc")}
+        icon={UsersIcon}
       >
         <Button size="md" onClick={openCreate}>
           <UserPlus className="h-4 w-4" strokeWidth={1.7} /> {rt("newCreator")}

@@ -157,6 +157,7 @@ export default function Inbox({ formId: fixedFormId = null, embedded = false }) 
     <div className={cn("mx-auto", embedded ? "max-w-7xl" : "ix-page max-w-6xl px-5 py-9 sm:px-8 lg:px-10")}>
       {!embedded && (
         <PageHeader
+          icon={InboxIcon}
           title={t("inbox")}
           subtitle={t("recentResponses")}
           right={!loading && <span className="ix-count" aria-hidden="true">{shown.length}</span>}
@@ -467,11 +468,18 @@ function TimeBadge({ date, className = "" }) {
 }
 
 // PageHeader: título display grande; `right` recibe el contador.
-function PageHeader({ title, subtitle, right }) {
+function PageHeader({ icon: Icon, title, subtitle, right }) {
   return (
     <header className="ix-head">
       <div className="min-w-0">
-        <h1 className="ix-title">{title}</h1>
+        <div className="flex items-center gap-3">
+          {Icon && (
+            <span className="grid h-11 w-11 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm backdrop-blur-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white">
+              <Icon className="h-5 w-5" />
+            </span>
+          )}
+          <h1 className="ix-title">{title}</h1>
+        </div>
         {subtitle && <p className="ix-sub">{subtitle}</p>}
       </div>
       {right}

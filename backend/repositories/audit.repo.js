@@ -2,6 +2,7 @@ import { afterCommit, query } from "../config/db.js";
 import { buildAuditWhere } from "../utils/auditFilter.js";
 import { broadcastAudit } from "../services/realtimeStats.js";
 import { applyTargetSnapshot, snapshotFromRow } from "../utils/auditTarget.js";
+import { attachReconstructedChanges } from "../utils/auditReconstruct.js";
 import { sanitizeAuditDetails } from "../utils/auditDetails.js";
 import { shouldNotifyEntityAdminAction } from "../utils/auditNotificationPolicy.js";
 import * as notificationRepo from "./notification.repo.js";
@@ -153,6 +154,36 @@ export async function writeAudit(
   return log;
 }
 
+/**
+ * Historial completo de los elementos presentes en la página, en orden
+ * cronológico: permite reconstruir el antes/después de modificaciones
+ * antiguas que solo guardaron el estado final. Best-effort: un fallo aquí
+ * nunca rompe el listado ni el detalle.
+ */
+async function loadHistoryForLogs(logs) {
+  const ids = [...new Set((logs || []).map((l) => l.entityId).filter(Boolean).map(String))];
+  if (!ids.length) return [];
+  try {
+    const { rows } = await query(
+      `SELECT id, entity_type, entity_id, action, details, created_at
+       FROM audit_logs
+       WHERE entity_id = ANY($1::text[])
+       ORDER BY created_at ASC, id ASC`,
+      [ids],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      entityType: r.entity_type,
+      entityId: r.entity_id,
+      action: r.action,
+      details: r.details || {},
+      createdAt: r.created_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function listAuditLogs({ actorId = "", action = "", group = "", limit = 50, offset = 0 } = {}) {
   // `group` filtra por prefijo (`user.` → todas las `user.*`); `action` por
   // igualdad exacta, salvo el prefijo heredado terminado en `.`
@@ -182,10 +213,13 @@ export async function listAuditLogs({ actorId = "", action = "", group = "", lim
     details: sanitizeAuditDetails(r.details || {}),
     createdAt: r.created_at,
   }));
+  // Reconstruir antes/después ANTES del enriquecimiento de snapshots: así el
+  // historial se compara con los valores realmente guardados en su momento.
+  const withChanges = attachReconstructedChanges(logs, await loadHistoryForLogs(logs));
   // Registros antiguos sin snapshot: si el objeto aún existe, se le pone el
   // nombre al vuelo (crear/editar se corrigen solos; eliminar, ya borrado,
   // conserva el ID hasta que los nuevos DELETE traigan el snapshot).
-  return enrichLogDetails(logs);
+  return enrichLogDetails(withChanges);
 }
 
 export async function getAuditLogById(id) {
@@ -199,7 +233,7 @@ export async function getAuditLogById(id) {
   const row = rows[0];
   if (!row) return null;
 
-  const [log] = await enrichLogDetails([{
+  const rawLog = {
     _id: row.id,
     actorId: row.actor_id,
     actorName: row.actor_name,
@@ -212,6 +246,8 @@ export async function getAuditLogById(id) {
     userAgent: row.user_agent,
     details: sanitizeAuditDetails(row.details || {}),
     createdAt: row.created_at,
-  }]);
+  };
+  const [withChanges] = attachReconstructedChanges([rawLog], await loadHistoryForLogs([rawLog]));
+  const [log] = await enrichLogDetails([withChanges]);
   return log;
 }
