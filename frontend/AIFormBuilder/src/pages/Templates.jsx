@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   LayoutTemplate,
   Layers,
+  FolderKanban,
 } from "lucide-react";
 import { TEMPLATES, TEMPLATE_CATEGORIES, localizeTemplateForm, normalizeTemplateForm } from "../lib/templates.js";
 import { FormsGrid } from "../components/forms/FormsGrid.jsx";
@@ -63,6 +64,7 @@ const ICONS = {
   support: Headphones,
   lead: Rocket,
   premium_survey: ListChecks,
+  form_management: FolderKanban,
 };
 
 // Plantilla que se destaca arriba; si no existe se usa la primera.
