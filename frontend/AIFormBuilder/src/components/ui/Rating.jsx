@@ -1,15 +1,11 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Star } from "lucide-react";
+import React, { useCallback, useRef, useState } from "react";
 import { cn } from "../../lib/utils.js";
 import { RATING_RANGE_LABEL_KEYS, scaleStepLabel } from "../../lib/fieldTypes.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 
-/* Color dinámico por rango: 1-2 peligro, 3 aviso, 4-5 éxito. */
-const rangeFor = (n) => {
-  if (n <= 2) return { color: "danger" };
-  if (n === 3) return { color: "warning" };
-  return { color: "success" };
-};
+/* Color por posición: 1 rojo, 2 naranja, 3 amarillo, 4 verde claro y
+   5 verde más claro. Otras escalas se reparten entre esos cinco pasos. */
+const stepFor = (n, min, max) => Math.round(((n - min) / (max - min || 1)) * 4) + 1;
 
 /* Descriptor de un valor: manda el texto que el autor escribió para ese
    valor en la configuración del campo (`scale.labels`, con los anclas de los
@@ -69,17 +65,35 @@ function useRatingKeyboard({ min, max, value, onChange, disabled }) {
 const NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
 const SPARKS = [0, 60, 120, 180, 240, 300];
 
+/* Gema en estrella: contorno y 10 caras triangulares desde el centro. La luz
+   entra por arriba a la izquierda; cada cara recibe su tono (ver `rt-f-*`). */
+const GEM_POINTS = [
+  "50,6", "62.3,35", "93.7,37.8", "70,58.5", "77,89.2",
+  "50,73", "23,89.2", "30,58.5", "6.3,37.8", "37.7,35",
+];
+const GEM_OUTLINE = GEM_POINTS.join(" ");
+const GEM_SHADES = ["m", "l2", "d1", "m", "d2", "d1", "d2", "l1", "m", "l3"];
+
+function StarGem() {
+  return (
+    <>
+      <polygon className="rt-side rt-side--deep" points={GEM_OUTLINE} transform="translate(0 8)" />
+      <polygon className="rt-side" points={GEM_OUTLINE} transform="translate(0 4)" />
+      {GEM_POINTS.map((p, i) => (
+        <polygon key={p} className={`rt-f rt-f-${GEM_SHADES[i]}`} points={`50,52 ${p} ${GEM_POINTS[(i + 1) % 10]}`} />
+      ))}
+      <polygon className="rt-edge" points={GEM_OUTLINE} />
+      <path className="rt-glint" d="M36 27q1.5 7.5 9 9-7.5 1.5-9 9-1.5-7.5-9-9 7.5-1.5 9-9z" />
+    </>
+  );
+}
+
 /**
- * Valoración numérica «píldora de cristal».
+ * Valoración numérica en «teclas 3D».
  *
- * Una pista de vidrio hundido aloja los números; un orbe luminoso (spring) se
- * desliza tras ellos hasta el valor activo y toma el color de su rango
- * (1-2 peligro, 3 aviso, 4-5 éxito). Al pasar el cursor (o mover el foco con el
- * teclado) se previsualiza el valor; al elegir, una onda y unas chispas salen
- * del orbe. A la derecha, lectura en vivo con nota y descriptor. El
- * deslizamiento se hace con `translate` y el color con una propiedad
- * registrada (`--rs-c`), así que todo es composición GPU sin saltos de layout.
- * Estilos en index.css (clases `rs-*`). Contrato de props intacto.
+ * Cada número es una tecla física con canto y sombra sobre una bandeja
+ * hundida. El valor activo se levanta y toma el color de su rango; al
+ * elegirlo salta una onda con chispas. Estilos en index.css (clases `rs-*`).
  */
 export function ScoreRating({
   label,
@@ -120,29 +134,14 @@ export function ScoreRating({
   const preview = disabled ? null : hovered ?? (keyboard ? focused : null);
   const shown = preview ?? selected;
   const isPreview = preview != null && preview !== selected;
-  const tone = shown != null ? rangeFor(shown).color : "idle";
+  const tone = shown != null ? stepFor(shown, min, max) : "idle";
   const total = max - min + 1;
-
-  /* El orbe recuerda su última casilla para replegarse donde estaba, y la
-     primera vez que aparece salta directo a su sitio en vez de cruzar la pista
-     desde el 1. Se actualiza tras pintar, de ahí que viva en refs. */
-  const lastIdx = useRef(0);
-  const wasActive = useRef(false);
-  const idx = shown != null ? shown - min : lastIdx.current;
-  const jump = shown != null && !wasActive.current;
-  useEffect(() => {
-    if (shown != null) lastIdx.current = shown - min;
-    wasActive.current = shown != null;
-  });
 
   return (
     <div
       className={cn("rs w-full text-ink dark:text-slate-100", disabled && "rs--disabled")}
-      style={{ "--rs-n": total, "--rs-i": idx }}
       data-tone={tone}
-      data-active={shown != null || undefined}
       data-preview={isPreview || undefined}
-      data-jump={jump || undefined}
       data-error={error ? "true" : undefined}
     >
       {label && (
@@ -163,18 +162,6 @@ export function ScoreRating({
             if (!e.currentTarget.contains(e.relatedTarget)) setKeyboard(false);
           }}
         >
-          {/* Orbe luminoso que se desliza hasta el valor activo */}
-          <span className="rs-thumb" aria-hidden="true">
-            {burst.id > 0 && (
-              <span className="rs-burst" key={burst.id}>
-                <b className="rs-shock" />
-                {SPARKS.map((a) => (
-                  <i key={a} style={{ "--a": `${a}deg` }} />
-                ))}
-              </span>
-            )}
-          </span>
-
           {[...Array(total)].map((_, i) => {
             const n = min + i;
             const isSelected = selected === n;
@@ -189,7 +176,7 @@ export function ScoreRating({
                 tabIndex={focused === n ? 0 : -1}
                 disabled={disabled}
                 className="rs-cell"
-                data-range={rangeFor(n).color}
+                data-step={stepFor(n, min, max)}
                 data-on={shown === n || undefined}
                 data-selected={isSelected || undefined}
                 onClick={() => pick(n)}
@@ -205,6 +192,14 @@ export function ScoreRating({
                 }}
               >
                 <span className="rs-num">{n}</span>
+                {isSelected && burst.id > 0 && (
+                  <span className="rs-burst" key={burst.id} aria-hidden="true">
+                    <b className="rs-shock" />
+                    {SPARKS.map((a) => (
+                      <i key={a} style={{ "--a": `${a}deg` }} />
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -233,14 +228,11 @@ export function ScoreRating({
 }
 
 /**
- * Valoración por estrellas «cápsula de cristal».
+ * Valoración por estrellas «gemas 3D».
  *
- * Todas las estrellas encendidas comparten el color del valor actual
- * (1-2 peligro, 3 aviso, 4-5 éxito) y un «líquido» luminoso se desliza tras
- * ellas hasta la estrella activa. Al pasar el cursor (o mover el foco con el
- * teclado) se previsualiza el valor; al elegir, una onda recorre las estrellas
- * y salta una chispa. A la derecha, una lectura en vivo con nota y descriptor.
- * Estilos en index.css (clases `rt-*`). Contrato de props intacto.
+ * Cada estrella es una gema tallada con grosor, inclinada en perspectiva. Las
+ * encendidas toman en ola el color del valor actual; al elegir, la gema gira
+ * sobre su eje y salta una chispa. Estilos en index.css (clases `rt-*`).
  */
 export function StarRating({
   label,
@@ -256,7 +248,6 @@ export function StarRating({
 }) {
   const scaleCtx = { min, max, labels, minLabel, maxLabel };
   const { t } = useLanguage();
-  const gradId = `rt-grad-${useId().replace(/:/g, "")}`;
   const [hovered, setHovered] = useState(null);
   const [keyboard, setKeyboard] = useState(false);
   const [burst, setBurst] = useState({ n: null, id: 0 });
@@ -282,8 +273,7 @@ export function StarRating({
   const preview = disabled ? null : hovered ?? (keyboard ? focused : null);
   const shown = preview ?? selected;
   const isPreview = preview != null && preview !== selected;
-  const tone = shown != null ? rangeFor(shown).color : "idle";
-  const count = shown != null ? shown - min + 1 : 0;
+  const tone = shown != null ? stepFor(shown, min, max) : "idle";
 
   return (
     <div
@@ -301,27 +291,11 @@ export function StarRating({
           aria-invalid={error ? true : undefined}
           aria-disabled={disabled || undefined}
           className="rt-track"
-          style={{ "--rt-n": count }}
           onPointerLeave={() => setHovered(null)}
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget)) setKeyboard(false);
           }}
         >
-          {/* Degradado compartido por todas las estrellas encendidas */}
-          <svg className="rt-defs" width="0" height="0" aria-hidden="true" focusable="false">
-            <defs>
-              <linearGradient id={gradId} x1="0" y1="0" x2="0.25" y2="1">
-                <stop offset="0" style={{ stopColor: "color-mix(in oklab, var(--rt-c) 55%, white)" }} />
-                <stop offset="1" style={{ stopColor: "var(--rt-c)" }} />
-              </linearGradient>
-            </defs>
-          </svg>
-
-          {/* «Líquido» que se desliza hasta la estrella activa */}
-          <span className="rt-fill" aria-hidden="true">
-            {burst.id > 0 && <span className="rt-sheen" key={burst.id} />}
-          </span>
-
           {[...Array(max - min + 1)].map((_, i) => {
             const n = min + i;
             const on = shown != null && n <= shown;
@@ -337,6 +311,7 @@ export function StarRating({
                 tabIndex={focused === n ? 0 : -1}
                 disabled={disabled}
                 className="rt-star"
+                data-step={stepFor(n, min, max)}
                 style={{ "--i": i }}
                 data-on={on || undefined}
                 data-selected={isSelected || undefined}
@@ -352,14 +327,17 @@ export function StarRating({
                   setHovered(n);
                 }}
               >
-                <Star className="rt-glyph rt-glyph--idle" aria-hidden="true" />
-                <Star
-                  className="rt-glyph rt-glyph--lit"
-                  style={{ fill: `url(#${gradId})` }}
+                <svg
+                  key={`gem-${burst.n === n ? burst.id : 0}`}
+                  className={cn("rt-gem", burst.n === n && "rt-gem--spin")}
+                  viewBox="0 0 100 104"
                   aria-hidden="true"
-                />
+                  focusable="false"
+                >
+                  <StarGem />
+                </svg>
                 {burst.id > 0 && burst.n === n && (
-                  <span className="rt-burst" key={burst.id} aria-hidden="true">
+                  <span className="rt-burst" key={`burst-${burst.id}`} aria-hidden="true">
                     <b className="rt-shock" />
                     {SPARKS.map((a) => (
                       <i key={a} style={{ "--a": `${a}deg` }} />

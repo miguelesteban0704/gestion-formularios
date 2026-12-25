@@ -100,6 +100,19 @@ test("specialOptionsFor resuelve label_i18n del autor y conserva opciones antigu
     { value: "Mujer", label: "Edited woman" },
     { value: "Hombre", label: "Hombre" },
   ]);
+  // Si solo se editó un idioma, ese texto se reusa en el otro
+  const oneLang = { customOptions: [{ value: "Mujer", label: "Mujer", label_i18n: { en: "Woman" } }] };
+  assert.deepEqual(specialOptionsFor("gender", { language: "es", field: oneLang }), [
+    { value: "Mujer", label: "Woman" },
+  ]);
+});
+
+test("la opción nueva y el alta del catálogo están localizados en es/en", () => {
+  assert.match(g, /newOptionLabel: "Option \{n\}"/);
+  assert.match(g, /newOptionLabel: "Opción \{n\}"/);
+  assert.match(settings, /t\("newOptionLabel", \{ n: current\.length \+ 1 \}\)/);
+  assert.match(g, /initializeNomenclator: "Initialize with default options"/);
+  assert.match(g, /initializeNomenclator: "Inicializar con opciones por defecto"/);
 });
 
 test("el editor ofrece añadir, editar y borrar opciones, y restablecer el catálogo", () => {

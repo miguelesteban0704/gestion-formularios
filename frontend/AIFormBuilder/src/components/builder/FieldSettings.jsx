@@ -167,7 +167,7 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
     setNomenclator(nomenclatorOptions().map((o) => (o.id === id ? { ...o, ...updates } : o)));
   const addNomenclatorOption = () => {
     const current = nomenclatorOptions();
-    const text = `Option ${current.length + 1}`;
+    const text = t("newOptionLabel", { n: current.length + 1 });
     setNomenclator([
       ...current,
       { id: uid("opt"), value: text, label: text, label_i18n: { [activeLang]: text } },

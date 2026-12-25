@@ -85,14 +85,19 @@ export function nomenclatorOptionsFor(type, { language = "es", field } = {}) {
 function customOptionLabel(opt, language) {
   const lang = language === "es" ? "es" : "en";
   const i18n = opt?.label_i18n;
-  const localized = i18n && typeof i18n === "object" ? i18n[lang] : "";
+  // Si el autor editó el texto, manda `label_i18n` (incluido un texto vacío
+  // escrito a propósito); si solo editó un idioma, se reusa ese texto.
+  if (i18n && typeof i18n === "object") {
+    const localized = i18n[lang] ?? i18n[lang === "es" ? "en" : "es"];
+    if (localized != null) return String(localized);
+  }
   const rawLabel =
     opt?.label && typeof opt.label === "object"
       ? (opt.label[lang] ?? opt.label.es ?? opt.label.en ?? "")
       : (opt?.label ?? "");
-  // Si el autor editó el texto, manda `label_i18n`; el respaldo es `label`
-  // y, si falta, el propio `value` (opciones antiguas solo con `value`).
-  return String(localized || rawLabel || (typeof opt?.value === "object" ? "" : (opt?.value ?? "")));
+  if (rawLabel !== "") return String(rawLabel);
+  // Respaldo para opciones antiguas guardadas solo con `value`.
+  return typeof opt?.value === "object" || opt?.value == null ? "" : String(opt.value);
 }
 
 /*
