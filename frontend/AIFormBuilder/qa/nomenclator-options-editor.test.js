@@ -168,9 +168,9 @@ test("SSR: la configuración de Género y Escolaridad pinta las opciones por def
       }
       const catalog = type === "gender" ? GENDER_OPTIONS : CUBA_EDUCATION_OPTIONS;
       const inputs = (html.match(/aria-label="Etiqueta de la opción en Español"/g) || []).length;
-      const deletes = (html.match(/<button[^>]*type="button"[^>]*>[\s\S]*?<svg/g) || []).length;
+      const deletes = (html.match(/lucide-x h-4 w-4/g) || []).length;
       assert.equal(inputs, catalog.length, `${type}: un input editable por opción`);
-      assert.ok(deletes >= catalog.length, `${type}: un botón de borrado por opción`);
+      assert.equal(deletes, catalog.length, `${type}: un botón de borrado por opción`);
     }
   } finally {
     if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
