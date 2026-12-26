@@ -93,7 +93,7 @@ export function SuperAdminStage({ eyebrow, title, subtitle, role, children, foot
               <span className="sa-ring sa-ring--3" />
               <span className="sa-ring sa-ring--4" />
               <span className="sa-orb">
-                <Logo showText={false} size={28} tone="dark" tint />
+                <Logo showText={false} size={28} tone="dark" />
               </span>
             </div>
 

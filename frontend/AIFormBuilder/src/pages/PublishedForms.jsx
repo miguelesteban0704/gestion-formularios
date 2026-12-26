@@ -5,6 +5,7 @@ import { isGuest, homePathForRole } from "../lib/roles.js";
 import { useRoleT } from "../lib/roleI18n.js";
 import { FormsBrowser } from "../components/forms/FormsBrowser.jsx";
 import { PageLoader } from "../components/ui/Feedback.jsx";
+import { HowItWorksSlider } from "../components/public/HowItWorksSlider.jsx";
 import { HomeHeroSection } from "../components/public/HomeHeroSection.jsx";
 import { HomeBanner, HomeSteps, HomeFaq, SectionHead, useHomeCopy } from "../components/public/HomeSections.jsx";
 import { PublicFooter } from "../components/public/PublicFooter.jsx";
@@ -15,7 +16,7 @@ import { PublicFooter } from "../components/public/PublicFooter.jsx";
  * verla. Responder es público en las públicas y por IDP en las privadas
  * (flujo de `PublicForm`); las respuestas sin identidad salen como anónimo.
  *
- * Cuerpo: hero existente → banner → catálogo (`FormsBrowser`, sin cambios) →
+ * Cuerpo: slider «cómo funciona» → hero existente → banner → catálogo (`FormsBrowser`, sin cambios) →
  * «cómo funciona» → preguntas frecuentes → pie de página. Las anclas
  * `#publicados`, `#como-funciona` y `#faq` son las que enlaza el pie.
  */
@@ -35,6 +36,9 @@ export default function PublishedForms() {
   return (
     <>
       <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+        {/* Banner de arranque: cómo funciona el proyecto, en 3 diapositivas. */}
+        <HowItWorksSlider />
+
         <HomeHeroSection />
 
         <HomeBanner />
