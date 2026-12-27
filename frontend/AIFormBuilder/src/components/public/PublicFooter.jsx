@@ -41,23 +41,18 @@ const SITE = {
 const COPY = {
   es: {
     wordmark: "Encuestas",
-    tagline: "Encuestas y formularios sencillos, seguros y bien diseñados.",
-    ctaTitle: "¿Listo para participar?",
+    tagline: "Encuestas y formularios sencillos, seguros y bien dise?ados.",
+    ctaTitle: "?Listo para participar?",
     ctaText: "Elige una encuesta y responde en minutos.",
     ctaButton: "Ver encuestas",
     explore: "Explorar",
     directLinks: "Enlaces directos",
     modes: "Modalidades",
-    info: "Información",
+    info: "Informaci?n",
     pages: [
       { id: "publicados", label: "Encuestas publicadas" },
       { id: "como-funciona", label: "Cómo funciona" },
       { id: "faq", label: "Preguntas frecuentes" },
-    ],
-    externalLinks: [
-      { label: "CubaGob", href: "https://www.cubagob.gob.cu" },
-      { label: "Soberanía", href: "https://www.soberania.gob.cu" },
-      { label: "Participación Ciudadana", href: "https://www.cubadebate.cu" },
     ],
     modeList: [
       { Icon: Globe, label: "Públicas", hint: "sin cuenta" },
@@ -69,7 +64,7 @@ const COPY = {
     terms: "Términos de uso",
     contact: "Contacto",
     secure: "Conexión cifrada",
-    sessions: "Acceso protegido · sesiones con expiración",
+    sessions: "Acceso protegido ? sesiones con expiraci?n",
     rights: "Todos los derechos reservados.",
     top: "Volver arriba",
     nav: "Enlaces del sitio",
@@ -89,11 +84,6 @@ const COPY = {
       { id: "como-funciona", label: "How it works" },
       { id: "faq", label: "FAQ" },
     ],
-    externalLinks: [
-      { label: "Citizen Portal", href: "https://www.gob.cu" },
-      { label: "Presidency of Cuba", href: "https://www.presidencia.gob.cu" },
-      { label: "Cubadebate", href: "https://www.cubadebate.cu" },
-    ],
     modeList: [
       { Icon: Globe, label: "Public", hint: "no account" },
       { Icon: ShieldCheck, label: "Private", hint: "with your identity" },
@@ -104,7 +94,7 @@ const COPY = {
     terms: "Terms of use",
     contact: "Contact",
     secure: "Encrypted connection",
-    sessions: "Protected access · expiring sessions",
+    sessions: "Protected access ? expiring sessions",
     rights: "All rights reserved.",
     top: "Back to top",
     nav: "Site links",
@@ -119,13 +109,24 @@ function prefersReducedMotion() {
   }
 }
 
+const DIRECT_LINKS = [
+  { key: "cubagob", label: "Cubagob", href: "https://www.cubagob.gob.cu" },
+  { key: "soberania", label: "Soberanía", href: "https://www.soberania.gob.cu" },
+  { key: "citizen-participation", href: "https://participacion.soberania.gob.cu", tKey: "citizenParticipation" },
+];
+
 export function PublicFooter() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const copy = COPY[language === "es" ? "es" : "en"];
   const year = new Date().getFullYear();
   const footerRef = useRef(null);
   const wordmarkRef = useRef(null);
   const topRef = useRef(null);
+
+  const directLinks = DIRECT_LINKS.map((link) => ({
+    ...link,
+    label: link.tKey ? t(link.tKey) : link.label,
+  }));
 
   const infoLinks = [
     { key: "privacy", label: copy.privacy, href: SITE.privacyUrl },
@@ -249,8 +250,8 @@ export function PublicFooter() {
           <nav className="pf-footer-col" aria-label={`${copy.nav}: ${copy.directLinks}`}>
             <h2 className="pf-footer-title">{copy.directLinks}</h2>
             <ul>
-              {copy.externalLinks.map(({ label, href }) => (
-                <li key={href}>
+              {directLinks.map(({ key, label, href }) => (
+                <li key={key}>
                   <a href={href} className="pf-footer-link pf-footer-link--external" target="_blank" rel="noopener noreferrer">
                     {label}
                     <ArrowUpRight className="pf-footer-link-arrow h-3.5 w-3.5" aria-hidden="true" />
