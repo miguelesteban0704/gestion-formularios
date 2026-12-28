@@ -24,6 +24,9 @@ import { useAuth } from "../hooks/useAuth.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
 import { responsesDeltaNatural, translateDevices } from "../lib/statsWindow.js";
 import { createRefreshScheduler } from "../lib/refreshScheduler.js";
+/* Cabecera premium compartida del panel. Se importa con alias porque este
+   archivo conserva su propio `PageHeader` exportado (lo usan otras páginas). */
+import AuroraHeader from "./admin/PageHeader.jsx";
 
 /* Los gráficos (Recharts) se cargan en diferido: los KPIs y la cabecera pintan
    sin esperar a descargarlos ni ejecutarlos, y cada chart entra con su
@@ -170,12 +173,15 @@ export default function Insights() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
-      <PageHeader
+      <AuroraHeader
+        id="insights-page-title"
+        variant="bars"
         icon={BarChart3}
         title={t("insights")}
-        subtitle={t("performanceAllForms")}
-        right={<ExportMenu scope="overview" insights={data} />}
-      />
+        description={t("performanceAllForms")}
+      >
+        <ExportMenu scope="overview" insights={data} />
+      </AuroraHeader>
 
       {!hasData ? (
         <Card className="mt-6">

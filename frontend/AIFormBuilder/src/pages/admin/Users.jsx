@@ -34,7 +34,6 @@ import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { cn } from "../../lib/utils.js";
 import {
-  AdminHeader,
   AdminPanel,
   SelectField,
   StatTile,
@@ -53,6 +52,7 @@ import { AccessUrlField } from "../../components/admin/AccessUrlField.jsx";
 import { PasswordToggle } from "../../components/ui/PasswordToggle.jsx";
 import { UserModalHero, UserSection } from "../../components/admin/UserModalKit.jsx";
 import "../../components/admin/usermodal.css";
+import PageHeader from "./PageHeader.jsx";
 import {
   applySpotlightQuery,
   IconPill,
@@ -453,7 +453,9 @@ export default function Users() {
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <AdminHeader
+        <PageHeader
+          id="users-page-title"
+          variant="people"
           eyebrow={rt("users")}
           title={t("usersTitle")}
           description={t("usersDesc")}
@@ -462,7 +464,7 @@ export default function Users() {
           <Button size="md" onClick={openCreate}>
             <UserPlus className="h-4 w-4" strokeWidth={1.7} /> {rt("newUser")}
           </Button>
-        </AdminHeader>
+        </PageHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("usersSummaryLabel")}>
           <StatTile icon={UsersIcon} label={t("usersCard")} value={users.length} />

@@ -35,8 +35,8 @@ import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { cn } from "../../lib/utils.js";
 import { UserModalHero, UserSection } from "../../components/admin/UserModalKit.jsx";
 import "../../components/admin/usermodal.css";
+import PageHeader from "./PageHeader.jsx";
 import {
-  AdminHeader,
   AdminPanel,
   StatTile,
   useConfirm,
@@ -278,7 +278,9 @@ export default function AccessUrls() {
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <AdminHeader
+        <PageHeader
+          id="access-urls-title"
+          variant="link"
           eyebrow={rt("accessUrls")}
           title="URLs de acceso"
           description="Una dirección por entidad y rol. El contexto va cifrado y atado al slug, así que un enlace no se puede traslado a otra entidad."
@@ -287,7 +289,7 @@ export default function AccessUrls() {
           <Button size="md" onClick={() => setModal(true)}>
             <Link2 className="h-4 w-4" strokeWidth={1.7} /> {rt("newUrl")}
           </Button>
-        </AdminHeader>
+        </PageHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label="Resumen de URLs">
           <StatTile icon={Link2} label="URLs" value={urls.length} />

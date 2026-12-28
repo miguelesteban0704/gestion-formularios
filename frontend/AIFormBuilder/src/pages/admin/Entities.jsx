@@ -14,9 +14,9 @@ import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
 import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { cn } from "../../lib/utils.js";
+import PageHeader from "./PageHeader.jsx";
 import { EntityFormFields } from "../../components/admin/EntityFormFields.jsx";
 import {
-  AdminHeader,
   AdminPanel,
   StatTile,
   useConfirm,
@@ -268,7 +268,9 @@ export default function Entities() {
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <AdminHeader
+        <PageHeader
+          id="entities-page-title"
+          variant="org"
           eyebrow={rt("entities")}
           title={t("entitiesTitle")}
           description={t("entitiesDesc")}
@@ -278,7 +280,7 @@ export default function Entities() {
             <Building2 className="h-4 w-4" strokeWidth={1.7} />
             <Plus className="h-4 w-4" strokeWidth={1.7} /> {rt("newEntity")}
           </Button>
-        </AdminHeader>
+        </PageHeader>
 
         <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" aria-label={t("entitiesSummaryLabel")}>
           <StatTile icon={Building2} label={t("entitiesCard")} value={entities.length} />

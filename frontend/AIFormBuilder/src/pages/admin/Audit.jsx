@@ -55,7 +55,6 @@ import {
   isSystemAction,
 } from "../../lib/auditFormat.js";
 import {
-  AdminHeader,
   AdminPanel,
   StatTile,
   notifyError,
@@ -71,6 +70,7 @@ import {
   SummaryBar,
   useSpotlightHotkey,
 } from "../../components/admin/ListChrome.jsx";
+import PageHeader from "./PageHeader.jsx";
 import { useRealtimeAudit } from "../../hooks/useRealtimeAudit.js";
 import { StatusModal } from "../../components/ui/Modal.tsx";
 import { BlackTip } from "../../components/ui/BlackTip.jsx";
@@ -1564,7 +1564,9 @@ export default function Audit() {
 
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <AdminHeader
+        <PageHeader
+          id="audit-page-title"
+          variant="log"
           eyebrow={rt("audit")}
           title={rt("auditPageTitle")}
           description={rt("auditPageDescription")}

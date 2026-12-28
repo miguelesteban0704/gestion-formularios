@@ -23,7 +23,7 @@ import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useRoleT } from "../../lib/roleI18n.js";
 import { analyticsPath } from "../../lib/routes.js";
-import { PageHeader } from "../Insights.jsx";
+import PageHeader from "../admin/PageHeader.jsx";
 import { useRealtimeStats } from "../../hooks/useRealtimeStats.js";
 import { responsesDeltaNatural, translateDevices } from "../../lib/statsWindow.js";
 import { createRefreshScheduler } from "../../lib/refreshScheduler.js";
@@ -176,11 +176,14 @@ export default function EntityStats() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
       <PageHeader
+        id="entity-stats-title"
+        variant="bars"
         icon={BarChart3}
         title={rt("entityStats")}
-        subtitle={rt("entityStatsDesc")}
-        right={<ExportMenu scope="overview" insights={data} />}
-      />
+        description={rt("entityStatsDesc")}
+      >
+        <ExportMenu scope="overview" insights={data} />
+      </PageHeader>
 
       {!hasData ? (
         <Card className="mt-6">

@@ -12,6 +12,7 @@ import { cn } from "../../lib/utils.js";
 import { CardSurface } from "../ui/CardSurface.jsx";
 import { BlackTip } from "../ui/BlackTip.jsx";
 import "./admin.css";
+import PageHeader from "../../pages/admin/PageHeader.jsx";
 
 /* ═══════════════════════════════════════════════════════════════════════
    Primitivas del panel de gestión.
@@ -23,34 +24,13 @@ import "./admin.css";
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ── Cabecera de página ─────────────────────────────────────────────────
-   Mismo lenguaje que el resto del panel: título grande, eyebrow con punto de marca
-   y descripción en `text-ink-muted`. El contador se escribe en la
-   interfaz además de anunciarse por `aria-live`. */
-export function AdminHeader({ eyebrow, title, description, icon: Icon, children }) {
-  return (
-    <header className="adm-rise flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" style={{ "--i": 0 }}>
-      <div className="min-w-0">
-        {eyebrow && (
-          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-            <span className="adm-dot text-brand-500" aria-hidden="true" />
-            {eyebrow}
-          </p>
-        )}
-        <div className="mt-2 flex items-center gap-3">
-          {Icon && (
-            <span className="grid h-11 w-11 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm backdrop-blur-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white">
-              <Icon className="h-5 w-5" />
-            </span>
-          )}
-          <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
-            {title}
-          </h1>
-        </div>
-        {description && <p className="mt-2 max-w-2xl text-sm text-ink-muted">{description}</p>}
-      </div>
-      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
-    </header>
-  );
+   Delega en `PageHeader` ("Aurora Masthead", src/pages/admin): mismas props
+   que antes (`eyebrow`, `title`, `description`, `icon`, `children`) más un
+   `variant` opcional ("bars" por defecto, para páginas de métricas; también
+   "log", "people", "org" y "link"). Así toda página que aún use AdminHeader,
+   como la de estadísticas generales, recibe el nuevo diseño sin tocarla. */
+export function AdminHeader({ variant = "bars", ...props }) {
+  return <PageHeader variant={variant} {...props} />;
 }
 
 /* ── Superficie de tarjeta ──────────────────────────────────────────────

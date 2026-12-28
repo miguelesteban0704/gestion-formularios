@@ -23,7 +23,6 @@ import { PublicFormCard, PUBLISHED_COLS } from "../../components/admin/PublicFor
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { DoorOpenIcon, VisibilityIcon } from "../../components/ui/CategoryBadge.jsx";
 import {
-  AdminHeader,
   AdminPanel,
   StatTile,
   notifyError,
@@ -37,6 +36,7 @@ import {
   useSpotlightHotkey,
 } from "../../components/admin/ListChrome.jsx";
 import { formatNumber } from "@/shared/skills";
+import PageHeader from "./PageHeader.jsx";
 
 /**
  * Formularios publicados en solo lectura, SOLO estadísticas: overlay
@@ -257,7 +257,8 @@ export default function PublicStats() {
   // Main render - only reached when !isLoading && !hasError
   return (
     <div className="animate-page-enter relative mx-auto max-w-7xl px-4 py-8 lg:px-8">
-      <AdminHeader
+      <PageHeader
+        id="public-stats-title"
         eyebrow={rt("publicFormsControlCenter")}
         title={rt("publicForms")}
         description={rt("publicFormsDescription")}
