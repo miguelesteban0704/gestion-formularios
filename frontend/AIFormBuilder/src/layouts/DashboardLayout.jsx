@@ -365,6 +365,9 @@ export function DashboardLayout({ children }) {
     <div className={cn("flex min-h-screen bg-app", isHome && "home-shell")}>
       {/* Rail flotante: se expande al pasar el cursor o al enfocar con teclado */}
       <div className="hidden w-24 shrink-0 lg:block" aria-hidden />
+      {/* Rail flotante: capa de desplegables (40), por encima de la cabecera
+          de página (20) y del header sticky (30); por debajo de los modales
+          (50/60). */}
       <aside
         className="sb fixed bottom-3 left-3 top-3 z-40 hidden flex-col lg:flex"
         aria-label={t("menu")}

@@ -1,5 +1,15 @@
 # AGENTS.md — Gestor de Formularios
 
+### 2026-12-28 — Header «Aurora» por debajo del rail flotante
+
+**Reporte:** en Estadísticas general la cabecera nueva se pintaba por encima del sidebar; al expandir el rail, este quedaba debajo de la cabecera.
+
+**Causa raíz:** `.ph` llevaba `z-index: 40`, la misma capa que el rail (`z-40` en `DashboardLayout`). Con empate, manda el orden del DOM: el rail se monta antes del contenido, así que la cabecera —que aparece más adelante— tapaba el rail en la franja de solape.
+
+**Cambio (solo frontend):** `.ph` pasa a `z-index: 20` (capa base, por debajo del header sticky 30 y del rail 40); el rail se queda en 40 y los modales en 50/60. Se documentó la capa en el `aside` del rail. Regresión `qa/page-header-rail-stacking.test.js` (3) y sonda CDP real a 1440 px: solape 129 × 191 px, `elementsFromPoint` devuelve el `<aside class="sb">` en el punto de solape, `phZ 20 < sbZ 40`.
+
+**Verificación:** sonda CDP 3/3 · focalizado 13/13 (nueva + rail/theme) y `home-performance` 7/7 · `tsc` 0 · `oxlint` 0 errores (warning preexistente `rt`) · build 0. Sin backend; basta recargar. Sin commitear.
+
 ### 2026-12-27 — Bandeja fluida y «Comprobación en vivo» con el FieldRenderer publicado
 
 **Bandeja de entrada (`src/pages/Inbox.jsx`, `src/pages/inbox.css`):** se retiraron `@property --ix-sweep`, `@keyframes ix-ans-in`/`ix-node-in`/`ix-ring-draw`/`ix-beam-draw`/`ix-flow`, los `animation-delay` escalonados por respuesta y el haz `::after` infinito; el anillo cónico queda estático y completo. El cajón (`ix-drawer drawer-shell absolute right-0 top-0 …`) y su cabecera/pie usan fondo opaco `var(--surface)` sin `backdrop-filter`, para que el scroll no recorte ni repinte las tarjetas. Aplica a `entity_admin` y `super_admin` porque la ruta es compartida. `qa/inbox-drawer-scroll-fluidity.test.js` (3) y sonda CDP en ambos roles (0 animaciones, 0 recortes, `backdrop: none`). Sí/No y «Address» pasan por `yesNoDisplay` (`src/lib/i18n.js`) y `answerDisplay` (`src/lib/responseDisplay.js`), con `qa/yes-no-address-language-context.test.js` (4).

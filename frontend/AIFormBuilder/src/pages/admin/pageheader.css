@@ -1,6 +1,11 @@
-/* Aurora Masthead (ph-). Solo transform/opacity animan; sin blur ni backdrop-filter. */
+/* Aurora Masthead (ph-). Solo transform/opacity animan; sin blur ni backdrop-filter.
+ *
+ * Capa de contenido de página, no de overlay: se queda en la capa base (20),
+ * por debajo del header sticky (30) y del rail flotante (40). Así el header
+ * sigue encima al hacer scroll y el rail, por encima de ambos al expandirse.
+ * Los modales (backdrop 50 / modal 60) siguen por encima del rail. */
 .ph {
-  position: relative; z-index: 40; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 2rem;
+  position: relative; z-index: 20; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 2rem;
   padding: 1.9rem 2rem; border-radius: 1.6rem;
   background: linear-gradient(135deg, color-mix(in srgb, var(--color-brand-500) 7%, var(--surface)) 0%, var(--surface) 55%);
   border: 1px solid var(--border);

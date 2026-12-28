@@ -968,7 +968,7 @@ function ConditionEditor({ field, set, allQuestions, fieldIndex, t, activeLang }
           options={[
             ...prev.map((q) => ({
               value: q.id,
-              label: String(q.label || q.type).slice(0, 60),
+              label: localizedStoredLabel(q.label, q.type, t).slice(0, 60),
             })),
             { value: "__same_field__", label: t("sameQuestion") || "Misma Pregunta" },
           ]}
