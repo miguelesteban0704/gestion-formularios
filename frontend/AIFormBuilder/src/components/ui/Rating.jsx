@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { cn } from "../../lib/utils.js";
 import { RATING_RANGE_LABEL_KEYS, scaleStepLabel } from "../../lib/fieldTypes.js";
-import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { useOptionalLanguage } from "../../contexts/LanguageContext.jsx";
 
 /* Color por posición: 1 rojo, 2 naranja, 3 amarillo, 4 verde claro y
    5 verde más claro. Otras escalas se reparten entre esos cinco pasos. */
@@ -106,9 +106,11 @@ export function ScoreRating({
   labels = [],
   minLabel = "",
   maxLabel = "",
+  t: tProp,
 }) {
   const scaleCtx = { min, max, labels, minLabel, maxLabel };
-  const { t } = useLanguage();
+  const { t: ctxT } = useOptionalLanguage();
+  const t = tProp || ctxT;
   const [hovered, setHovered] = useState(null);
   const [keyboard, setKeyboard] = useState(false);
   const [burst, setBurst] = useState({ id: 0 });
@@ -245,9 +247,11 @@ export function StarRating({
   labels = [],
   minLabel = "",
   maxLabel = "",
+  t: tProp,
 }) {
   const scaleCtx = { min, max, labels, minLabel, maxLabel };
-  const { t } = useLanguage();
+  const { t: ctxT } = useOptionalLanguage();
+  const t = tProp || ctxT;
   const [hovered, setHovered] = useState(null);
   const [keyboard, setKeyboard] = useState(false);
   const [burst, setBurst] = useState({ n: null, id: 0 });

@@ -24,8 +24,9 @@ import test from "node:test";
  *
  * La limpieza del Municipio al cambiar de provincia la sigue haciendo
  * FormView.setAnswer (equivalente al setMunicipality("") del snippet).
- * La muestra del panel de validación (ValidationSettings/LivePreview)
- * no se toca: sigue con su PremiumSelect anterior, sin requires.
+ * La comprobación en vivo del panel de validación (ValidationSettings) monta
+ * el propio FieldRenderer publicado, así que hereda ChronoSelect, `requires` y
+ * la limpieza al cambiar de provincia sin mantener un render paralelo.
  */
 const read = (rel) => readFileSync(new URL(`../src/${rel}`, import.meta.url), "utf8");
 
@@ -110,14 +111,14 @@ test("changingProvinceStillClearsMunicipalityInFormView", () => {
   );
 });
 
-test("builderCanvasAndValidationSampleUntouched", () => {
+test("builderCanvasUntouchedAndLiveCheckReusesFieldRenderer", () => {
   assert.match(sortableField, /className="pointer-events-none text-fg dark:text-slate-100"/, "la fila del canvas conserva su envoltura inerte");
   assert.doesNotMatch(sortableField, /canvasPreview|previewAnswers|onPreviewAnswer/, "sin vista previa interactiva en el canvas");
   assert.doesNotMatch(builder, /previewAnswers|setPreviewAnswer/, "Builder sin estado de vista previa");
-  assert.doesNotMatch(validationSettings, /provinceRaw|provinceSelectId|requires=/, "la muestra de validación no se toca: sin Provincia añadida ni requires");
   assert.match(
     validationSettings,
-    /const waitingForProvince = field\.type === "municipality";/,
-    "la muestra de validación conserva su espera por tipo de campo",
+    /<FieldRenderer[\s\S]*?field=\{field\}[\s\S]*?questions=\{questions\}/,
+    "la comprobación en vivo monta el FieldRenderer publicado (con requires y opciones reales)",
   );
+  assert.doesNotMatch(validationSettings, /provinceRaw|provinceSelectId|waitingForProvince|PremiumSelect/, "sin render paralelo de selects en la comprobación en vivo");
 });

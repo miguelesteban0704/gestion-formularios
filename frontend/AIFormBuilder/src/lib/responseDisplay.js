@@ -11,6 +11,8 @@
  * se modifica.
  */
 
+import { yesNoDisplay } from "./i18n.js";
+
 const OTHER_LABELS = new Set(["otro", "otra", "otros", "otras", "other", "others"]);
 
 function isOtherLabel(value) {
@@ -137,8 +139,12 @@ export function answerDisplay(answer, t, question = null, language = null) {
 
   if (value === undefined || value === null || value === "") return "";
   if (Array.isArray(value)) return value.join(", ");
-  /* Sí/No localizado: las claves `yes`/`no` ya viven en LanguageContext;
-     el inglés queda solo como respaldo si un llamador no pasa `t`. */
-  if (typeof value === "boolean") return value ? (t ? t("yes") : "Yes") : t ? t("no") : "No";
+  /* Sí/No localizado con las claves `yes`/`no` de LanguageContext: en una
+     pregunta `yes_no` se traducen `yes`/`no`, `Yes`/`No` y `Sí`/`No`; en el
+     resto de tipos solo se localiza el booleano, para no tocar un texto libre
+     que por casualidad diga «yes» o «no». */
+  if (answer.type === "yes_no" || question?.type === "yes_no" || typeof value === "boolean") {
+    return yesNoDisplay(value, t);
+  }
   return String(value);
 }

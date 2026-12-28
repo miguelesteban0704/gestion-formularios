@@ -660,6 +660,7 @@ const translations = {
     livePreviewPass: "Looks good",
     livePreviewEmpty: "Start typing to see the check",
     livePreviewIdle: "No rules active yet",
+    livePreviewTryIt: "Interact with the field to check the rules",
     clearRule: "Clear",
     requiredOnHint: "Respondents cannot skip this question.",
     aiSuggestShort: "Suggest",
@@ -675,7 +676,7 @@ const translations = {
     phoneAnyRule: "Any country · 6–15 digits",
     phoneAnyHint: "Respondents pick their country or type a +code; the number is checked against that country.",
     phoneInvalidError: "Please enter a valid phone number ({digits} digits)",
-    requiredError: "{label} is required",
+    requiredError: "The \"{label}\" field is required",
     validEmailError: "Please enter a valid email address",
     validUrlError: "Please enter a valid URL (https://…)",
     minLengthError: "Must be at least {value} characters",
@@ -783,6 +784,10 @@ const translations = {
     removeService: "Remove service",
     toggleOther: "Add 'Others' option",
     imagePlaceholder: "Image placeholder",
+    imageUploading: "Uploading image…",
+    imageUploadError: "The image could not be uploaded. Try again.",
+    imageUploadSize: "The image must not exceed 8 MB",
+    imageUploadType: "Only images are allowed (JPG, PNG, WEBP, GIF)",
     uploadFile: "Click to upload a file",
     field_file: "Upload file",
     fileDrop: "Drag & drop files here",
@@ -2097,6 +2102,7 @@ const translations = {
     livePreviewPass: "Todo correcto",
     livePreviewEmpty: "Empieza a escribir para ver la comprobación",
     livePreviewIdle: "Aún no hay reglas activas",
+    livePreviewTryIt: "Interactúa con el campo para probar las reglas",
     clearRule: "Quitar",
     requiredOnHint: "Los usuarios no pueden omitir esta pregunta.",
     aiSuggestShort: "Sugerir",
@@ -2112,7 +2118,7 @@ const translations = {
     phoneAnyRule: "Cualquier país · 6–15 dígitos",
     phoneAnyHint: "El respondiente elige su país o teclea un +código; el número se valida con ese país.",
     phoneInvalidError: "Introduce un teléfono válido ({digits} dígitos)",
-    requiredError: "{label} es obligatorio",
+    requiredError: "El campo \"{label}\" es obligatorio",
     validEmailError: "Introduce un correo electrónico válido",
     validUrlError: "Introduce una URL válida (https://…)",
     minLengthError: "Debe tener al menos {value} caracteres",
@@ -2220,6 +2226,10 @@ const translations = {
     removeService: "Eliminar servicio",
     toggleOther: "Agregar opción 'Otros'",
     imagePlaceholder: "Marcador de imagen",
+    imageUploading: "Subiendo imagen…",
+    imageUploadError: "No se pudo subir la imagen. Inténtalo de nuevo.",
+    imageUploadSize: "El archivo no debe superar 8 MB",
+    imageUploadType: "Solo se permiten imágenes (JPG, PNG, WEBP, GIF)",
     uploadFile: "Pulsa para subir un archivo",
     field_file: "Subir archivo",
     fileDrop: "Arrastra y suelta archivos aquí",
@@ -2958,4 +2968,11 @@ export function useLanguage() {
   const context = useContext(LanguageContext);
   if (!context) throw new Error("useLanguage must be used within LanguageProvider");
   return context;
+}
+
+/** Igual que `useLanguage`, pero sin lanzar fuera del proveedor (p. ej. en
+ *  arneses SSR de un campo aislado): permite reutilizar `FieldRenderer` en la
+ *  comprobación en vivo del builder con el `t` del propio editor. */
+export function useOptionalLanguage() {
+  return useContext(LanguageContext) || { language: "es", changeLanguage: () => {}, t: (key) => key };
 }

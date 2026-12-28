@@ -13,7 +13,7 @@ import { FIELD_DEFS, OPTION_TYPES, MIN_CHOICE_OPTIONS, uid, scaleOf, DEFAULT_SCA
 import { defaultLikertColumns, blankLikertColumns, MAX_LIKERT_COLUMNS } from "../../lib/likertScale.js";
 import { specialOptionsFor, nomenclatorOptionsFor, defaultNomenclatorOptions } from "../../lib/specialOptions.js";
 import { localizedStoredLabel } from "../../lib/i18n.js";
-import { aiApi } from "../../services/index.js";
+import { aiApi, formApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { ValidationSettings } from "./ValidationSettings.jsx";
 
@@ -39,7 +39,7 @@ function setI18nValue(obj, lang, value) {
 }
 
 /** Editor panel for a single field's properties. */
-export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex = 0, accent }) {
+export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex = 0, accent, formId }) {
   const def = FIELD_DEFS[field.type];
   const [aiBusy, setAiBusy] = useState(false);
   const [improving, setImproving] = useState(false);
@@ -240,11 +240,23 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
         );
       }
       // El uploader aparece solo cuando el bloque aún no tiene imagen.
+      const handleUpload = async ({ file, previewUrl }) => {
+        if (!file) {
+          set({ content: previewUrl });
+          return previewUrl;
+        }
+        if (!formId) throw new Error("Missing form id");
+        /* Subida real al backend: devuelve una URL /form-images/... durable
+           que sobrevive al cierre de sesión; nunca un blob: del navegador. */
+        const content = await formApi.uploadImage(formId, field.id, file);
+        set({ content });
+        return content;
+      };
       return (
         <ImageUpload
           initialUrl=""
           accent={accent}
-          onUpload={({ previewUrl }) => set({ content: previewUrl })}
+          onUpload={handleUpload}
           onRemove={() => set({ content: "" })}
           hints={{ dragDrop: t("fileDrop"), remove: t("fileRemove"), formatHint: t("fileAccepted") }}
         />
@@ -494,6 +506,7 @@ export function FieldSettings({ field, onChange, allQuestions = [], fieldIndex =
       {/* Validation */}
       <ValidationSettings
         field={field}
+        allQuestions={allQuestions}
         setValidation={setValidation}
         setRequired={(on) => set({ required: on })}
         onSuggest={suggestValidation}

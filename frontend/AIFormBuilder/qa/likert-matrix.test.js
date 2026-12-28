@@ -155,7 +155,11 @@ test("elRendererYElEditorConectanLaMatriz", () => {
   );
 
   const validation = read("src/components/builder/ValidationSettings.jsx");
-  assert.match(validation, /likert_matrix/, "la prueba en vivo del panel de validación conoce el tipo");
+  assert.match(
+    validation,
+    /<FieldRenderer[\s\S]*?field=\{field\}/,
+    "la prueba en vivo del panel de validación reutiliza FieldRenderer (y con él la matriz publicada)",
+  );
 
   const analyticsChart = read("src/components/analytics/QuestionChart.jsx");
   assert.match(analyticsChart, /likert_matrix/, "las estadísticas saben dibujar la matriz");

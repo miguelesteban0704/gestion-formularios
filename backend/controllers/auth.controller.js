@@ -51,33 +51,56 @@ export function extractRespondentName(claims = {}) {
   return full || claims.email || claims.preferred_username || claims.sub || "Encuestado";
 }
 
-function getRequestBaseUrl(req) {
-  const host = req.get("host") || "localhost:8000";
-  // Fuerza https — tu stack ya es https en ambos lados (Vite + Express con certs)
-  return new URL(`https://${host}`);
-}
-
 /**
  * URIs canónicas del flujo OIDC. Van SIEMPRE desde el entorno
  * (`OIDC_REDIRECT_URI`, `OIDC_LOGIN_REDIRECT_URI`,
  * `OIDC_POST_LOGOUT_REDIRECT_URI`): el Host de la petición no es fiable —
  * el proxy de Vite (`changeOrigin`) lo reescribe a `127.0.0.1:8000` — y el
- * IDP solo acepta las URIs registradas del client, devolviendo 403
- * "Forbidden" a cualquier otra. El cálculo desde el Host queda como
- * fallback para entornos sin esas variables.
+ * WAF de `idp.datys.cu` devuelve 403 "Forbidden" a cualquier `redirect_uri`
+ * con IP literal (y el client del IDP solo acepta hostnames registrados).
+ * El fallback es `localhost`, nunca una IP derivada del Host.
  */
-function getRequestRedirects(req) {
-  const hostHeader = req.get("host") || "localhost:8000";
-  const hostname = hostHeader.split(":")[0] || "localhost";
-  const frontendUrl = new URL(`https://${hostname}:5173`);
-  const requestUrl = new URL(`https://${hostname}:8000`);
+export function getRequestRedirects() {
   return {
-    redirectUri:
-      env.oidcRedirectUri || new URL("/api/auth/callback", requestUrl).href,
-    loginRedirectUri:
-      env.oidcLoginRedirectUri || new URL("/auth/callback", frontendUrl).href,
-    postLogoutRedirectUri: env.oidcPostLogoutRedirectUri || frontendUrl.href,
+    redirectUri: env.oidcRedirectUri || "https://localhost:8000/api/auth/callback",
+    loginRedirectUri: env.oidcLoginRedirectUri || "https://localhost:5173/auth/callback",
+    postLogoutRedirectUri: env.oidcPostLogoutRedirectUri || "https://localhost:5173/",
   };
+}
+
+/** Orígenes de frontend permitidos, tomados solo del entorno (nunca del Host). */
+export function allowedFrontendOrigins() {
+  return [
+    env.frontendUrl,
+    env.clientUrl,
+    env.oidcLoginRedirectUri,
+    env.oidcPostLogoutRedirectUri,
+  ]
+    .flatMap((value) => String(value || "").split(","))
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .flatMap((value) => {
+      try {
+        return [new URL(value).origin];
+      } catch {
+        return [];
+      }
+    });
+}
+
+/** Origen de entrada del navegador (Referer/Origin), validado contra la lista blanca. */
+export function resolveFinalFrontendBase(origin, fallbackUri = env.oidcLoginRedirectUri) {
+  const fallback = new URL(fallbackUri || "https://localhost:5173/auth/callback").origin;
+  return allowedFrontendOrigins().includes(origin) ? origin : fallback;
+}
+
+function requestFrontendOrigin(req) {
+  const candidate = req.get("origin") || req.get("referer") || "";
+  try {
+    return new URL(candidate).origin;
+  } catch {
+    return null;
+  }
 }
 
 export function getClientIp(req) {
@@ -157,18 +180,21 @@ export const startLogin = asyncHandler(async (req, res) => {
   } catch (err) {
     console.error("[auth] IDP no disponible:", err?.message);
     // No romper la navegación con un JSON 500: vuelve al frontend con el error
-    const redirects = getRequestRedirects(req);
+    const redirects = getRequestRedirects();
     return res.redirect(`${redirects.loginRedirectUri}?error=idp_unreachable`);
   }
-  const redirects = getRequestRedirects(req);
+  const redirects = getRequestRedirects();
 
   const codeVerifier = client.randomPKCECodeVerifier();
   const codeChallenge = await client.calculatePKCECodeChallenge(codeVerifier);
   const state = client.randomState();
 
   // Flujo de encuestado en formulario privado: el retorno viaja en el state.
+  // Se recuerda el origen de entrada (si está permitido) para volver al mismo
+  // origen tras el IDP y no perder el borrador de sessionStorage al entrar por IP.
   const returnTo = parseReturnTo(req.query.return);
-  pendingLogins.set(state, { codeVerifier, loginRedirectUri: redirects.loginRedirectUri, returnTo });
+  const frontendOrigin = resolveFinalFrontendBase(requestFrontendOrigin(req), redirects.loginRedirectUri);
+  pendingLogins.set(state, { codeVerifier, loginRedirectUri: redirects.loginRedirectUri, returnTo, frontendOrigin });
 
   const redirectTo = client.buildAuthorizationUrl(config, {
     redirect_uri: redirects.redirectUri,
@@ -187,7 +213,8 @@ export const handleCallback = asyncHandler(async (req, res) => {
 
   // Base = redirectUri configurada (el Host del proxy no es fiable); de
   // `req.originalUrl` solo se usan sus query params (code, state, iss).
-  const currentUrl = new URL(req.originalUrl, getRequestRedirects(req).redirectUri);
+  const redirects = getRequestRedirects();
+  const currentUrl = new URL(req.originalUrl, redirects.redirectUri);
 
   const state = currentUrl.searchParams.get("state");
   const pendingLogin = pendingLogins.get(state);
@@ -217,9 +244,8 @@ export const handleCallback = asyncHandler(async (req, res) => {
       username: claims.preferred_username,
       slug,
     });
-    // El destino del encuestado se fija en el entorno, no por el Host del proxy.
-    const { loginRedirectUri } = getRequestRedirects(req);
-    return res.redirect(`${new URL(loginRedirectUri).origin}${pendingLogin.returnTo}?rid=${rid}`);
+    // Origen de destino: el de entrada si está permitido, si no el configurado.
+    return res.redirect(`${pendingLogin.frontendOrigin}${pendingLogin.returnTo}?rid=${rid}`);
   }
 
   // No persiste TODO el perfil del proveedor: solo los datos públicos
@@ -290,7 +316,8 @@ try {
     console.warn("[auth] no se pudo registrar la sesión:", e.message);
   }
 
-  res.redirect(`${pendingLogin.loginRedirectUri}?token=${appToken}`);
+  const callbackPath = new URL(pendingLogin.loginRedirectUri).pathname;
+  res.redirect(`${pendingLogin.frontendOrigin}${callbackPath}?token=${appToken}`);
 });
 
 export const getMe = asyncHandler(async (req, res) => {

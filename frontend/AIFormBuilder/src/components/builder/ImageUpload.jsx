@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Trash2, Link, Upload } from "lucide-react";
 import { hexToRgba, shade } from "../../lib/utils.js";
 import { DEFAULT_ACCENT, checkOnAccent } from "../../lib/accent.js";
+import { useLanguage } from "../../contexts/LanguageContext.jsx";
 
 /**
  * Premium image upload component with TWO modes:
@@ -14,9 +15,11 @@ import { DEFAULT_ACCENT, checkOnAccent } from "../../lib/accent.js";
  */
 
 export function ImageUpload({ initialUrl, onUpload, onRemove, hints, accent }) {
+  const { t } = useLanguage();
   const [previewUrl, setPreviewUrl] = useState(initialUrl || null);
   const [mode, setMode] = useState("upload"); // "upload" or "url"
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [urlValue, setUrlValue] = useState("");
   const inputRef = useRef(null);
   const resolvedAccent = accent || "var(--color-brand-500)";
@@ -29,27 +32,35 @@ export function ImageUpload({ initialUrl, onUpload, onRemove, hints, accent }) {
   const accentInk = checkOnAccent(contrastAccent);
   const gradientTarget = accentInk === "#000000" ? "white" : "black";
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     try {
       const file = e.target.files?.[0];
       if (!file) return;
 
       if (!file.type || !file.type.startsWith("image/")) {
-        setError("Solo se permiten imágenes (JPG, PNG, WEBP, GIF)");
+        setError(t("imageUploadType"));
         return;
       }
 
       if (file.size > 8 * 1024 * 1024) {
-        setError("El archivo no debe superar 8 MB");
+        setError(t("imageUploadSize"));
         return;
       }
 
       setError(null);
-      const objectUrl = URL.createObjectURL(file);
-      setPreviewUrl(objectUrl);
-      onUpload?.({ file, previewUrl: objectUrl });
+      setBusy(true);
+      /* Nunca se crea una URL temporal del navegador: un `blob:` muere al
+         cerrar la sesión y al volver a abrir el borrador la imagen queda
+         rota. El padre sube el archivo al backend y devuelve la URL durable. */
+      const result = await onUpload?.({ file });
+      const uploadedUrl = typeof result === "string" ? result : result?.content;
+      if (!uploadedUrl) throw new Error("Missing uploaded image URL");
+      setPreviewUrl(uploadedUrl);
     } catch {
-      setError("No se pudo leer la imagen seleccionada");
+      setError(t("imageUploadError"));
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
     }
   };
 
@@ -82,11 +93,6 @@ export function ImageUpload({ initialUrl, onUpload, onRemove, hints, accent }) {
   };
 
   const removeImage = () => {
-    try {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    } catch {}
     setPreviewUrl(null);
     setUrlValue("");
     onRemove?.();
@@ -163,15 +169,16 @@ export function ImageUpload({ initialUrl, onUpload, onRemove, hints, accent }) {
           <div>
             <div
               type="button"
-              onClick={() => inputRef.current?.click()}
-              className="group relative flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-slate-200/80 dark:border-slate-700/60 bg-white dark:bg-slate-800/50 px-5 py-5 text-center transition-all duration-200 hover:border-brand-400 hover:bg-brand-50/30 dark:hover:bg-brand-900/10 cursor-pointer"
+              onClick={() => !busy && inputRef.current?.click()}
+              aria-busy={busy}
+              className={`group relative flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-slate-200/80 dark:border-slate-700/60 bg-white dark:bg-slate-800/50 px-5 py-5 text-center transition-all duration-200 hover:border-brand-400 hover:bg-brand-50/30 dark:hover:bg-brand-900/10 ${busy ? "cursor-wait opacity-70" : "cursor-pointer"}`}
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-100/50 text-brand-500 transition-colors group-hover:bg-brand-200/60">
                 <ImagePlus className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  {hints?.dragDrop || "Arrastra y suelta una imagen"}
+                  {busy ? t("imageUploading") : (hints?.dragDrop || "Arrastra y suelta una imagen")}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {hints?.orClick || "o haz clic para explorar"}
@@ -189,6 +196,10 @@ export function ImageUpload({ initialUrl, onUpload, onRemove, hints, accent }) {
               />
             </div>
           </div>
+
+          {busy && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t("imageUploading")}</p>
+          )}
 
           {error && (
             <p className="mt-2 rounded-lg bg-red-50/80 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">

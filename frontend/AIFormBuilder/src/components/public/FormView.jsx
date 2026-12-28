@@ -11,7 +11,7 @@ import {
   visibleRenderList,
   GENDER_OPTIONS,
 } from "../../lib/fieldTypes.js";
-import { validateField, validateForm } from "../../lib/validate.js";
+import { validateField, validateForm, getFieldLabel, getCustomValidationMessage, formatValidationMessage } from "../../lib/validate.js";
 import { checkOnAccent } from "../../lib/accent.js";
 import { assetUrl } from "../../lib/api.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
@@ -175,7 +175,11 @@ export function FormView({ form, preview = false, onSubmit, submitting = false }
             const other = next[`${q.id}_other`];
             if (typeof other !== "string" || other.trim() === "") {
               if (prev[q.id] || id === `${q.id}_other`) {
-                updated[q.id] = String(t("requiredError")).replace("{label}", typeof q.label === "string" ? q.label : "Género");
+                updated[q.id] =
+                  getCustomValidationMessage(q, language) ||
+                  formatValidationMessage("requiredError", t, {
+                    label: getFieldLabel(q, t, language),
+                  });
                 continue;
               }
             }
@@ -242,8 +246,11 @@ export function FormView({ form, preview = false, onSubmit, submitting = false }
       if (!match) continue;
       const other = answers[`${q.id}_other`];
       if (typeof other !== "string" || other.trim() === "") {
-        const label = typeof q.label === "string" ? q.label : "Género";
-        found[q.id] = String(t("requiredError")).replace("{label}", label);
+        found[q.id] =
+          getCustomValidationMessage(q, language) ||
+          formatValidationMessage("requiredError", t, {
+            label: getFieldLabel(q, t, language),
+          });
       }
     }
     if (Object.keys(found).length) {

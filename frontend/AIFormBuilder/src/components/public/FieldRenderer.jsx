@@ -16,10 +16,11 @@ import { ChronoYesNo } from "../ui/ChronoChoice.jsx";
 import { PremiumImportancia } from "../ui/PremiumImportancia.jsx";
 import { LikertMatrix } from "../ui/LikertMatrix.jsx";
 import { likertColumnsOf } from "../../lib/likertScale.js";
+import { localizedStoredLabel } from "../../lib/i18n.js";
 
 import { specialOptionsFor } from "../../lib/specialOptions.js";
 import { getSpecialFieldType, scaleOf, RATING_TYPES, optionAnswerValue, FIELD_DEFS, GENDER_OPTIONS } from "../../lib/fieldTypes.js";
-import { useLanguage } from "../../contexts/LanguageContext.jsx";
+import { useOptionalLanguage } from "../../contexts/LanguageContext.jsx";
 import { ScoreRating, StarRating } from "../ui/Rating.jsx";
 
 const DEFAULT_SPECIAL_LABELS = {
@@ -143,8 +144,10 @@ export function FieldRenderer({
   answers,
   questions,
   formI18n,
+  t: tProp,
 }) {
-  const { t } = useLanguage();
+  const { t: ctxT } = useOptionalLanguage();
+  const t = tProp || ctxT;
 
   if (!field) return null;
 
@@ -185,9 +188,16 @@ export function FieldRenderer({
     (field.label === DEFAULT_SPECIAL_LABELS[field.type] ||
       LEGACY_DEFAULT_LABELS[field.type]?.includes(field.label) ||
       isDefaultRatingLabel);
-  const fieldLabel = isSpecialDefault
-    ? t(`field_${field.type}`)
-    : resolveQuestionLabel(field, formI18n, lang);
+  /* La etiqueta visible pasa siempre por `localizedStoredLabel` (el mismo
+     ayudante de LanguageContext que usan el lienzo, la bandeja, el desglose y
+     la exportación): «Address» / «Dirección» / «Full address» se pintan con
+     `field_address` o `labelFullAddress` en el idioma activo en la vista
+     previa y en el formulario publicado, sin tocar lo guardado. */
+  const fieldLabel = localizedStoredLabel(
+    isSpecialDefault ? t(`field_${field.type}`) : resolveQuestionLabel(field, formI18n, lang),
+    field.type,
+    t,
+  );
   const fieldValue = value !== undefined ? value : field.content || "";
   const isDisabled = disabled === true;
   const fieldPlaceholder = resolveQuestionPlaceholder(field, formI18n, lang);
@@ -922,6 +932,7 @@ export function FieldRenderer({
             labels={fieldScale.labels}
             minLabel={fieldScale.minLabel}
             maxLabel={fieldScale.maxLabel}
+            t={t}
           />
         ) : (
           <ScoreRating
@@ -936,6 +947,7 @@ export function FieldRenderer({
             labels={fieldScale.labels}
             minLabel={fieldScale.minLabel}
             maxLabel={fieldScale.maxLabel}
+            t={t}
           />
         )}
         {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
@@ -988,11 +1000,14 @@ export function FieldRenderer({
   }
 
   if (field.type === "image") {
+    /* Una URL `blob:` solo existe en la pestaña que la creó: nunca se pinta
+       (quedaría rota tras cerrar sesión), se muestra el placeholder. */
+    const imageSrc = /^\s*blob:/i.test(String(field.content || "")) ? "" : field.content;
     return (
       <div className="rounded-xl overflow-hidden border border-default bg-surface">
-        {field.content ? (
+        {imageSrc ? (
           <img
-            src={field.content}
+            src={imageSrc}
             alt={fieldLabel}
             className="w-full h-auto"
           />

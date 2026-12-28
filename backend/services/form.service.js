@@ -9,95 +9,21 @@ import { withTransaction } from "../config/db.js";
 import { emitPublicStatsUpdated, emitStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
 import { auditNow } from "../middleware/rbac.js";
 import { formSnapshot } from "../utils/auditTarget.js";
+import { asActor, canDeleteForm, canSeeStats, canViewForm, canWriteForm } from "../utils/formAccess.js";
+import {
+  extensionFor,
+  rewriteFormImageFormId,
+  sanitizeQuestionContents,
+} from "../utils/formImages.js";
+import {
+  cleanupUnusedFormImages,
+  copyFormImages,
+  removeFormImages,
+} from "./formImage.service.js";
 
-/**
- * Control de acceso por rol (rediseño RBAC).
- *
- * - super_admin: solo lectura de formularios. Nunca escribe. Su superficie
- *   vive en `admin.controller` (listPublicFormsScoped): el listado y el
- *   agregado aceptan `visibility` (públicos y privados publicados). Para
- *   formularios privados individuales sigue vetado: `canViewForm` y
- *   `canSeeStats` lo mantienen fuera de ver/descargar/estadísticas puntuales.
- * - entity_admin: autoridad total sobre los formularios de SU entidad
- *   (públicos y privados), incluidas estadísticas.
- * - form_creator: ve y modifica TODOS los formularios de SU entidad (los de
- *   cualquier compañero gestor) más los suyos propios, sin estadísticas.
- *   Eliminar es solo del autor (`canDeleteForm`), para cualquier rol.
- * - legacy (role NULL, cuentas previas): conserva su comportamiento
- *   histórico (sus formularios + estadísticas).
- *
- * `actorOrId` acepta el objeto usuario (`req.user`, con role/entityId) o un
- * id plano (llamadas internas históricas → camino legacy).
- */
-function asActor(actorOrId) {
-  if (!actorOrId) return { _id: null, role: null, entityId: null, isGuest: false };
-  if (typeof actorOrId === "string") return { _id: actorOrId, role: null, entityId: null, isGuest: false };
-  return {
-    _id: actorOrId._id,
-    role: actorOrId.role ?? null,
-    entityId: actorOrId.entityId ?? null,
-    isGuest: actorOrId.isGuest === true,
-  };
-}
-
-export { asActor };
-
-function sameId(a, b) {
-  return String(a || "") === String(b || "");
-}
-
-function isOwn(actor, form) {
-  return !!actor._id && !!form.owner && sameId(form.owner, actor._id);
-}
-
-function sameEntity(actor, form) {
-  return !!actor.entityId && !!form.entityId && sameId(form.entityId, actor.entityId);
-}
-
-export function canWriteForm(actor, form) {
-  if (actor.role === "super_admin") return false;
-  if (!actor.role) return sameId(form.owner, actor._id);
-  if (actor.role === "entity_admin") return sameEntity(actor, form);
-  // El gestor comparte entidad con sus compañeros: escribe en los formularios
-  // de su entidad (de cualquier autor) y siempre en los suyos propios.
-  if (actor.role === "form_creator") return isOwn(actor, form) || sameEntity(actor, form);
-  return false;
-}
-
-export function canViewForm(actor, form) {
-  if (!actor.role) return form.visibility === "public";
-  if (actor.role === "super_admin") return true;
-  if (actor.role === "entity_admin") return sameEntity(actor, form);
-  if (actor.role === "form_creator") return isOwn(actor, form) || sameEntity(actor, form);
-  return false;
-}
-
-/**
- * Eliminar es SOLO del autor del formulario, para cualquier rol: ni el
- * compañero de entidad que puede modificarlo ni el administrador de la
- * entidad pueden borrar un formulario ajeno. El super_admin, además, nunca
- * escribe. El autor conserva el derecho sobre lo suyo aunque el formulario
- * no tenga entidad (huérfano creado antes de asignarle una).
- */
-export function canDeleteForm(actorOrId, form) {
-  const actor = asActor(actorOrId);
-  if (actor.role === "super_admin") return false;
-  return isOwn(actor, form);
-}
-
-export function canSeeStats(actorOrId, form) {
-  const actor = asActor(actorOrId);
-  // Invitado: estadísticas solo de lo público (propio o ajeno). Lo privado
-  // no muestra botón de estadísticas y el backend lo veta aquí también.
-  if (actor.isGuest) return form.visibility !== "private";
-  if (actor.role === "super_admin") return (form.visibility || "public") !== "private";
-  if (!actor.role) return sameId(form.owner, actor._id);
-  if (actor.role === "entity_admin") {
-    return !!form.entityId && !!actor.entityId && sameId(form.entityId, actor.entityId);
-  }
-  // form_creator: sin estadísticas (ni ver ni exportar).
-  return false;
-}
+/* Reglas RBAC compartidas con la subida de imágenes de bloque; se reexportan
+   para no romper los imports históricos de este servicio. */
+export { asActor, canDeleteForm, canSeeStats, canViewForm, canWriteForm, extensionFor };
 
 async function getOwnedForm(formId, actorOrId) {
   const actor = asActor(actorOrId);
@@ -322,6 +248,7 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
     if (key in updates) patch[key] = updates[key];
   }
   patch.updatedBy = asActor(actorOrId)._id;
+  if ("questions" in patch) patch.questions = sanitizeQuestionContents(patch.questions);
   if ("visibility" in patch) patch.visibility = normalizeVisibility(patch.visibility);
   if (
     RESTRICTED_VISIBILITIES.includes(patch.visibility) &&
@@ -338,6 +265,7 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
     }
     return updated;
   });
+  if ("questions" in patch) await cleanupUnusedFormImages(formId, form.questions);
   if ("isArchived" in patch || "visibility" in patch || "isFavorite" in patch) {
     emitFormStatsChanged(form);
   }
@@ -388,16 +316,6 @@ export async function setVisibility(formId, actorOrId, value, options = {}) {
  * arbitraria. Al volver a subir uno nuevo se sobreescribe, que es lo que se
  * espera de un logo.
  */
-/* Una extensión derivada de un MIME desconocido tiene que quedar SIEMPRE en un
-   solo segmento de nombre: sin barras, sin `..`, sin nada que una ruta pueda
-   interpretar. Un Content-Type como `image/../../x` produciría `image....x` con
-   una limpieza normal; aquí se queda en un identificador corto y sin puntos. */
-function safeExtension(derived) {
-  const cleaned = String(derived || "").replace(/[^a-z0-9]/gi, "");
-  if (!cleaned) return EXT_POR_DEFECTO[0];
-  return `.${cleaned.slice(0, 10).toLowerCase()}`;
-}
-
 const LOGO_DIR = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -405,60 +323,9 @@ const LOGO_DIR = path.join(
   "form-logos",
 );
 
-/* Extensiones de reserva para los `image/*` que no están en el mapa.
-   Se guardan siempre bajo el nombre `<id de formulario>.<ext>`, así que el
-   cliente nunca decide dónde se escribe: como mucho elige una de estas
-   cuatro, y todas son inertes. */
-const EXT_POR_DEFECTO = [".img", ".bin", ".dat", ".raw"];
-
-/* Extensión -> la que realmente se escribe en disco.
-
-   El mapa va al revés de lo intuitivo a propósito. La extensión la saca el
-   SERVIDOR a partir del `mimetype` declarado, no del nombre que envía el
-   cliente: un nombre manipulado (`logo.svg.html`) no decide nada, y el
-   `Content-Type` que sale servido sale de la extensión, así que mandan los dos.
-
-   `.jpeg` y `.jfif` se guardan como `.jpg` porque son el mismo formato y
-   tener dos archivos por formulario solo duplicaría el borrado. */
-const EXT_POR_MIME = new Map(
-  Object.entries({
-    "image/jpeg": ".jpg",
-    "image/jpg": ".jpg",
-    "image/pjpeg": ".jpg",
-    "image/png": ".png",
-    "image/x-png": ".png",
-    "image/apng": ".png",
-    "image/gif": ".gif",
-    "image/webp": ".webp",
-    "image/svg+xml": ".svg",
-    "image/avif": ".avif",
-    "image/bmp": ".bmp",
-    "image/x-ms-bmp": ".bmp",
-    "image/tiff": ".tiff",
-    "image/heic": ".heic",
-    "image/heif": ".heif",
-    "image/x-icon": ".ico",
-    "image/vnd.microsoft.icon": ".ico",
-  }),
-);
-
-/**
- * Decide la extensión del archivo a partir de lo que declara el navegador.
- *
- * Se acepta CUALQUIER `image/*` (gif animado, avif, bmp, heic, svg…), como se
- * pidió. La primera puerta es el prefijo `image/`: un PDF o un .exe se
- * rechazan. Y la segunda es el mapa: si el navegador declara una imagen con un
- * `Content-Type` que no reconocemos —cosa normal con formatos raros—, NO se
- * rechaza la subida, se le da una extensión neutra. El `<img>` la seguirá
- * mostrando igual porque decide por los bytes, no por el nombre.
- */
-export function extensionFor(mimetype) {
-  const type = String(mimetype || "").split(";")[0].trim().toLowerCase();
-  if (!type.startsWith("image/")) return null;
-  if (EXT_POR_MIME.has(type)) return EXT_POR_MIME.get(type);
-  // `image/` a secas o un sub-tipo rarísimo: extensión neutra, no rechazo.
-  return safeExtension(type.slice("image/".length));
-}
+/* La resolución de extensión (`extensionFor`) vive en `utils/formImages.js`,
+   compartida con la subida de imágenes de bloque; se reexporta arriba para los
+   consumidores históricos de este servicio. */
 
 function localLogoPath(formId, logoUrl) {
   if (!logoUrl?.startsWith("/form-logos/")) return null;
@@ -599,7 +466,7 @@ export async function duplicateForm(formId, actorOrId, options = {}) {
   const actor = asActor(actorOrId);
   const form = await getWritableForm(formId, actor);
   const copy = await withTransaction(async (client) => {
-    const duplicated = await formRepo.createForm(actor._id, {
+    let duplicated = await formRepo.createForm(actor._id, {
       title: `${form.title} (Copy)`,
       description: form.description,
       theme: form.theme,
@@ -610,11 +477,19 @@ export async function duplicateForm(formId, actorOrId, options = {}) {
       categoryId: form.categoryId,
       visibility: form.visibility,
     }, client);
+    const questions = rewriteFormImageFormId(duplicated.questions, form._id, duplicated._id);
+    if (questions !== duplicated.questions) {
+      duplicated = await formRepo.updateForm(duplicated._id, { questions }, client);
+    }
     await auditFormMutation(client, actor, "form.duplicate", duplicated, {
       sourceFormId: form._id,
     }, options);
     return duplicated;
   });
+  // Los archivos se copian fuera de la transacción: si falla el INSERT nada se
+  // toca, y si falla la copia el formulario duplicado se queda sin imágenes
+  // rotas porque sus URLs ya apuntan al nuevo id.
+  await copyFormImages(form._id, copy._id);
   emitFormStatsChanged(copy);
   return copy;
 }
@@ -635,6 +510,7 @@ export async function deleteForm(formId, actorOrId, options = {}) {
     await formRepo.deleteForm(formId, client);
     await auditFormMutation(client, actor, "form.delete", current, {}, options);
   });
+  await removeFormImages(formId);
   emitFormStatsChanged(current);
 }
 

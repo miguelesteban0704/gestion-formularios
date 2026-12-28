@@ -150,6 +150,20 @@ el título `Gestor de Formularios`.
 La URL de redirección al IDP es `redirect_uri` del *callback del backend*, no
 una página de la app: por eso va en el backend y no en el frontend.
 
+**`OIDC_REDIRECT_URI` debe ser un hostname, nunca una IP.** El WAF/Apache de
+`idp.datys.cu` devuelve `403 Forbidden — You don't have permission to access
+this resource` a cualquier `redirect_uri` con IP literal (p. ej.
+`https://192.168.5.248:8000/api/auth/callback`), antes incluso de mostrar la
+página de login. Con `https://localhost:8000/api/auth/callback` el IDP responde
+200. Por eso la app se abre en **https://localhost:5173**; la IP de la red solo
+sirve para compartir enlaces dentro de la LAN, no para iniciar sesión con el
+IDP desde otro equipo (ese equipo resolvería `localhost` a sí mismo). Si se
+necesita acceso IDP desde otros equipos, hay que registrar un hostname propio
+en el client `portal-public` del IDP y emitir un certificado TLS para ese
+hostname. `auth.controller.js` conserva el origen de entrada cuando está en
+`CLIENT_URL`, así al abrir la app por la IP en el equipo que ejecuta el backend
+se vuelve a ese mismo origen sin perder el borrador del formulario.
+
 ## 5. Pendiente conocido: el puerto 5173 escrito en el backend
 
 `backend/controllers/auth.controller.js`, en `getRequestRedirects()`, construye

@@ -12,6 +12,18 @@
 
 :root { --ix-primary: #001eff; }
 
+/* El panel lateral de respuestas es opaco. Con `backdrop-filter` y un pie
+   semitransparente, las tarjetas al hacer scroll se veían cortadas detrás del
+   pie y el desenfoque se repintaba en cada frame. Conserva el tinte de cristal
+   sobre una base sólida del tema, sin desenfoque de fondo. */
+.drawer-shell.ix-drawer {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--drawer-tint, var(--ix-primary)) 6%, var(--surface)),
+    color-mix(in srgb, var(--drawer-tint, var(--ix-primary)) 10%, var(--surface)));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .ix-page {
   position: relative; isolation: isolate;
   overflow: clip;
@@ -230,22 +242,20 @@
    blanco se lee en su tarjeta («Sin respuesta»), no degradando el riel.
    El riel es una columna flex (nodo + haz que se estira), no un pseudo con
    alturas fijas: aguanta tarjetas de cualquier altura. */
-@property --ix-sweep { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
-
+/* El detalle de una respuesta entra con el propio panel (`animate-slide-in-right`):
+   las tarjetas NO llevan animación escalonada ni bucles infinitos. Medido en
+   Chrome: 63 animaciones (13 `ix-ans-in` con 0,54 s de retardo, 13 anillos
+   cónicos, 12 haces parpadeando sin parar) dejaban tarjetas con opacidad < 1 y
+   translateY(10px) mientras se hacía scroll, y provocaban huecos de frame de
+   hasta 90 ms. En reposo el riel y las tarjetas se pintan completos y el scroll
+   sube y baja sin cortes ni interrupciones. */
 .ix-answers { position: relative; list-style: none; margin: 0; padding: 0 0 0.25rem; }
 .ix-ans {
   --ix-node: 2.75rem; --ix-gap: 1.25rem;
   position: relative; display: flex; gap: 0.95rem; padding-bottom: var(--ix-gap);
-  animation: ix-ans-in 0.55s var(--ease-premium) both;
-  animation-delay: calc(min(var(--i, 0), 12) * 45ms);
 }
 .ix-ans:last-child { padding-bottom: 0.1rem; }
 @media (max-width: 480px) { .ix-ans { --ix-node: 2.4rem; gap: 0.75rem; } }
-@keyframes ix-ans-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes ix-node-in { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
-@keyframes ix-ring-draw { from { --ix-sweep: 0deg; } }
-@keyframes ix-beam-draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-@keyframes ix-flow { from { transform: translateY(0); } to { transform: translateY(330%); } }
 
 /* Columna del riel: se estira por el hueco hasta tocar el nodo siguiente. */
 .ix-ans-rail {
@@ -264,8 +274,6 @@
     inset 0 1px 0 rgb(255 255 255 / 0.55),
     inset 0 -12px 18px -12px color-mix(in srgb, var(--ix-primary) 75%, black),
     0 14px 26px -12px color-mix(in srgb, var(--ix-primary) 70%, transparent);
-  animation: ix-node-in 0.6s var(--ease-spring, var(--ease-premium)) backwards;
-  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 90ms);
   transition: transform 0.35s var(--ease-premium), box-shadow 0.35s var(--ease-premium);
 }
 /* Halo difuso detrás de la esfera. */
@@ -274,20 +282,18 @@
   background: radial-gradient(closest-side, color-mix(in srgb, var(--ix-primary) 26%, transparent), transparent);
   opacity: 0.65; transition: opacity 0.35s var(--ease-premium), transform 0.35s var(--ease-premium);
 }
-/* Anillo de degradado: se dibuja una vez al entrar (--ix-sweep 0→360°). */
+/* Anillo de degradado completo en reposo (sin @property ni repintado cónico
+   continuo durante el scroll). */
 .ix-ans-ring {
   position: absolute; inset: -5px; z-index: -1; padding: 2px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from -90deg,
     var(--ix-primary) 0deg,
-    color-mix(in srgb, var(--accent-purple) 75%, var(--ix-primary)) calc(var(--ix-sweep) * 0.5),
-    var(--ix-primary) var(--ix-sweep),
-    transparent calc(var(--ix-sweep) + 0.1deg));
+    color-mix(in srgb, var(--accent-purple) 75%, var(--ix-primary)) 180deg,
+    var(--ix-primary) 360deg);
   -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
   opacity: 0.85;
-  animation: ix-ring-draw 0.9s var(--ease-premium) backwards;
-  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 220ms);
   transition: opacity 0.3s, filter 0.35s var(--ease-premium);
 }
 /* Brillo superior: la luz que le da volumen de esfera. */
@@ -318,22 +324,15 @@
 .ix-ans-badge svg { width: 0.62rem; height: 0.62rem; }
 .dark .ix-ans-badge { color: color-mix(in srgb, var(--ix-primary) 55%, #fff); }
 
-/* Haz: pista tenue, relleno en degradado que se dibuja y chispa que lo recorre. */
+/* Haz: pista tenue y relleno en degradado estático (sin chispa infinita que
+   repintara el panel en cada frame del scroll). */
 .ix-ans-beam {
   position: relative; flex: 1; width: 3px; min-height: 0.9rem; margin-top: 0.55rem; overflow: hidden; border-radius: 3px;
   background: color-mix(in srgb, var(--border) 80%, transparent);
 }
 .ix-ans-beam::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; transform-origin: top;
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: linear-gradient(180deg, var(--ix-primary), color-mix(in srgb, var(--ix-primary) 60%, var(--accent-purple)) 55%, color-mix(in srgb, var(--ix-primary) 30%, transparent));
-  animation: ix-beam-draw 0.7s var(--ease-premium) backwards;
-  animation-delay: calc(min(var(--i, 0), 12) * 45ms + 260ms);
-}
-.ix-ans-beam::after {
-  content: ""; position: absolute; left: 0; right: 0; top: -45%; height: 45%;
-  background: linear-gradient(180deg, transparent, rgb(255 255 255 / 0.85), transparent);
-  animation: ix-flow 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  animation-delay: calc(min(var(--i, 0), 12) * 0.35s + 1s);
 }
 .ix-ans:last-child .ix-ans-beam { display: none; }
 
@@ -422,7 +421,6 @@
 @media (hover: none) { .ix-copy { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ix-row, .ix-time-dot, .ix-ans, .ix-ans-n, .ix-ans-ring, .ix-ans-beam::before, .ix-ans-beam::after { animation: none; }
-  .ix-ans-beam::after { display: none; }
+  .ix-row, .ix-time-dot { animation: none; }
   .ix-row::before, .ix-rail, .ix-chev, .ix-chip, .ix-copy, .ix-time, .ix-ans-card, .ix-bullet, .ix-ans-n, .ix-ans-halo, .ix-ans-ring, .ix-ans-badge, .ix-ans-n::before { transition: none; }
 }

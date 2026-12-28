@@ -58,6 +58,7 @@ export default defineConfig({
       },
       "/avatars": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
       "/form-logos": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
+      "/form-images": { target: "https://127.0.0.1:8000", changeOrigin: true, secure: false },
     },
     /* SPA fallback: servir index.html para cualquier ruta que no sea una petición
        de API ni un archivo estático, así React Router puede manejar rutas como
@@ -69,6 +70,7 @@ export default defineConfig({
           req.url.startsWith("/api") ||
           req.url.startsWith("/avatars") ||
           req.url.startsWith("/form-logos") ||
+          req.url.startsWith("/form-images") ||
           req.url.startsWith("/@vite") ||
           req.url.endsWith(".png") ||
           req.url.endsWith(".jpg") ||

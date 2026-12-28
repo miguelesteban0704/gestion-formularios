@@ -229,17 +229,18 @@ app.use("/avatars", express.static(staticDir("avatars")));
 // 'none'` deja la imagen pintada y prohíbe cualquier script, y `nosniff` impide
 // que el navegador interprete el contenido de otra manera. Sin esto, subir un
 // SVG sería un XSS guardado en el propio origen de la API.
-app.use(
-  "/form-logos",
-  express.static(staticDir("form-logos"), {
-    maxAge: "30d",
-    immutable: true,
-    setHeaders: (res) => {
-      res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-    },
-  }),
-);
+const imageStaticOptions = {
+  maxAge: "30d",
+  immutable: true,
+  setHeaders: (res) => {
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+  },
+};
+app.use("/form-logos", express.static(staticDir("form-logos"), imageStaticOptions));
+// Imágenes de los bloques `image`: subsisten al cierre de sesión y se sirven
+// bajo la misma raíz que los logos, con las mismas cabeceras defensivas (SVG).
+app.use("/form-images", express.static(staticDir("form-images"), imageStaticOptions));
 
 app.use(notFound);
 app.use(errorHandler);

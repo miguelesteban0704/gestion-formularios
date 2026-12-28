@@ -1,5 +1,6 @@
 import { query } from "../config/db.js";
 import { nanoid } from "../utils/nanoid.js";
+import { sanitizeQuestionContents } from "../utils/formImages.js";
 
 export function defaultSettings() {
   return {
@@ -26,7 +27,7 @@ export function mapForm(row) {
     status: row.status,
     creationSource: row.creation_source || "blank",
     slug: row.slug,
-    questions: row.questions || [],
+    questions: sanitizeQuestionContents(row.questions || []),
     settings: row.settings || {},
     views: row.views,
     responseCount: row.response_count,
@@ -57,7 +58,7 @@ export async function createForm(owner, payload = {}, client) {
       payload.theme || "modern",
       payload.status || "draft",
       nanoid(12),
-      JSON.stringify(payload.questions || []),
+      JSON.stringify(sanitizeQuestionContents(payload.questions || [])),
       JSON.stringify(settings),
       payload.publishedAt || null,
       payload.creationSource || "blank",
@@ -163,7 +164,8 @@ export async function updateForm(id, updates, client) {
   }
   for (const [key, col] of Object.entries(jsonMap)) {
     if (key in updates) {
-      params.push(JSON.stringify(updates[key]));
+      const value = key === "questions" ? sanitizeQuestionContents(updates[key]) : updates[key];
+      params.push(JSON.stringify(value));
       sets.push(`${col} = $${params.length}::jsonb`);
     }
   }

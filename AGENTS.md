@@ -2,6 +2,76 @@
 
 Ver `frontend/AIFormBuilder/AGENTS.md` para las reglas del proyecto frontend.
 
+### 2026-12-27 — Bandeja de entrada: sidebar fluido y comprobación en vivo idéntica al campo publicado
+
+**Bandeja (gestor de entidad y super_admin):** `src/pages/Inbox.jsx` y `src/pages/inbox.css` compartían 63 animaciones (`@property --ix-sweep`, escalonados por respuesta, haces `::after` infinitos) y un panel con `backdrop-filter` sobre el scroller, con lo que al abrir un grupo y hacer scroll las tarjetas se cortaban y el desplazamiento se interrumpía. Se retiraron las animaciones de entrada/escalonado y el brillo infinito (anillo estático completo), y el cajón pasa a fondo opaco `var(--surface)` sin `backdrop-filter`, manteniendo el chrome, hover y estados. Regresión `qa/inbox-drawer-scroll-fluidity.test.js` (3); sonda CDP en ambos roles: 0 animaciones activas/infinitas, 0 tarjetas recortadas y `backdrop: none`. De paso, Sí/No y «Address» se localizan desde el LanguageContext (`yesNoDisplay` en `src/lib/i18n.js`, `responseDisplay.js`, `Inbox.jsx`, `FieldRenderer.jsx`, `qa/yes-no-address-language-context.test.js`).
+
+**Builder — «Comprobación en vivo»:** `ValidationSettings.jsx` mantenía un render paralelo (`PremiumSelect`, `PremiumImportancia` deshabilitado, `LikertMatrix` propio, `Input` genérico) que divergía del formulario publicado. Ahora `LivePreview` monta el propio `FieldRenderer` con el campo real, `answers`/`questions` locales, enlace Provincia→Municipio con `requires` y limpieza al cambiar de provincia, enrutamiento `<id>_other`, i18n y validación `validateField` + autodescripción de Género; la caja existe para todos los tipos y el input de mensaje de error ya no condiciona su presencia. `FieldSettings.jsx` pasa `allQuestions`; `FieldRenderer.jsx` y `Rating.jsx` aceptan `t` opcional y usan `useOptionalLanguage()`; `LanguageContext.jsx` gana `livePreviewTryIt` es/en y `useOptionalLanguage`. Regresión nueva `qa/builder-live-preview-parity.test.js` (4, compara SSR del widget contra `FieldRenderer` en 29 tipos × es/en) y actualización de aserciones obsoletas en `qa/province-municipality-chronoselect.test.js` y `qa/likert-matrix.test.js`.
+
+**Verificación:** focalizado 81/81 · `typecheck` 0 · `oxlint` 0 errores · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline) · `git diff --check` solo avisos CRLF. Solo frontend; basta recargar. Sin commitear.
+
+### 2026-12-27 — Builder: la imagen del «Bloque de imagen» persiste al guardar y reabrir sesión
+
+**Reporte:** al subir una imagen de PC en un «Bloque de imagen», guardar, cerrar sesión y volver a abrir el borrador, la imagen no cargaba.
+
+**Causa raíz (confirmada contra BD):** `ImageUpload.jsx` guardaba `URL.createObjectURL(file)` (`blob:https://…`), que es una URL de sesión del navegador: al guardar quedaba persistido en `forms.questions[].content` el `blob:` (confirmado en el borrador real `6e385c94-…`, pregunta `q_my3llso9_7898`, estado `draft`), pero al reabrir sesión ese objeto ya no existe y el navegador no lo puede resolver. La subida de logos ya usaba el patrón durable (`/api/forms/:id/logo` → archivo en disco + URL versionada); el bloque de imagen no.
+
+**Cambio (backend + frontend):**
+- Backend — nuevo endpoint `POST /api/forms/:id/image` (`multipart/form-data`, campo `image`, 8 MB, solo `image/*`), espejo del flujo de logo: multer en memoria, nombre `<formId>/<questionId>.<ext>` derivado del MIME en el servidor (el cliente no elige ruta ni extensión), escritura en `backend/public/form-images/` y respuesta con la URL durable `/form-images/<formId>/<questionId>.<ext>?v=<mtime>`. Servido como estático en `/form-images` con `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` y `X-Content-Type-Options: nosniff`. Requiere `canWriteForm` (mismos predicados compartidos en `backend/utils/formAccess.js`, reexportados por `form.service.js`).
+- Saneado de `blob:` heredados: `normalizeQuestionImageContent`/`sanitizeImageQuestions` vacían `content` cuando es `blob:` al leer (`formRepo.mapForm`), al crear/actualizar (`form.repo.js`) y al normalizar el cuerpo de guardado (`form.service.js`); `FieldRenderer.jsx` también rechaza `blob:` como defensa. Así un borrador antiguo muestra el marcador de posición y admite re-subir, en vez de un recurso roto.
+- Ciclo de vida de archivos: `cleanupUnusedFormImages` borra al guardar las imágenes ya no referenciadas; `copyFormImages` duplica los bloques de imagen al duplicar un formulario (URLs reescritas al nuevo formId) y `removeFormImages` limpia la carpeta al borrar el formulario.
+- Frontend — `ImageUpload.jsx` sube el `File` por `await onUpload({ file })` (sin `URL.createObjectURL`), muestra estado «Subiendo…»/error localizado y conserva vista previa solo mientras sube; `FieldSettings.jsx` llama a `formApi.uploadImage(formId, field.id, file)` y aplica `set({ content: data.content })` solo a ese campo (sin pisar otros cambios sin guardar). `formId` fluye `Builder.jsx` → `SortableField.jsx` (incluido en `mismasProps`) → `FieldSettings.jsx`. Proxy Vite `/form-images` + bypass del fallback SPA; claves `imageUpload*` es/en en `LanguageContext.jsx`.
+
+**Verificación:** sonda E2E real contra backend (login → crear formulario → `POST /api/forms/:id/image` → 200 URL durable, `GET` 200 `image/png` byte-idéntico con CSP defensiva → reabrir en sesión nueva conserva la URL → `blob:` heredado saneado a `""` → borrar formulario limpia carpeta) 5/5 · backend `node --test --test-concurrency=1 qa/image-block-persistence.test.js` 4/4 · `node --check` 0 en los 8 archivos backend tocados · frontend `qa/image-block-persistence.test.js` + `qa/image-block.test.js` 4/4 y focalizado 15/15 (con `builder-live-preview-parity`, `yes-no-address-language-context`, `inbox-drawer-scroll-fluidity`) · `typecheck` 0 · `oxlint` 0 errores (solo warnings preexistentes) · `build` 0 · `qa:export` 138/138 · `qa:brand` 0 conflictos semánticos (4 congelamientos preexistentes) · `qa:routes` 124/4 (baseline) · `git diff --check` solo avisos CRLF.
+
+**Operación:** **backend reiniciado** para cargar el endpoint y el estático `/form-images`; el frontend basta recargar. El archivo real del borrador reportado quedó servido en `/form-images/6e385c94-cd35-45e8-9146-2ec3085c14ec/q_my3llso9_7898.jpg?v=…` y la fila en BD ya guarda esa URL durable. Sin commitear.
+
+### 2026-12-27 — IDP: corregir el `403 Forbidden` al responder formularios con identidad digital
+
+**Reporte:** al pulsar «Responder con proveedor de identidad» el navegador abría
+`https://idp.datys.cu/realms/CUBA/protocol/openid-connect/auth?...&redirect_uri=https%3A%2F%2F192.168.5.248%3A8000%2Fapi%2Fauth%2Fcallback...` y mostraba `Forbidden — You don't have permission to access this resource.`
+
+**Causa raíz (verificada contra el IDP):** no era de la app ni de permisos de
+cuenta. El WAF/Apache de `idp.datys.cu` responde `403 Forbidden` (cabecera
+`server: Apache`, 199 bytes) a **cualquier** `redirect_uri` con IP literal:
+`192.168.5.248` y `192.168.5.105` → 403; `localhost`, `portal.datys.cu` y
+`example.com` → 200. `backend/.env` tenía `OIDC_REDIRECT_URI` (y los dos
+retornos) apuntando a `https://192.168.5.248:…`, y `getRequestRedirects` usaba
+el `Host` como fallback, que detrás del proxy de Vite es `127.0.0.1:8000` (otra
+IP literal). El mismo problema ya estaba documentado el 2026-10-20 y había
+vuelto al migrar la IP a `.248`.
+
+**Cambio (backend + entorno):**
+- `backend/.env` — `OIDC_REDIRECT_URI=https://localhost:8000/api/auth/callback`,
+  `OIDC_LOGIN_REDIRECT_URI=https://localhost:5173/auth/callback`,
+  `OIDC_POST_LOGOUT_REDIRECT_URI=https://localhost:5173/` (con comentario
+  explicando la restricción del WAF). Se conservan `CLIENT_URL` y `FRONTEND_URL`
+  con `.248` para compartir enlaces por LAN.
+- `backend/controllers/auth.controller.js` — `getRequestRedirects` exportado con
+  fallback `localhost` (nunca deriva del `Host`); nuevos helpers puros
+  `allowedFrontendOrigins`/`resolveFinalFrontendBase` (lista blanca solo de
+  entorno) para recordar el origen de entrada en `startLogin` y devolver al
+  usuario a ese mismo origen en `handleCallback` (tanto el flujo de encuestado
+  `?rid=` como el del panel `?token=`), evitando perder el borrador de
+  `sessionStorage` al entrar por la IP de la red.
+- Documentación en `frontend/AIFormBuilder/DESPLIEGUE.md` §4 y regresión nueva
+  `backend/qa/idp-redirect-uri.test.js` (3).
+
+**Limitación conocida:** el IDP redirige el navegador a `localhost:8000`, así
+que el inicio de sesión con IDP solo funciona en el equipo donde corre el
+backend (abrir la app en `https://localhost:5173`). Para que funcione desde
+otros equipos de la LAN hace falta registrar un hostname en el client
+`portal-public` del IDP y un certificado TLS para ese hostname.
+
+**Verificación:** sonda real contra el IDP (URL exacta del reporte → 403
+`server: Apache`; hostname `localhost:8000` → 200) · `GET
+https://localhost:5173/api/auth/login?return=/f/prueba` → 302 con
+`redirect_uri=https%3A%2F%2Flocalhost%3A8000%2Fapi%2Fauth%2Fcallback`, y esa
+URL del IDP → **200** · `node --check controllers/auth.controller.js` 0 ·
+`node --test qa/idp-redirect-uri.test.js qa/user-idp-upsert.test.js` 4/4.
+**Reiniciado el backend** para cargar `.env` y el controlador; el frontend no
+se toca.
+
 ### 2026-12-25 — Más ancho en el modal de vista previa, el canvas, las preguntas y el texto de Municipio
 
 `dialogSize` gana `2xl` (`max-w-[1040px]`, antes `xl` = 880 px) y el modal de vista previa del builder pasa a `size="2xl"`; el contenedor `<form>` de `FormView` pasa de `max-w-xl` (576 px) a `max-w-3xl` (768 px), así que el bloque de preguntas crece tanto en el formulario publicado como en la vista previa (área útil 480 → 672 px); el contenedor del canvas del builder pasa de `max-w-[640px]` a `max-w-[760px]` (tarjeta 608 → 728 px a 1440 px). En `ChronoSelect.css` el área de texto del trigger (`.chrono-select-trigger .cs-main`) pasa a `flex: 1 1 auto; min-width: min(16rem, calc(100% - 3rem))` para TODOS los estados —antes solo `.cs-unlocked` con `12.5rem`—, de modo que ni «Selecciona primero una provincia» en el canvas ni «Municipios disponibles: N» al desbloquear en vista previa/publicado se recortan; la pastilla de la provincia y la flecha ceden espacio. Regresiones `qa/preview-modal-and-questions-width.test.js` (4) y `qa/chrono-select-ready-text-width.test.js` (4, con SSR real del placeholder del canvas). Verificación: sonda Chrome headless con CSS compilado (modal 1040 px, form 768 px, preguntas 672 px; canvas 760 px / tarjeta 728 px / placeholder 600 px a 1440 px; 0 recortes en 10 casos de aviso y 6 de canvas) · focalizado 30/30 · `tsc` 0 · `oxlint` 0 errores · `build` OK · `git diff --check` solo avisos CRLF. Solo frontend; basta recargar. Sin commitear.

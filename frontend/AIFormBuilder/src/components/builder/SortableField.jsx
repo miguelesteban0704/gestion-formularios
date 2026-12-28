@@ -148,6 +148,7 @@ function SortableFieldBase({
   onDelete,
   allQuestions = [],
   fieldIndex = 0,
+  formId,
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: field.id,
@@ -310,7 +311,7 @@ function SortableFieldBase({
     {/* Inline settings */}
     {expanded && (
       <div className="border-t border-default dark:border-slate-800 bg-surface-2/50 dark:bg-slate-900/60 p-4" onClick={(e) => e.stopPropagation()}>
-        <FieldSettings field={field} onChange={onChange} allQuestions={allQuestions} fieldIndex={fieldIndex} accent={accent} />
+        <FieldSettings field={field} onChange={onChange} allQuestions={allQuestions} fieldIndex={fieldIndex} accent={accent} formId={formId} />
       </div>
     )}
   </div>
@@ -330,6 +331,7 @@ function mismasProps(prev, next) {
     prev.selected !== next.selected ||
     prev.accent !== next.accent ||
     prev.fieldIndex !== next.fieldIndex ||
+    prev.formId !== next.formId ||
     prev.onToggle !== next.onToggle ||
     prev.onSelect !== next.onSelect ||
     prev.onChange !== next.onChange ||

@@ -2,13 +2,29 @@ import { isStatic } from "./fieldTypes.js";
 import { validateClassificationScaleAnswer } from "./classificationScale.js";
 import { validateLikertAnswer } from "./likertScale.js";
 import { validatePhone, digitsLabel, countryFromPattern } from "./phoneRules.js";
-import { translateLabel } from "./fieldTexts.js";
+import { localizedStoredLabel } from "./i18n.js";
 
 function pickI18n(value, lng, fallback) {
   if (value == null) return fallback;
   if (typeof value === "string") return value || fallback;
   if (typeof value === "object") return value[lng] ?? value.es ?? value.en ?? fallback;
   return fallback;
+}
+
+export function getFieldLabel(field, t, language = "en") {
+  return pickI18n(field?.label_i18n, language, localizedStoredLabel(field?.label, field?.type, t));
+}
+
+export function getCustomValidationMessage(field, language = "en") {
+  const v = field?.validation || {};
+  return pickI18n(v.message_i18n, language, v.message);
+}
+
+export function formatValidationMessage(key, t = (k) => k, values = {}) {
+  return Object.entries(values).reduce(
+    (text, [name, replacement]) => text.replace(`{${name}}`, replacement),
+    String(t(key)),
+  );
 }
 
 /** Validate a single answer; returns an error string or null. */
@@ -23,13 +39,14 @@ export function validateField(field, value, t = (key) => key, language = "en") {
   const format = (key, values = {}) => Object.entries(values).reduce((text, [name, replacement]) => text.replace(`{${name}}`, replacement), t(key));
 
   // Traducir la etiqueta al idioma activo para que el mensaje de error salga en el idioma correcto
-  const label = pickI18n(field.label_i18n, language, translateLabel(field.label, language));
-  const customMessage = pickI18n(v.message_i18n, language, v.message);
+  const label = getFieldLabel(field, t, language);
+  const customMessage = getCustomValidationMessage(field, language);
 
   if (field.type === "importancia") {
-    if (field.required && isEmpty) return format("requiredError", { label });
+    if (field.required && isEmpty) return customMessage || format("requiredError", { label });
     if (isEmpty) return null;
-    return validateClassificationScaleAnswer(field, value, t);
+    const scaleError = validateClassificationScaleAnswer(field, value, t);
+    return scaleError ? (customMessage || scaleError) : null;
   }
 
   /* Matriz Likert: la respuesta es un mapa por fila, así que el «vacío» del
@@ -42,7 +59,7 @@ export function validateField(field, value, t = (key) => key, language = "en") {
     return customMessage || format(errorKey, { label });
   }
 
-  if (field.required && isEmpty) return format("requiredError", { label });
+  if (field.required && isEmpty) return customMessage || format("requiredError", { label });
   if (isEmpty) return null;
 
   const str = Array.isArray(value) ? value.join(",") : String(value);

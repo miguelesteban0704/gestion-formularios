@@ -352,6 +352,41 @@ const KNOWN_LABEL_KEYS = {
   "matriz likert": "field_likert_matrix",
 };
 
+/* Valores canónicos de una pregunta Sí/No, sin importar cómo se guardaron:
+ * `ChronoYesNo` emite `yes`/`no`, los agregados del backend `Yes`/`No` y los
+ * envíos antiguos o de terceros pudieron traer booleanos, `Sí`/`No`, `y`/`n`
+ * o `true`/`false`. Son el dato de la pregunta, no texto libre: se pintan
+ * siempre con las claves `yes`/`no` del LanguageContext y lo guardado no se
+ * toca. El inglés queda solo como respaldo si no llega `t`. */
+const YES_NO_VALUES = {
+  yes: "yes",
+  y: "yes",
+  si: "yes",
+  s: "yes",
+  true: "yes",
+  "1": "yes",
+  no: "no",
+  n: "no",
+  false: "no",
+  "0": "no",
+};
+
+export function yesNoDisplay(value, t) {
+  if (typeof value === "boolean") {
+    return t ? t(value ? "yes" : "no") : value ? "Yes" : "No";
+  }
+  if (value === undefined || value === null) return "";
+  const key = YES_NO_VALUES[
+    String(value)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim()
+  ];
+  if (!key) return String(value);
+  return t ? t(key) : key === "yes" ? "Yes" : "No";
+}
+
 export function localizedStoredLabel(label, type, t) {
   // Se conserva el valor tal como fue escrito para preservar espacios en la
   // etiqueta de la pregunta. El matching contra claves conocidas y los

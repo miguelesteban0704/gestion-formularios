@@ -12,46 +12,16 @@ import {
   Phone as PhoneIcon,
   ShieldCheck,
   Globe,
-  MapPin,
-  User,
-  GraduationCap,
-  List,
-  ListOrdered,
 } from "lucide-react";
 import { Input, Label } from "../ui/Input.jsx";
-import { PremiumSelect } from "../ui/PremiumSelect.jsx";
-import { LikertMatrix } from "../ui/LikertMatrix.jsx";
-import { likertColumnsOf } from "../../lib/likertScale.js";
+import { FieldRenderer } from "../public/FieldRenderer.jsx";
 
 import { cn } from "../../lib/utils.js";
-import { validateField } from "../../lib/validate.js";
-import { specialOptionsFor } from "../../lib/specialOptions.js";
-import { scaleOf } from "../../lib/fieldTypes.js";
+import { validateField, getFieldLabel, getCustomValidationMessage, formatValidationMessage } from "../../lib/validate.js";
+import { GENDER_OPTIONS, getSpecialFieldType, isStatic } from "../../lib/fieldTypes.js";
 import { PHONE_COUNTRIES, buildPhonePattern, digitsFor, digitsLabel, ANY_PHONE_PATTERN, countryLabel } from "../../lib/phoneRules.js";
 import { PhoneFlag } from "../ui/PhoneFlag.jsx";
 import { CountrySelect, CountryOption } from "../ui/CountrySelect.jsx";
-
-/** Tipos de campo que se renderizan como select premium en la prueba en vivo. */
-const SELECT_TYPES = ["province", "municipality", "gender", "education_level", "dropdown"];
-
-const SELECT_ICONS = {
-  province: MapPin,
-  municipality: MapPin,
-  gender: User,
-  education_level: GraduationCap,
-  dropdown: List,
-};
-
-// Helper para opciones de prioridad en LivePreview
-function getPriorityOptions(min, max, t) {
-  return Array.from({ length: max - min + 1 }, (_, i) => {
-    const val = min + i;
-    return {
-      value: String(val),
-      label: t ? t(`priority${val}`) : `Prioridad ${val}`,
-    };
-  });
-}
 
 /*
  * Editor premium de la validación de un campo.
@@ -91,8 +61,7 @@ const parseNumber = (value) => (value === "" ? null : Number(value));
 /** ¿La regla está activa? Un valor distinto de `null`/`undefined` lo está. */
 const isOn = (value) => value !== null && value !== undefined && value !== "";
 
-export function ValidationSettings({ field, setValidation, setRequired, onSuggest, aiBusy, t, language }) {
-  const es = language === "es";
+export function ValidationSettings({ field, setValidation, setRequired, onSuggest, aiBusy, t, language, allQuestions = [] }) {
   const v = field.validation || {};
 
   const supportsLength = LENGTH_TYPES.includes(field.type);
@@ -279,27 +248,30 @@ export function ValidationSettings({ field, setValidation, setRequired, onSugges
         </Group>
       )}
 
-      {/* Mensaje propio + comprobación en vivo.
-          En los campos de teléfono la caja vive siempre: el interruptor «Solo
-          números» decide si en ella solo se pueden escribir dígitos o cualquier
-          cosa, y sin ella el autor no podría probar la regla apagada. */}
+      {/* Mensaje propio: solo cuando hay una regla que pueda fallar. */}
       <Collapse open={field.required || lengthOn || rangeOn || patternOn || isPhone}>
-        <div className="space-y-3 pt-0.5">
-          <div>
-            <Label className="text-xs">{t("errorMessage")}</Label>
-            <Input
-              value={v.message || ""}
-              placeholder={t("defaultMessagePlaceholder")}
-              className="h-9"
-              onChange={(e) => setValidation({ message: emptyToNull(e.target.value) })}
-            />
-            <p className="mt-1 text-xs text-muted">{t("customMessageHint")}</p>
-          </div>
-          {/* `digitsOnly` refleja el interruptor «Solo números» del teléfono:
-              encendido, la caja de prueba solo admite dígitos. */}
-          <LivePreview field={field} t={t} es={es} language={language} digitsOnly={isPhone && patternOn} />
+        <div className="pt-0.5">
+          <Label className="text-xs">{t("errorMessage")}</Label>
+          <Input
+            value={v.message || ""}
+            placeholder={t("defaultMessagePlaceholder")}
+            className="h-9"
+            onChange={(e) => setValidation({ message: emptyToNull(e.target.value) })}
+          />
+          <p className="mt-1 text-xs text-muted">{t("customMessageHint")}</p>
         </div>
       </Collapse>
+
+      {/* La comprobación en vivo existe para TODOS los campos: usa el mismo
+          FieldRenderer del formulario publicado, así que el autor ve siempre el
+          widget real con sus opciones, escala, idioma y validación. */}
+      <LivePreview
+        key={field.id}
+        field={field}
+        allQuestions={allQuestions}
+        t={t}
+        language={language}
+      />
     </div>
   );
 }
@@ -577,52 +549,66 @@ function PhoneRule({ field, setValidation, t, language }) {
 }
 
 /**
- * Caja de prueba en vivo: escribe y ve si las reglas pasan.
+ * Caja de prueba en vivo: monta EXACTAMENTE el mismo `FieldRenderer` que
+ * pintará el formulario publicado, con el campo tal como lo está editando el
+ * autor (opciones, escala y rótulos por paso, columnas de matriz, textos i18n,
+ * placeholder, descripción, ayuda, obligatoriedad y reglas). Nada de render
+ * paralelo que pueda divergir: si el widget cambia, la prueba cambia con él.
  *
- * `digitsOnly` (teléfono con el interruptor «Solo números» encendido) hace que
- * la caja solo acepte dígitos: cualquier otro carácter ni siquiera llega a
- * escribirse. Con la regla apagada se puede escribir lo que sea. El valor
- * efectivo se DERIVA del texto escrito, así que al encender la regla lo que ya
- * había en la caja se depura al instante.
+ * Las respuestas viven solo en esta caja (se reinician al cambiar de campo
+ * gracias a `key={field.id}`), sin guardar borradores ni tocar el formulario.
+ * Si el campo es Municipio y la formación tiene Provincia, se pinta también la
+ * Provincia encima para que el enlace `requires` y el borrado al cambiar de
+ * provincia funcionen igual que en publicado.
  */
-function LivePreview({ field, t, es, language, digitsOnly = false }) {
-  const [raw, setRaw] = useState("");
-  const [likertValue, setLikertValue] = useState({});
-  const isSelect = SELECT_TYPES.includes(field.type);
+function LivePreview({ field, allQuestions = [], t, language }) {
+  const [answers, setAnswers] = useState({});
+  const [touched, setTouched] = useState(false);
 
-  /* Opciones ya localizadas según el idioma activo.
-     El municipio depende de la provincia: como la prueba en vivo es por campo
-     y no hay provincia seleccionada, se muestra desactivado con un tooltip. */
-  const selectOptions = useMemo(() => {
-    if (field.type === "dropdown") {
-      return (field.options || []).map((o) => ({
-        value: o.value ?? "",
-        label: o.label ?? "",
-      }));
-    }
-    if (field.type === "importancia") {
-      return (field.options || []).map((o) => ({
-        id: o.id ?? "",
-        label: o.label ?? "",
-        isOther: o.isOther === true,
-      }));
-    }
-    return specialOptionsFor(field.type, { language, field });
-  }, [field, language]);
+  const questions = useMemo(() => {
+    const list = Array.isArray(allQuestions) && allQuestions.length ? allQuestions : [field];
+    return list.some((q) => q?.id === field.id) ? list : [...list, field];
+  }, [allQuestions, field]);
 
-  // Para los selects el "texto escrito" es la opción elegida; en la matriz
-  // Likert es el mapa fila→valor que la persona va marcando en la prueba.
-  const isLikert = field.type === "likert_matrix";
-  const likertTouched = Object.values(likertValue).some((v) => v !== "" && v !== null && v !== undefined);
-  const sample = isSelect ? raw : digitsOnly ? raw.replace(/\D/g, "") : raw;
-  const touched = isLikert ? likertTouched : isSelect ? raw !== "" : sample.length > 0;
-  const error = touched
-    ? validateField(field, isLikert ? likertValue : sample, t, language)
+  const provinceQuestion = useMemo(
+    () =>
+      field.type === "municipality"
+        ? questions.find((q) => q && getSpecialFieldType(q) === "province")
+        : null,
+    [field.type, questions],
+  );
+
+  const value = answers[field.id];
+  const staticField = isStatic(field.type);
+  const error = !staticField && touched
+    ? liveValidationError(field, value, answers, t, language)
     : null;
   const ok = touched && !error;
 
-  const SelectIcon = SELECT_ICONS[field.type];
-  const waitingForProvince = field.type === "municipality";
+  const updateAnswer = (id, val, checkThisField) => {
+    // Solo se marca como probado el campo bajo revisión: elegir la Provincia
+    // auxiliar no debe disparar «obligatorio» en el Municipio aún intacto.
+    if (checkThisField) setTouched(true);
+    setAnswers((prev) => {
+      const next = { ...prev, [id]: val };
+      // FormView.setAnswer: al cambiar de provincia se limpia el municipio.
+      if (getSpecialFieldType(questions.find((q) => q?.id === id) || {}) === "province") {
+        for (const q of questions) {
+          if (getSpecialFieldType(q) === "municipality") next[q.id] = "";
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleChange = (val, targetField = field) => {
+    if (val && typeof val === "object" && !Array.isArray(val) && "id" in val && "value" in val) {
+      // Texto adicional de `sameFieldCondition` (`<id>_other`), igual que FormView.
+      updateAnswer(val.id, val.value, val.id === field.id || val.id === `${field.id}_other`);
+    } else {
+      updateAnswer(targetField.id, val, targetField.id === field.id);
+    }
+  };
 
   return (
     <div className="rounded-xl border border-line bg-surface/60 p-2.5">
@@ -633,126 +619,89 @@ function LivePreview({ field, t, es, language, digitsOnly = false }) {
         <LiveBadge touched={touched} ok={ok} t={t} />
       </div>
 
-      {field.type === "likert_matrix" ? (
-        <LikertMatrix
-          label=""
-          rows={(field.options || []).map((o) => ({
-            id: o.id ?? "",
-            label:
-              o.label_i18n?.[language] ??
-              (typeof o.label === "string" ? o.label : o.label?.[language] ?? o.label?.es ?? o.label?.en ?? ""),
-          }))}
-          columns={likertColumnsOf(field, language)}
-          value={likertValue}
-          onChange={setLikertValue}
-          required={field.required}
+      <div className="space-y-2">
+        {provinceQuestion && (
+          <FieldRenderer
+            field={provinceQuestion}
+            value={answers[provinceQuestion.id]}
+            onChange={(val) => handleChange(val, provinceQuestion)}
+            language={language}
+            answers={answers}
+            questions={questions}
+            t={t}
+          />
+        )}
+        <FieldRenderer
+          field={field}
+          value={value}
+          onChange={handleChange}
+          error={error}
           language={language}
-          showProgress={false}
-        />
-      ) : field.type === "importancia" ? (
-        <div className="imp-live-preview">
-          <div className="mb-1 flex justify-between gap-2 text-[10px] text-ink-muted">
-            <span>{scaleOf(field).minLabel || scaleOf(field).min}</span>
-            <span>{scaleOf(field).maxLabel || scaleOf(field).max}</span>
-          </div>
-          {selectOptions.map((opt) => (
-            <div key={opt.id} className="imp-live-row">
-              <span className="imp-live-service">
-                {opt.label || (t ? t("serviceLabelPlaceholder") : "Servicio")}
-                {opt.isOther && <span className="ml-1 text-[10px] text-ink-muted">({t("otherOptionLabel")})</span>}
-              </span>
-              <PremiumSelect
-                options={getPriorityOptions(scaleOf(field).min, scaleOf(field).max, t)}
-                value=""
-                onChange={() => {}}
-                disabled
-                compact
-                maxWidth="140px"
-                language={language}
-                t={t}
-                placeholder={t ? t("selectPriority") : "Seleccionar prioridad"}
-              />
-            </div>
-          ))}
-          {selectOptions.length === 0 && (
-            <span className="imp-live-hint">{t ? t("importanciaEmpty") : "Seleccionar prioridad"}</span>
-          )}
-        </div>
-      ) : isSelect ? (
-        <PremiumSelect
-          label=""
-          icon={SelectIcon}
-          options={selectOptions}
-          value={raw}
-          onChange={(val) => setRaw(val)}
-          disabled={waitingForProvince}
-          placeholder={
-            waitingForProvince
-              ? t("selectProvinceFirst")
-              : t("placeholder")
-          }
-          error={false}
-          required={field.required}
-          searchable
-          language={language}
+          answers={answers}
+          questions={questions}
           t={t}
-          tooltip={waitingForProvince ? t("selectProvinceFirst") : undefined}
         />
-      ) : (
-        <Input
-          value={sample}
-          placeholder={t("livePreviewPlaceholder")}
-          aria-invalid={!!error}
-          inputMode={field.type === "phone" ? (digitsOnly ? "numeric" : "tel") : undefined}
-          className={cn(
-            "h-9 text-sm",
-            ok && "border-success/50 focus:border-success focus:ring-success/12",
-          )}
-          onChange={(e) => setRaw(e.target.value)}
-        />
-      )}
-
-      <div className="mt-1 min-h-[1rem]">
-        <AnimatePresence mode="wait">
-          {error ? (
-            <motion.p
-              key="err"
-              initial={{ opacity: 0, y: -3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.16 }}
-              role="alert"
-              className="flex items-center gap-1.5 text-xs font-medium text-danger"
-            >
-              <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {error}
-            </motion.p>
-          ) : ok ? (
-            <motion.p
-              key="ok"
-              initial={{ opacity: 0, y: -3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.16 }}
-              className="flex items-center gap-1.5 text-xs font-medium text-success"
-            >
-              <CircleCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {t("livePreviewPass")}
-            </motion.p>
-          ) : (
-            <motion.p
-              key="idle"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="text-xs text-muted"
-            >
-              {es ? t("livePreviewEmpty") : t("livePreviewEmpty")}
-            </motion.p>
-          )}
-        </AnimatePresence>
       </div>
+
+      {!staticField && (
+        <div className="mt-1 min-h-[1rem]">
+          <AnimatePresence mode="wait">
+            {ok ? (
+              <motion.p
+                key="ok"
+                initial={{ opacity: 0, y: -3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-center gap-1.5 text-xs font-medium text-success"
+              >
+                <CircleCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {t("livePreviewPass")}
+              </motion.p>
+            ) : touched ? null : (
+              <motion.p
+                key="idle"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="text-xs text-muted"
+              >
+                {t("livePreviewTryIt")}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
     </div>
+  );
+}
+
+/**
+ * Misma validación que FormView.setAnswer / handleSubmit: validateField más la
+ * comprobación de autodescripción de Género, que exige texto en `<id>_other`
+ * cuando la condición de mismo campo está activa.
+ */
+function liveValidationError(field, value, answers, t, language) {
+  const error = validateField(field, value, t, language);
+  if (error) return error;
+  if (field.type !== "gender" || !field.visibleIf?.sameFieldCondition) return null;
+  const cond = field.visibleIf.sameFieldCondition;
+  if (value == null || value === "") return null;
+  const match =
+    value === cond ||
+    (typeof value === "string" &&
+      typeof cond === "string" &&
+      GENDER_OPTIONS.some(
+        (opt) => (opt.es === value || opt.en === value) && (opt.es === cond || opt.en === cond),
+      ));
+  if (!match) return null;
+  const other = answers[`${field.id}_other`];
+  if (typeof other === "string" && other.trim() !== "") return null;
+  return (
+    getCustomValidationMessage(field, language) ||
+    formatValidationMessage("requiredError", t, {
+      label: getFieldLabel(field, t, language),
+    })
   );
 }
 

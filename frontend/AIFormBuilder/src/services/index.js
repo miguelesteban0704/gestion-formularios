@@ -63,6 +63,18 @@ export const formApi = {
       .then((r) => r.data.data.form);
   },
   removeLogo: (id) => api.delete(`/forms/${id}/logo`).then((r) => r.data.data.form),
+  /* Bloque de imagen: se sube como multipart en cuanto elige el archivo para
+     que el backend guarde un archivo duradero (y no un `blob:` de sesión).
+     Devuelve la URL final del bloque, que el builder aplica sobre su estado
+     local sin pisar los cambios todavía no guardados del resto del formulario. */
+  uploadImage: (id, questionId, file) => {
+    const body = new FormData();
+    body.append("image", file);
+    body.append("questionId", questionId);
+    return api
+      .post(`/forms/${id}/image`, body, { headers: { "Content-Type": "multipart/form-data" } })
+      .then((r) => r.data.data.content);
+  },
 };
 //-------Responses and Analytics-------
 export const responseApi = {

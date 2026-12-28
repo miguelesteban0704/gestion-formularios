@@ -2,6 +2,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 import * as formService from "../services/form.service.js";
+import { setFormImage } from "../services/formImage.service.js";
 
 export const getForms = asyncHandler(async (req, res) => {
   const { search, filter, visibility, includeArchived } = req.query;
@@ -83,6 +84,26 @@ export const uploadFormLogo = asyncHandler(async (req, res) => {
   }, { ip: req.ip, userAgent: req.headers["user-agent"] });
 
   sendSuccess(res, { message: "Logo actualizado", data: { form } });
+});
+
+// ─── POST /api/forms/:id/image ────────────────────────────────────────────────
+// Sube la imagen de un bloque `image` y devuelve el formulario con la URL
+// duradera ya escrita en `questions` (nunca un `blob:` de sesión).
+export const uploadFormImage = asyncHandler(async (req, res) => {
+  if (!req.file) throw ApiError.badRequest("No se recibió ninguna imagen.");
+  const questionId = String(req.body?.questionId || "");
+  const form = await setFormImage(
+    req.params.id,
+    req.user,
+    {
+      buffer: req.file.buffer,
+      mimetype: req.file.mimetype,
+      questionId,
+    },
+    { ip: req.ip, userAgent: req.headers["user-agent"] },
+  );
+  const content = form.questions?.find((q) => q?.id === questionId)?.content || "";
+  sendSuccess(res, { message: "Imagen actualizada", data: { form, content } });
 });
 
 // ─── DELETE /api/forms/:id/logo ──────────────────────────────────────────────

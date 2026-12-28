@@ -700,6 +700,7 @@ export default function Builder() {
                             onChange={updateField}
                             onDuplicate={duplicateField}
                             onDelete={deleteField}
+                            formId={form._id}
                           />
                         ))}
                       </div>

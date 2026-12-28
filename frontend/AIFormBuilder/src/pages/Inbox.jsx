@@ -30,7 +30,7 @@ import { useTheme } from "../hooks/useTheme.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import { responsesPath } from "../lib/routes.js";
-import { localizedStoredLabel } from "../lib/i18n.js";
+import { localizedStoredLabel, yesNoDisplay } from "../lib/i18n.js";
 // El cristal del drawer (`.drawer-shell`) vivía en crystal.css, importado por
 // Drawer.jsx; al integrarlo aquí, la página lo importa directamente.
 import "../components/ui/crystal.css";
@@ -636,13 +636,13 @@ function Drawer({ open, onClose, title, subtitle, children, footer, width = "max
         aria-label={title || undefined}
         tabIndex={-1}
         className={cn(
-          "drawer-shell absolute right-0 top-0 flex h-full w-full flex-col outline-none animate-slide-in-right",
+          "ix-drawer drawer-shell absolute right-0 top-0 flex h-full w-full flex-col outline-none animate-slide-in-right",
           width
         )}
         style={{ zIndex: MODAL_Z }}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/20" />
-        <div className="flex items-start justify-between gap-3 border-b border-slate-900/5 px-5 py-5 dark:border-white/5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-900/5 bg-[var(--surface)] px-5 py-5 dark:border-white/5">
           <div className="min-w-0">
             {title && <h2 className="truncate font-display text-lg font-medium tracking-tight text-fg">{title}</h2>}
             {subtitle && <p className="mt-0.5 truncate text-xs text-muted">{subtitle}</p>}
@@ -650,14 +650,14 @@ function Drawer({ open, onClose, title, subtitle, children, footer, width = "max
           <button
             onClick={onClose}
             aria-label={t("close")}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/70 bg-white/70 text-slate-600 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#001eff]/70"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/70 bg-white/70 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 dark:border-white/15 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#001eff]/70"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 scrollbar-thin">{children}</div>
         {footer && (
-          <div className="border-t border-slate-900/5 bg-white/45 px-5 py-4 backdrop-blur-md dark:border-white/5 dark:bg-slate-900/30">
+          <div className="border-t border-slate-900/5 bg-[var(--surface)] px-5 py-4 dark:border-white/5">
             {footer}
           </div>
         )}
@@ -861,9 +861,12 @@ function answerDisplay(answer, t, question = null, language = null) {
 
   if (value === undefined || value === null || value === "") return "";
   if (Array.isArray(value)) return value.join(", ");
-  /* Sí/No localizado (claves `yes`/`no` de LanguageContext); inglés solo
-     como respaldo si un llamador no pasa `t`. */
-  if (typeof value === "boolean") return value ? (t ? t("yes") : "Yes") : t ? t("no") : "No";
+  /* Sí/No localizado (claves `yes`/`no` de LanguageContext vía el helper
+     compartido): en `yes_no` se traducen `yes`/`no`, `Yes`/`No` y `Sí`/`No`;
+     en el resto de tipos solo el booleano. */
+  if (answer.type === "yes_no" || question?.type === "yes_no" || typeof value === "boolean") {
+    return yesNoDisplay(value, t);
+  }
   return String(value);
 }
 
