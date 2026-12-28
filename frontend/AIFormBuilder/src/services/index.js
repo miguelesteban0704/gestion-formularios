@@ -105,6 +105,7 @@ export const settingsApi = {
   getSessions: () => api.get("/settings/sessions").then((r) => r.data.data),
   revokeSession: (id) => api.delete(`/settings/sessions/${id}`).then((r) => r.data),
   revokeOtherSessions: () => api.delete("/settings/sessions").then((r) => r.data),
+  purgeOldSessions: () => api.delete("/settings/sessions/purge").then((r) => r.data),
   exportData: (format = "json") =>
     api.get("/settings/export", { params: { format }, responseType: "blob" }).then((r) => r),
   deactivateAccount: (confirmWord) =>

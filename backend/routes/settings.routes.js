@@ -29,6 +29,7 @@ router.patch("/appearance",        settingsCtrl.updateAppearance);
 // Sesiones
 router.get("/sessions",            settingsCtrl.getSessions);
 router.delete("/sessions",         settingsCtrl.revokeOtherSessions);
+router.delete("/sessions/purge",   settingsCtrl.purgeOldSessions);
 router.delete("/sessions/:id",     settingsCtrl.revokeSession);
 
 // Exportar datos

@@ -230,6 +230,16 @@ export const revokeOtherSessions = asyncHandler(async (req, res) => {
   sendSuccess(res, { message: "Todas las demás sesiones han sido cerradas." });
 });
 
+// ─── DELETE /api/settings/sessions/purge ──────────────────────────────────────
+// Elimina todas las sesiones más antiguas de 30 días. Conserva las últimas
+// 30 días y la sesión actual aunque sea más antigua: la purga no debe
+// desconectar al usuario que la pulsa.
+export const purgeOldSessions = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const deleted = await sessionRepo.deleteSessionsOlderThan(userId, 30, req.token?.jti);
+  sendSuccess(res, { message: "Sesiones antiguas eliminadas", data: { deleted } });
+});
+
 // ─── GET /api/settings/export ────────────────────────────────────────────────
 export const exportData = asyncHandler(async (req, res) => {
   const userId = req.user._id;

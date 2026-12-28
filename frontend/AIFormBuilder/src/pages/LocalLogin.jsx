@@ -138,9 +138,10 @@ export default function LocalLogin() {
       .then((data) => {
         if (!cancelado) {
           setSuperAdminEmail(data?.email || "");
-          /* El portal es de una sola cuenta: su correo precarga el identificador
-             (si la persona escribe otro texto, el login responde inválido). */
-          setIdentifier((prev) => prev || (data?.email || ""));
+          /* El portal es de una sola cuenta: su usuario precarga el identificador
+             (el correo solo si una cuenta antigua no tiene usuario), para que
+             la persona solo teclee la contraseña. */
+          setIdentifier((prev) => prev || (data?.username || data?.email || ""));
         }
       })
       .catch(() => {

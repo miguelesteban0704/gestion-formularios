@@ -2,6 +2,7 @@ import { query } from "../config/db.js";
 import { env } from "../config/env.js";
 import { CUBAN_ENTITIES } from "../db/seedEntities.js";
 import { hashPassword } from "./password.js";
+import { deriveUsernameBase, uniqueUsernameCandidate } from "./username.js";
 import crypto from "node:crypto";
 
 /**
@@ -48,18 +49,63 @@ export async function ensureCatalog() {
   return { seeded: true, inserted };
 }
 
+async function uniqueSuperAdminUsername(email) {
+  const base = deriveUsernameBase(email);
+  const isTaken = async (candidate) => {
+    const { rows } = await query("SELECT 1 FROM users WHERE username = $1 LIMIT 1", [candidate]);
+    return rows.length > 0;
+  };
+  return uniqueUsernameCandidate(base, isTaken);
+}
+
+/**
+ * El super_admin nace con un usuario derivado del correo y, si una cuenta
+ * anterior nació sin él, se completa. Así el portal oculto puede precargar
+ * el identificador con el usuario en lugar del correo. Un username ya
+ * existente no se toca.
+ */
+async function ensureSuperAdminUsername(row) {
+  if (!row) return { updated: false, reason: "missing" };
+  if (row.username) return { updated: false, username: row.username };
+  const username = await uniqueSuperAdminUsername(row.email);
+  const { rowCount } = await query(
+    "UPDATE users SET username = $1 WHERE id = $2 AND (username IS NULL OR username = '')",
+    [username, row.id],
+  );
+  return { updated: rowCount > 0, username };
+}
+
 export async function ensureSuperAdmin() {
-  const existing = await query(`SELECT id FROM users WHERE role = 'super_admin' LIMIT 1`);
-  if (existing.rows.length) return { created: false, reason: "exists" };
+  const email = env.superAdminEmail ? String(env.superAdminEmail).toLowerCase() : null;
+  let existing = null;
+  if (email) {
+    const { rows } = await query(
+      `SELECT id, email, username FROM users
+       WHERE role = 'super_admin' AND LOWER(email) = LOWER($1) LIMIT 1`,
+      [email],
+    );
+    existing = rows[0] || null;
+  }
+  if (!existing) {
+    const { rows } = await query(
+      `SELECT id, email, username FROM users WHERE role = 'super_admin' ORDER BY id LIMIT 1`,
+    );
+    existing = rows[0] || null;
+  }
+  if (existing) {
+    await ensureSuperAdminUsername(existing);
+    return { created: false, reason: "exists" };
+  }
   if (!env.superAdminEmail || !env.superAdminPassword) {
     return { created: false, reason: "no-env" };
   }
+  const username = await uniqueSuperAdminUsername(email);
   const passwordHash = await hashPassword(env.superAdminPassword);
   await query(
-    `INSERT INTO users (name, email, password_hash, role, avatar_color)
-     VALUES ($1, $2, $3, 'super_admin', '#1e3a8a')
+    `INSERT INTO users (name, email, username, password_hash, role, avatar_color)
+     VALUES ($1, $2, $3, $4, 'super_admin', '#1e3a8a')
      ON CONFLICT (email) DO NOTHING`,
-    [env.superAdminName, String(env.superAdminEmail).toLowerCase(), passwordHash],
+    [env.superAdminName, email, username, passwordHash],
   );
   return { created: true };
 }

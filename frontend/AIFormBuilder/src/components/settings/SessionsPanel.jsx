@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Globe,
   AppWindow,
@@ -7,13 +8,17 @@ import {
   Tablet,
   Laptop,
   LogOut,
+  Trash2,
 } from "lucide-react";
 import { Card } from "../ui/Card.jsx";
 import { Button } from "../ui/Button.jsx";
+import { ConfirmModal } from "../ui/Modal.tsx";
+import { SESSIONS_PURGE_CSS, SessionsPurgeButton } from "../ui/sessionsPurgeButton.jsx";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import {
   useRevokeSession,
   useRevokeOtherSessions,
+  usePurgeOldSessions,
   useSessions,
 } from "../../hooks/useSettings.js";
 import { cn } from "../../lib/utils.js";
@@ -35,9 +40,19 @@ export default function SessionsPanel() {
   // Mismo hook, mismo toast: un único camino para cualquier mutación de la cuenta.
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const purge = usePurgeOldSessions({
+    onSuccess: () => setPurgeOpen(false),
+    onError: () => setPurgeOpen(false),
+  });
 
   return (
-    <Card className="p-5">
+    /* Sin tilt 3D: el historial puede crecer hasta decenas de miles de píxeles
+       de alto, y con `perspective(900px)` una tarjeta tan alta proyecta un
+       bounding rect inestable al inclinarse, lo que hace que el hover entre y
+       sala sin parar. El resto de la superficie (halo, entrada, elevación)
+       sigue igual. */
+    <Card className="p-5 card-surface--no-tilt">
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-300">
@@ -48,8 +63,8 @@ export default function SessionsPanel() {
             <p className="text-xs text-muted">{t("devicesSectionDesc")}</p>
           </div>
         </div>
-        {hasRevocable && (
-          <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
+          {hasRevocable && (
             <Button
               variant="ghost"
               size="sm"
@@ -58,8 +73,15 @@ export default function SessionsPanel() {
             >
               <LogOut className="h-3.5 w-3.5" /> {t("closeOthers")}
             </Button>
-          </div>
-        )}
+          )}
+          <SessionsPurgeButton
+            busy={purge.isPending}
+            onPress={() => setPurgeOpen(true)}
+            label={t("purgeOldSessions")}
+            subtitle={t("purgeOldSessionsHint")}
+            title={t("purgeOldSessionsTitle")}
+          />
+        </div>
       </div>
 
       {isLoading ? (
@@ -145,6 +167,23 @@ export default function SessionsPanel() {
           })}
         </div>
       )}
+
+      <style key="sessions-purge-css">{SESSIONS_PURGE_CSS}</style>
+
+      <ConfirmModal
+        open={purgeOpen}
+        onClose={() => {
+          if (!purge.isPending) setPurgeOpen(false);
+        }}
+        onConfirm={() => purge.mutate()}
+        title={t("purgeOldSessionsTitle")}
+        description={t("purgeOldSessionsBody")}
+        confirmText={t("purgeOldSessionsConfirm")}
+        cancelText={t("cancel")}
+        danger
+        loading={purge.isPending}
+        icon={Trash2}
+      />
     </Card>
   );
 }

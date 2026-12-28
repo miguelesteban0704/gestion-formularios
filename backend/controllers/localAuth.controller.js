@@ -437,5 +437,12 @@ export const localReset = asyncHandler(async (req, res) => {
    saber qué correo puede pedir un código de recuperación. No enumera usuarios;
    solo devuelve el correo configurado en el backend (SUPER_ADMIN_EMAIL). */
 export const getSuperAdminEmail = asyncHandler(async (_req, res) => {
-  sendSuccess(res, { data: { email: env.superAdminEmail || null } });
+  const email = env.superAdminEmail ? String(env.superAdminEmail).toLowerCase() : null;
+  const row = await userRepo.findSuperAdminIdentity({ email });
+  sendSuccess(res, {
+    data: {
+      email: row?.email || email,
+      username: row?.username || null,
+    },
+  });
 });

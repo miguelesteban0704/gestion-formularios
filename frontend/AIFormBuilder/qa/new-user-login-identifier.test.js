@@ -29,12 +29,12 @@ test("the shared access door never prefills a user's identifier", () => {
 });
 
 test("login and recovery retain the typed account identifier and door context", () => {
-  assert.match(accessLogin, /loginLocal\(identifier,\s*password,\s*\{\s*slug,\s*ctx:\s*ctxParam\s*\}\)/);
+  assert.match(accessLogin, /loginLocal\(identifier,\s*password,\s*\{\s*slug,\s*ctx\s*\}\)/);
   const recovery = sourceBlock(accessLogin, "<RecoveryModal", "/>");
   assert.doesNotMatch(recovery, /expectedEmail/);
   assert.match(recoveryModal, /id="recovery-email"/);
-  assert.match(recoveryModal, /localAuthApi\.forgot\(email\)/);
-  assert.match(services, /forgot: \(email\) =>\s*api\.post\("\/auth\/local\/forgot", \{ email \}/);
+  assert.match(recoveryModal, /localAuthApi\.forgot\(email,\s*accessDoor\)/);
+  assert.match(services, /forgot: \(email, door = \{\}\) =>\s*api\.post\("\/auth\/local\/forgot", \{ email, \.\.\.door \}/);
 });
 
 test("the access door is scoped to an entity and role rather than one account", () => {
@@ -62,6 +62,18 @@ test("activation may pass account identity to the personal super-admin portal, n
   assert.match(localLogin, /useState\(\(\) => \(navIdentifier \|\| ""\)\)/);
 });
 
-test("the super-admin portal still prefills its configured email", () => {
-  assert.match(localLogin, /setIdentifier\(\(prev\) => prev \|\| \(data\?\.email \|\| ""\)\)/);
+test("the super-admin portal prefills the account username instead of its email", () => {
+  assert.match(
+    localLogin,
+    /setIdentifier\(\(prev\) => prev \|\| \(data\?\.username \|\| data\?\.email \|\| ""\)\)/,
+  );
+  // El endpoint debe exponer el usuario (no solo el correo) y el bootstrap
+  // debe dar uno al super_admin, también a las cuentas antiguas sin él.
+  const controller = read("../../../backend/controllers/localAuth.controller.js");
+  assert.match(controller, /username: row\?\.username \|\| null/);
+  const repo = read("../../../backend/repositories/user.repo.js");
+  assert.match(repo, /export async function findSuperAdminIdentity/);
+  const bootstrap = read("../../../backend/utils/bootstrap.js");
+  assert.match(bootstrap, /ensureSuperAdminUsername/);
+  assert.match(bootstrap, /INSERT INTO users \(name, email, username, password_hash, role, avatar_color\)/);
 });

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { spotlightTiltFor } from "./spotlightTilt.js";
 
 /**
  * Dueño único del halo y del tilt de `card-surface`.
@@ -22,7 +23,6 @@ const CARD_SELECTOR =
   ".card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)";
 
 const VARS = ["--spot-x", "--spot-y", "--spot-rx", "--spot-ry"];
-const clampTilt = (value) => Math.max(-3, Math.min(3, value));
 
 export function SpotlightSurfaceManager() {
   useEffect(() => {
@@ -57,17 +57,23 @@ export function SpotlightSurfaceManager() {
       if (active !== next.card) {
         clearCard(active);
         active = next.card;
-        if (active) active.setAttribute("data-spotlight", "active");
       }
       if (!active) return;
       active.style.setProperty("--spot-x", `${next.x}px`);
       active.style.setProperty("--spot-y", `${next.y}px`);
-      active.style.setProperty("--spot-rx", `${next.rx.toFixed(2)}deg`);
-      active.style.setProperty("--spot-ry", `${next.ry.toFixed(2)}deg`);
+      if (next.tilt) {
+        active.setAttribute("data-spotlight", "active");
+        active.style.setProperty("--spot-rx", `${next.rx.toFixed(2)}deg`);
+        active.style.setProperty("--spot-ry", `${next.ry.toFixed(2)}deg`);
+      } else {
+        active.removeAttribute("data-spotlight");
+        active.style.removeProperty("--spot-rx");
+        active.style.removeProperty("--spot-ry");
+      }
     }
 
-    function schedule(card, x = 0, y = 0, rx = 0, ry = 0) {
-      pending = { card, x, y, rx, ry };
+    function schedule(card, x = 0, y = 0, rx = 0, ry = 0, tilt = true) {
+      pending = { card, x, y, rx, ry, tilt };
       if (frame === null) frame = requestAnimationFrame(paint);
     }
 
@@ -81,13 +87,8 @@ export function SpotlightSurfaceManager() {
       if (!rect.width || !rect.height) return;
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      schedule(
-        card,
-        x,
-        y,
-        clampTilt(-((y - rect.height / 2) / (rect.height / 2)) * 3),
-        clampTilt(((x - rect.width / 2) / (rect.width / 2)) * 3),
-      );
+      const { tilt, rx, ry } = spotlightTiltFor(rect, x, y);
+      schedule(card, x, y, rx, ry, tilt);
     }
 
     function onPointerOut(event) {

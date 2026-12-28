@@ -28,6 +28,7 @@ const app = read("src/App.jsx");
 const hero = read("src/components/public/HomeHeroSection.jsx");
 const card = read("src/components/ui/Card.jsx");
 const manager = read("src/components/ui/SpotlightSurfaceManager.jsx");
+const tilt = read("src/components/ui/spotlightTilt.js");
 const navCard = read("src/components/dashboard/NavCard.jsx");
 const formCard = read("src/components/forms/FormCard.jsx");
 const publicFormCard = read("src/components/admin/PublicFormCard.jsx");
@@ -115,7 +116,10 @@ test("un solo gestor delegado escribe halo y tilt, con guardia de movimiento red
   assert.doesNotMatch(manager, /element\.addEventListener/);
   assert.match(manager, /requestAnimationFrame\(paint\)/);
   assert.match(manager, /cancelAnimationFrame\(frame\)/);
-  assert.match(manager, /Math\.max\(-3, Math\.min\(3, value\)\)/);
+  // El clampi y la altura máxima viven en la decisión pura, no en el gestor.
+  assert.match(tilt, /export const MAX_TILT_HEIGHT = 900/);
+  assert.match(tilt, /Math\.max\(-3, Math\.min\(3, value\)\)/);
+  assert.match(manager, /spotlightTiltFor/);
   assert.match(manager, /prefers-reduced-motion: reduce/);
   assert.match(
     manager,
@@ -258,7 +262,7 @@ test("la vista compacta marca su panel para no inclinarse; la espaciada sigue ig
   }
 });
 
-test("el marcador compacto quita solo el tilt: halo, entrada y hover siguen iguales", () => {
+test("el marcador compacto quita solo el tilt: halo y hover siguen; la entrada general con tilt no cambia", () => {
   const tiltRule = /:not\(\.card-surface--no-tilt\)\[data-spotlight="active"\] \{\s*transform:\s*perspective\(900px\)/;
   assert.match(css, tiltRule, "la regla de inclinación excluye el panel compacto");
   assert.doesNotMatch(
@@ -276,8 +280,8 @@ test("el marcador compacto quita solo el tilt: halo, entrada y hover siguen igua
   );
   assert.match(
     css,
-    /\.card-surface:not\(\.dashboard-nav-card\):not\(\.form-card-lite\):not\(\.card-surface--plain\):not\(\.card-surface--menu\) \{\s*animation:\s*card-spotlight-enter/,
-    "la entrada sigue igual",
+    /\.card-surface:not\(\.dashboard-nav-card\):not\(\.form-card-lite\):not\(\.card-surface--plain\):not\(\.card-surface--menu\):not\(\.card-surface--no-tilt\) \{\s*animation:\s*card-spotlight-enter/,
+    "la entrada general (con tilt) sigue igual",
   );
   assert.match(css, /\.card-surface[^{}]*:hover \{\s*translate:\s*0 -4px/, "la elevación sigue igual");
 });

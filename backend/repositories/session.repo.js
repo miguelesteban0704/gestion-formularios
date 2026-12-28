@@ -1,4 +1,4 @@
-import { query } from "../config/db.js";
+import { pool, query } from "../config/db.js";
 
 export async function createSession({ userId, jti, deviceInfo = {}, ip, userAgent, expiresAt, absoluteExpiresAt }) {
   const { rows } = await query(
@@ -105,4 +105,26 @@ export async function deactivateById(id, userId) {
 export async function getSessionById(id) {
   const { rows } = await query(`SELECT * FROM user_sessions WHERE id = $1 LIMIT 1`, [id]);
   return rows[0] || null;
+}
+
+/**
+ * Elimina las sesiones del usuario creadas más de `days` días atrás.
+ * Se conservan las últimas N días y la sesión actual (`keepJti`), aunque
+ * fuera de esa ventana: la purga no debe desconectar al usuario.
+ * @param {string} userId - ID del usuario
+ * @param {number} days - Antigüedad en días (ej: 30)
+ * @param {string} [keepJti] - jti de la sesión actual a preservar
+ * @returns {number} Número de sesiones eliminadas
+ */
+export async function deleteSessionsOlderThan(userId, days, keepJti) {
+  // `pool.query` y no `query`: el helper compartido solo devuelve `rows`, y la
+  // purga necesita el `rowCount` para reportar cuántas sesiones borró.
+  const { rowCount } = await pool.query(
+    `DELETE FROM user_sessions
+     WHERE user_id = $1
+       AND created_at < NOW() - ($2::int || ' days')::interval
+       AND ($3::text IS NULL OR jti <> $3)`,
+    [userId, days, keepJti || null],
+  );
+  return rowCount || 0;
 }

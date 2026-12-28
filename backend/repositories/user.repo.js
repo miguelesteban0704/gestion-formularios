@@ -263,6 +263,20 @@ const recoveryUserLookups = createRecoveryUserLookups({ query });
 
 export const findAccessRecoveryUser = (...args) =>
   recoveryUserLookups.findAccessRecoveryUser(...args);
+export async function findSuperAdminIdentity({ email = null } = {}) {
+  const params = [];
+  let where = "role = 'super_admin'";
+  if (email) {
+    where += " AND LOWER(email) = LOWER($1)";
+    params.push(String(email).toLowerCase());
+  }
+  const { rows } = await query(
+    `SELECT email, username FROM users WHERE ${where} ORDER BY id LIMIT 1`,
+    params,
+  );
+  return rows[0] || null;
+}
+
 export const findSuperAdminRecoveryUser = (...args) =>
   recoveryUserLookups.findSuperAdminRecoveryUser(...args);
 

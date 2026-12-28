@@ -965,8 +965,15 @@
    reducido. La entrada usa `translate` para que `transform` quede libre para
    el tilt y `animation-fill-mode: backwards` para que el hover recupere su
    desplazamiento en cuanto termina. */
-.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):not(.card-surface--menu) {
+.card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):not(.card-surface--menu):not(.card-surface--no-tilt) {
   animation: card-spotlight-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Las tarjetas sin inclinación (p. ej., el historial de dispositivos, que puede
+   crecer hasta miles de píxeles de alto) entran más rápido para que el
+   hover no parezca retrasado por el coste de pintar una card enorme. */
+.card-surface--no-tilt {
+  animation: card-spotlight-enter 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) {
@@ -983,6 +990,18 @@
     box-shadow 0.5s var(--ease-premium),
     border-color 0.5s var(--ease-premium),
     background-color 0.5s var(--ease-premium);
+}
+
+/* Tarjetas sin tilt (historial de dispositivos): transiciones más cortas
+   para que el hover (elevación, borde, halo) no tarde tanto. La especificidad
+   extra (`.card-surface--no-tilt`) gana a la lista de transiciones de arriba. */
+.card-surface.card-surface--no-tilt:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain) {
+  transition:
+    translate 0.15s var(--ease-premium),
+    transform 0.15s ease-out,
+    box-shadow 0.15s var(--ease-premium),
+    border-color 0.15s var(--ease-premium),
+    background-color 0.15s var(--ease-premium);
 }
 
 /* Hover: sombra moderada en dos capas —el azul de marca mezclado con blanco
@@ -1012,6 +1031,11 @@
   background-repeat: no-repeat;
   opacity: 0;
   transition: opacity 0.5s var(--ease-premium);
+}
+
+/* Halo del cursor: mismo color, pero transición más rápida en tarjetas sin tilt. */
+.card-surface.card-surface--no-tilt:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain)::before {
+  transition: opacity 0.15s var(--ease-premium);
 }
 
 .card-surface:not(.dashboard-nav-card):not(.form-card-lite):not(.card-surface--plain):is(:hover, [data-spotlight="active"])::before {

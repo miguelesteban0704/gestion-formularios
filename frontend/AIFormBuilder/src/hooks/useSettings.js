@@ -135,6 +135,25 @@ export function useRevokeOtherSessions() {
   });
 }
 
+export function usePurgeOldSessions(options = {}) {
+  const qc = useQueryClient();
+  const { t } = useLanguage();
+  return useMutation({
+    mutationFn: settingsApi.purgeOldSessions,
+    onMutate: () => toast.loading(t("purgingOldSessions")),
+    onSuccess: (data, variables, context) => {
+      const count = data?.data?.deleted ?? 0;
+      toast.success(t("sessionsPurged", { count }));
+      qc.invalidateQueries({ queryKey: ["settings", "sessions"] });
+      options.onSuccess?.(data, variables, context);
+    },
+    onError: (err, variables, context) => {
+      toast.error(err?.response?.data?.message || err?.message || t("errorSaving"));
+      options.onError?.(err, variables, context);
+    },
+  });
+}
+
 // ─── Cuenta ───────────────────────────────────────────────────────────────────
 export function useDeactivateAccount() {
   const { t } = useLanguage();
