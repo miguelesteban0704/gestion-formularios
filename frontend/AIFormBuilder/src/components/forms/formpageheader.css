@@ -1,6 +1,6 @@
 /* Form Dossier (fh-). Solo transform/opacity animan; sin blur ni backdrop-filter. */
 .fh {
-  position: relative; z-index: 40; isolation: isolate;
+  position: relative; z-index: 20; isolation: isolate;
   border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand-500) 6%, var(--surface)) 0%, var(--surface) 100%);
 }
@@ -64,6 +64,9 @@
 .fh-tab:hover { color: var(--fg); }
 .fh-tab.is-active { color: #fff; background: linear-gradient(135deg, var(--color-brand-500), var(--color-brand-700)); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--color-brand-600) 85%, transparent); }
 .fh-tab.is-active svg { animation: fh-pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+/* Pestaña única informativa (solo lectura, p. ej. super admin): misma pinta, sin interacción. */
+.fh-tab.is-static,
+.fh-tab.is-static:hover { cursor: default; color: #fff; }
 
 @media (max-width: 560px) {
   .fh-sheet { display: none; }

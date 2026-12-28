@@ -28,6 +28,9 @@ export function FormPageHeader({ form, right, activeView, onViewChange }) {
   // En modo local (Analytics conmutando entre stats/respuestas) la pestaña
   // Respuestas no navega a otra ruta: cambia la vista en la misma página.
   const localResponses = typeof onViewChange === "function";
+  // Super admin: solo ve Estadísticas (sin Respuestas/Editar). La pestaña
+  // única no debe comportarse como botón al pasar el mouse.
+  const onlyStatsTab = !canEdit && !canSeeResponses;
 
   const tabClass = ({ isActive }) => cn("fh-tab", isActive && "is-active");
   const localTabClass = (active) => cn("fh-tab", active && "is-active");
@@ -102,7 +105,11 @@ export function FormPageHeader({ form, right, activeView, onViewChange }) {
               </NavLink>
             )
           )}
-          {localResponses ? (
+          {onlyStatsTab ? (
+            <span className={cn("fh-tab is-active is-static")} aria-current="page">
+              <BarChart3 className="h-4 w-4" /> {t("insights")}
+            </span>
+          ) : localResponses ? (
             <button type="button" onClick={() => onViewChange("stats")} className={localTabClass(activeView === "stats")}>
               <BarChart3 className="h-4 w-4" /> {t("insights")}
             </button>
