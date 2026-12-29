@@ -14,11 +14,11 @@ import {
 } from "lucide-react";
 import { entityAdminApi } from "../../services/index.js";
 import { ChartCard } from "../../components/analytics/ChartCard.jsx";
-import { Card } from "../../components/ui/Card.jsx";
 import { Skeleton, EmptyState } from "../../components/ui/Feedback.jsx";
 import { ExportMenu } from "../../components/analytics/ExportMenu.jsx";
 import { formatDuration, parseDateOnly } from "../../lib/utils.js";
 import { InsightKpiGrid } from "../../components/analytics/InsightKpis.jsx";
+import { insightKpiTint } from "../../lib/kpiTint.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useRoleT } from "../../lib/roleI18n.js";
@@ -174,7 +174,7 @@ export default function EntityStats() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8" style={{ "--kpi-tint": insightKpiTint(user) }}>
       <PageHeader
         id="entity-stats-title"
         variant="bars"
@@ -186,13 +186,15 @@ export default function EntityStats() {
       </PageHeader>
 
       {!hasData ? (
-        <Card className="mt-6">
-          <EmptyState
+        <div className="kpi-glass-shell mt-6">
+          <section className="kpi-glass-card flex flex-col p-6">
+            <EmptyState
             icon={Activity}
             title={t("noResponses")}
             description={t("trendsDescription")}
-          />
-        </Card>
+            />
+          </section>
+        </div>
       ) : (
         <>
           {/* Row 1: KPI cards + heatmap — premium bento */}
@@ -200,7 +202,7 @@ export default function EntityStats() {
             <InsightKpiGrid kpis={kpis} />
 
             <div className="lg:col-span-7">
-              <ChartCard
+              <ChartCard glass
                 title={t("responsesByTime")}
                 subtitle={t("whenSubmit")}
                 icon={CalendarClock}
@@ -215,7 +217,7 @@ export default function EntityStats() {
           {/* Row 2: premium area + donut */}
           <div className="mt-5 grid gap-5 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <ChartCard
+              <ChartCard glass
                 title={t("responseVolume")}
                 subtitle={t("submissionsOverTime")}
                 icon={Activity}
@@ -232,7 +234,7 @@ export default function EntityStats() {
             </div>
 
             <div className="lg:col-span-4">
-              <ChartCard title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
+              <ChartCard glass title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
                 <Suspense fallback={<Skeleton className="h-[240px] w-full" />}>
                   <PrismDonut data={translatedDevices} />
                 </Suspense>
@@ -241,7 +243,7 @@ export default function EntityStats() {
           </div>
 
           {/* Formularios destacados — premium glass leaderboard */}
-          <ChartCard className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
+          <ChartCard glass className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
             <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
               <PrismTopForms
                 data={topForms}

@@ -51,26 +51,22 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
   })();
 
   return (
-    <div
-      // `overflow-visible` y NO `overflow-hidden`: el tooltip sale por arriba de la
-      // tarjeta (portal del `Tooltip` del sistema), y con `hidden` la tarjeta lo
-      // recortaría. El recorte de las capas decorativas al radio de la tarjeta lo
-      // hace la capa `absolute inset-0` de abajo, que está justo para eso.
-      className={cn(
-        // Fondo opaco en ambos temas: el `backdrop-blur-xl` de antes no
-        // difuminaba nada visible y repintaba la tarjeta en cada frame de
-        // scroll (ver ChartCard). Transición solo de lo que anima el hover.
-        "group relative overflow-visible rounded-[22px] border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_18px_42px_-20px_rgba(16,24,40,0.14)] transition-[transform,box-shadow,border-color] duration-300",
-        "hover:-translate-y-0.5 hover:shadow-[0_8px_28px_-14px_rgba(16,24,40,0.16),0_22px_48px_-20px_rgba(16,24,40,0.16)] hover:border-slate-200",
-        "dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_16px_48px_rgba(0,0,0,0.45),0_4px_16px_rgba(0,0,0,0.35)] dark:hover:border-slate-700 dark:hover:shadow-[0_20px_56px_rgba(0,0,0,0.55)]"
-      )}
-    >
+    <div className="kpi-shell">
+      <div
+        // Cristal + sombra coloreada debajo (mismo diseño que InsightKpiGrid/
+        // ChartCard glass): la superficie es `.kpi` (fondo `--surface` al 60 %
+        // translúcido, blur 28 px, borde claro, brillo superior) y la sombra
+        // coloreada vive en `.kpi-shell::before`, detrás del cristal. El
+        // tooltip sigue saliendo por portal, por eso el shell es `overflow-visible`.
+        className={cn(
+          "kpi group relative overflow-visible transition-[transform,border-color] duration-300",
+          "hover:-translate-y-0.5 hover:border-slate-200 dark:hover:border-slate-700"
+        )}
+      >
       {/* Capa decorativa recortada al radio de la tarjeta. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px]">
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-900/[0.06] to-transparent dark:via-white/[0.07]" />
-        <div className="absolute inset-0 rounded-[22px] ring-1 ring-black/[0.02] dark:ring-white/[0.06]" />
-        <div className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white to-transparent opacity-60 dark:from-white/[0.04] dark:opacity-100" />
-        <div className="absolute -right-14 -bottom-14 h-32 w-32 rounded-full opacity-[0.16] transition-opacity group-hover:opacity-[0.28] dark:opacity-[0.32] dark:group-hover:opacity-[0.5]" style={{ background: `radial-gradient(closest-side, ${a.orb}, transparent)` }} />
+        <div className="absolute -right-14 -bottom-14 h-32 w-32 rounded-full opacity-[0.14] transition-opacity group-hover:opacity-[0.24] dark:opacity-[0.28] dark:group-hover:opacity-[0.45]" style={{ background: `radial-gradient(closest-side, ${a.orb}, transparent)` }} />
       </div>
 
       <div className="relative z-10 flex items-start justify-between gap-3">
@@ -130,7 +126,7 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
       </div>
 
       {progress != null && (
-        <div className="relative z-10 mt-5">
+        <div className="relative z-10 mt-5 w-full">
           <PrismBar value={progress} accent={accent} height={14} label={label} />
         </div>
       )}
@@ -167,5 +163,6 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
         </div>
       )}
     </div>
+  </div>
   );
 }

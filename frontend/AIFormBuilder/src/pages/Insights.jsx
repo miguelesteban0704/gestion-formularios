@@ -14,13 +14,13 @@ import {
 } from "lucide-react";
 import { insightsApi } from "../services/index.js";
 import { ChartCard } from "../components/analytics/ChartCard.jsx";
-import { Card } from "../components/ui/Card.jsx";
 import { Skeleton, EmptyState } from "../components/ui/Feedback.jsx";
 import { ExportMenu } from "../components/analytics/ExportMenu.jsx";
 import { formatDuration, parseDateOnly } from "../lib/utils.js";
 import { InsightKpiGrid } from "../components/analytics/InsightKpis.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useAuth } from "../hooks/useAuth.js";
+import { insightKpiTint } from "../lib/kpiTint.js";
 import { useRealtimeStats } from "../hooks/useRealtimeStats.js";
 import { responsesDeltaNatural, translateDevices } from "../lib/statsWindow.js";
 import { createRefreshScheduler } from "../lib/refreshScheduler.js";
@@ -47,7 +47,7 @@ const PrismTopForms = lazy(() => import("../components/analytics/PrismTopForms.j
  */
 export default function Insights() {
   const { t } = useLanguage();
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState("Day");
@@ -172,7 +172,7 @@ export default function Insights() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8" style={{ "--kpi-tint": insightKpiTint(user) }}>
       <AuroraHeader
         id="insights-page-title"
         variant="bars"
@@ -184,13 +184,15 @@ export default function Insights() {
       </AuroraHeader>
 
       {!hasData ? (
-        <Card className="mt-6">
-          <EmptyState
+        <div className="kpi-glass-shell mt-6">
+          <section className="kpi-glass-card flex flex-col p-6">
+            <EmptyState
             icon={Activity}
             title={t("noResponses")}
             description={t("trendsDescription")}
-          />
-        </Card>
+            />
+          </section>
+        </div>
       ) : (
         <>
           {/* Row 1: KPI cards + heatmap — premium bento */}
@@ -198,7 +200,7 @@ export default function Insights() {
             <InsightKpiGrid kpis={kpis} />
 
             <div className="lg:col-span-7">
-              <ChartCard
+              <ChartCard glass
                 title={t("responsesByTime")}
                 subtitle={t("whenSubmit")}
                 icon={CalendarClock}
@@ -213,7 +215,7 @@ export default function Insights() {
           {/* Row 2: premium area + donut */}
           <div className="mt-5 grid gap-5 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <ChartCard
+              <ChartCard glass
                 title={t("responseVolume")}
                 subtitle={t("submissionsOverTime")}
                 icon={Activity}
@@ -230,7 +232,7 @@ export default function Insights() {
             </div>
 
             <div className="lg:col-span-4">
-              <ChartCard title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
+              <ChartCard glass title={t("browserDistribution")} subtitle={t("whereResponsesCome")} icon={LayoutTemplate}>
                 <Suspense fallback={<Skeleton className="h-[240px] w-full" />}>
                   <PrismDonut data={translatedDevices} />
                 </Suspense>
@@ -239,7 +241,7 @@ export default function Insights() {
           </div>
 
           {/* Formularios destacados — premium glass leaderboard */}
-          <ChartCard className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
+          <ChartCard glass className="mt-5" title={t("topForms")} subtitle={t("rankedResponses")} icon={Trophy}>
             <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
               <PrismTopForms data={topForms} total={stats.totalResponses || 0} />
             </Suspense>

@@ -24,6 +24,7 @@ import { Button } from "../components/ui/Button.jsx";
 import { StatCard } from "../components/ui/Card.jsx";
 import { FormsBrowser } from "../components/forms/FormsBrowser.jsx";
 import { NavCard } from "../components/dashboard/NavCard.jsx";
+import PageHeader from "./admin/PageHeader.jsx";
 
 import { builderPath, templatesPath } from "../lib/routes.js";
 import { countFormVisibility } from "../lib/formVisibilityCounts.js";
@@ -89,6 +90,16 @@ export default function Dashboard() {
     return h < 12 ? t("goodMorning") : h < 18 ? t("goodAfternoon") : t("goodEvening");
   }, [t]);
 
+  // Momento del día (mismos cortes que el saludo) para el astro de la cabecera.
+  const timeOfDay = useMemo(() => {
+    const h = new Date().getHours();
+    return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  }, []);
+  const todayLabel = useMemo(
+    () => new Date().toLocaleDateString(language === "es" ? "es" : "en", { weekday: "long", day: "numeric", month: "long" }),
+    [language],
+  );
+
   const jumpTo = (nextFilter) => {
     setFilter(nextFilter);
     listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -99,18 +110,25 @@ export default function Dashboard() {
       {/* Sin `animate-page-enter`: el `motion.main` del layout ya anima la
           entrada (opacity/y) y anidar otra transición sobre el mismo subárbol
           obligaba a recomponer toda la página dos veces al montar. */}
-      {/* Greeting */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
-          <span className="inline-grid h-10 w-10 place-items-center rounded-2xl border border-brand-200/60 bg-gradient-to-br from-brand-50 to-brand-100/50 text-brand-700 shadow-sm dark:border-brand-800/30 dark:from-brand-950/40 dark:to-brand-900/30 dark:text-white mr-2 align-middle">
-            <LayoutDashboardIcon className="h-5 w-5" />
-          </span>
-          {isAuthenticated ? `${greeting}, ${user?.name?.split(" ")[0]}!` : t("publicDashboard")}
-        </h1>
-        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} className="shadow-glow self-start sm:self-auto">
+      {/* Cabecera: saludo según la hora, fecha de hoy y resumen con los conteos
+          que ya calcula el panel (sin textos nuevos que traducir). */}
+      <PageHeader
+        id="dashboard-title"
+        variant="greet"
+        tod={timeOfDay}
+        icon={LayoutDashboardIcon}
+        eyebrow={todayLabel}
+        title={isAuthenticated ? `${greeting}, ${user?.name?.split(" ")[0]}!` : t("publicDashboard")}
+        description={
+          isAuthenticated
+            ? `${counts.total} ${t("totalForms")} · ${counts.published} ${t("live")} · ${counts.responses} ${t("responses").toLowerCase()}`
+            : undefined
+        }
+      >
+        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} className="shadow-glow">
           <Plus className="h-4 w-4" /> {t("newForm")}
         </Button>
-      </div>
+      </PageHeader>
 
       {/* Decorative card grid */}
       <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

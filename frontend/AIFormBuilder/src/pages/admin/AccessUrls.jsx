@@ -27,8 +27,8 @@ import { Pill } from "../../components/admin/AdminTable.jsx";
 import { MetricTile } from "../../components/admin/PublicFormCard.jsx";
 import { EntitySelect } from "../../components/admin/EntitySelect.jsx";
 import { EntitySelectField } from "../../components/admin/EntitySelectField.jsx";
-import { AdminSelect } from "../../components/admin/FormFields.jsx";
 import { Button } from "../../components/ui/Button.jsx";
+import { ChronoSelect } from "../../components/ui/ChronoSelect.jsx";
 import { FormModal } from "../../components/ui/Modal.tsx";
 import { AppleSpotlight } from "../../components/ui/apple-spotlight";
 import { FabSpeedDial } from "../../components/ui/FabSpeedDial";
@@ -104,7 +104,7 @@ export default function AccessUrls() {
   const [spotlightOpen, setSpotlightOpen] = useState(false);
 
   // react-hook-form: un único estado para el modal de creación.
-  const { control, handleSubmit, reset, watch, formState: { errors } } = useForm({
+  const { control, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { entityId: "", role: "entity_admin" },
     mode: "onChange",
@@ -487,16 +487,16 @@ export default function AccessUrls() {
             title={tx("urlsSecAccess", "Acceso")}
             hint={tx("urlsSecAccessHint", "Qué rol tendrán las cuentas que utilicen este enlace.")}
           >
-            <AdminSelect
+            <ChronoSelect
               id="admin-url-role"
               label={rt("role")}
               icon={KeyRound}
-              control={control}
-              name="role"
+              value={roleValue}
+              onChange={(v) => setValue("role", v)}
               error={errors.role?.message}
               options={[
-                <option key="entity_admin" value="entity_admin">{ROLE_LABEL.entity_admin}</option>,
-                <option key="form_creator" value="form_creator">{ROLE_LABEL.form_creator}</option>,
+                { value: "entity_admin", label: ROLE_LABEL.entity_admin },
+                { value: "form_creator", label: ROLE_LABEL.form_creator },
               ]}
             />
           </UserSection>

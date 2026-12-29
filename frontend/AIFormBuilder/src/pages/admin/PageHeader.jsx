@@ -15,9 +15,9 @@ const LOG_ROWS = [
   { t: "ok", a: 66, b: 34 },
 ];
 
-/** variant: "bars" (métricas) | "log" (bitácora) | "people" (cuentas) | "org" (entidades / catálogo) | "link" (URLs de acceso).
+/** variant: "bars" (métricas) | "log" (bitácora) | "people" (cuentas) | "org" (entidades / catálogo) | "link" (URLs de acceso) | "greet" (saludo del panel; usa `tod`: morning | afternoon | evening).
  *  `children` = acciones de la página (p. ej. el botón principal): van bajo la descripción. */
-export default function PageHeader({ eyebrow, title, description, icon: Icon, id, variant = "bars", children }) {
+export default function PageHeader({ eyebrow, title, description, icon: Icon, id, variant = "bars", tod = "afternoon", children }) {
   return (
     <header className="ph" aria-labelledby={id}>
       <span className="ph-aurora" aria-hidden="true"><i /><i /><i /></span>
@@ -40,7 +40,16 @@ export default function PageHeader({ eyebrow, title, description, icon: Icon, id
         </div>
       </div>
 
-      {variant === "link" ? (
+      {variant === "greet" ? (
+        <div className="ph-greet" data-tod={tod} aria-hidden="true">
+          <span className="ph-orb"><i /></span>
+          {[0, 1, 2].map((k) => (
+            <span key={k} className={`ph-mini ph-mini--${k}`} style={{ "--k": k }}>
+              <b /><i /><i />
+            </span>
+          ))}
+        </div>
+      ) : variant === "link" ? (
         <div className="ph-link" aria-hidden="true">
           {[0, 1, 2].map((k) => (
             <span key={k} className={`ph-url ph-url--${k}`} style={{ "--k": k }}>

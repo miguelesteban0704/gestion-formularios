@@ -1,20 +1,48 @@
 import { cn } from "../../lib/utils.js";
 
 /**
- * Premium chart card — light: airy white, dark: ink glass with neon orbs.
- * Perfect contrast.
+ * Tarjeta contenedora de gráficos.
  *
- * Rendimiento (página de estadísticas): el fondo es OPACO en ambos temas
- * (`bg-white` / `dark:bg-slate-900`), así que el `backdrop-blur-xl` que
- * llevaba no difuminaba nada visible y solo obligaba al navegador a
- * recalcular el desenfoque de cada tarjeta en cada frame de scroll —
- * con una docena de ChartCards en la página era la primera causa de los
- * tirones. Fuera también el `blur-2xl` de las órbitas ambientales
- * (filter rasterizado por tarjeta): el mismo halo suave se pinta ahora
- * con un degradado radial, sin filtro. Y `transition-all` pasa a las
- * tres propiedades que de verdad anima el hover.
+ * Dos variantes:
+ * - `glass={false}` (por defecto, usada en Analytics, Funnel y QuestionChart):
+ *   superficie opaca (`bg-white` / `dark:bg-slate-900`), sin desenfoque de
+ *   fondo por tarjeta para que el scroll siga siendo fluido.
+ * - `glass` (las tarjetas de Insights y EntityStats): mismo cristal neutro
+ *   que `InsightKpiGrid` (`.kpi-glass-card` dentro de `.kpi-glass-shell`):
+ *   fondo `--surface` sin color del rol, y ese color como sombra translúcida
+ *   suave debajo de la tarjeta (`--kpi-tint`, heredado de la página: acento
+ *   guardado para super_admin, azul primordial para entity_admin).
+ *   `className` y `style` van en la envoltura externa para que márgenes
+ *   (`mt-5`) y colocación en la rejilla queden fuera del cristal.
  */
-export function ChartCard({ title, subtitle, icon: Icon, right, className, bodyClass, children }) {
+export function ChartCard({ title, subtitle, icon: Icon, right, className, bodyClass, glass = false, style, children }) {
+  if (glass) {
+    return (
+      <div className={cn("kpi-glass-shell", className)} style={style}>
+        <section className="kpi-glass-card group flex flex-1 flex-col p-6">
+          <div className="relative z-10 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <div className="flex items-center gap-3">
+              {Icon && (
+                <span className="kpi-icon shrink-0" aria-hidden="true">
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                </span>
+              )}
+              <div>
+                <h3 className="kpi-glass-title text-[13.5px] font-bold tracking-tight">{title}</h3>
+                {subtitle && (
+                  <p className="kpi-glass-subtitle mt-0.5 text-xs font-medium leading-tight">{subtitle}</p>
+                )}
+              </div>
+            </div>
+            {right && <div className="flex items-center">{right}</div>}
+          </div>
+
+          <div className={cn("relative z-10 mt-5 flex-1", bodyClass)}>{children}</div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -23,6 +51,7 @@ export function ChartCard({ title, subtitle, icon: Icon, right, className, bodyC
         "dark:border-slate-800 dark:bg-slate-900 dark:shadow-[0_16px_48px_rgba(0,0,0,0.45),0_4px_16px_rgba(0,0,0,0.35)] dark:hover:border-slate-700 dark:hover:shadow-[0_20px_56px_rgba(0,0,0,0.55)]",
         className
       )}
+      style={style}
     >
       {/* top hairline — light: slate, dark: white 7% for glass edge */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-slate-900/[0.06] to-transparent dark:via-white/[0.07]" />

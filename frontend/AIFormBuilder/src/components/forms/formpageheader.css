@@ -56,17 +56,29 @@
 .dark .fh-view { color: var(--color-brand-300); }
 .fh-view:hover { background: color-mix(in srgb, var(--color-brand-500) 18%, var(--surface)); transform: translateY(-1px); }
 
-/* Pestañas en píldora */
-.fh-tabs { display: flex; width: max-content; max-width: 100%; gap: .25rem; margin: 1.1rem 0 1.1rem; padding: .3rem; overflow-x: auto; border-radius: 999px;
-  background: color-mix(in srgb, var(--color-brand-500) 6%, var(--surface-2, var(--surface))); border: 1px solid var(--border); scrollbar-width: none; animation: fh-in .7s var(--ease-premium) .25s both; }
+/* Navegación: control segmentado con píldora de cristal deslizante */
+.fh-tabs { position: relative; display: flex; width: max-content; max-width: 100%; gap: .2rem; margin: 1.1rem 0 1.1rem; padding: .3rem; overflow-x: auto; border-radius: 999px; scrollbar-width: none;
+  background: color-mix(in srgb, var(--fg) 5%, var(--surface-2, var(--surface)));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--fg) 10%, transparent), 0 0 0 1px var(--border);
+  animation: fh-in .7s var(--ease-premium) .25s both; }
 .fh-tabs::-webkit-scrollbar { display: none; }
-.fh-tab { position: relative; display: inline-flex; align-items: center; gap: .45rem; flex: none; height: 2.3rem; padding: 0 1.05rem; border: 0; border-radius: 999px; cursor: pointer; text-decoration: none; font: inherit; font-size: .88rem; font-weight: 600; color: var(--fg-muted); background: none; white-space: nowrap; transition: color .25s, background .3s, box-shadow .3s; }
+.fh-tab { position: relative; z-index: 1; isolation: isolate; display: inline-flex; align-items: center; flex: none; height: 2.45rem; padding: 0 1.1rem; border: 0; border-radius: 999px; cursor: pointer; text-decoration: none; font: inherit; font-size: .88rem; font-weight: 600; color: var(--fg-muted); background: none; white-space: nowrap; transition: none; }
+.fh-tab-in { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .5rem; }
 .fh-tab:hover { color: var(--fg); }
-.fh-tab.is-active { color: #fff; background: linear-gradient(135deg, var(--color-brand-500), var(--color-brand-700)); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--color-brand-600) 85%, transparent); }
-.fh-tab.is-active svg { animation: fh-pop .5s cubic-bezier(.34,1.56,.64,1) both; }
-/* Pestaña única informativa (solo lectura, p. ej. super admin): misma pinta, sin interacción. */
-.fh-tab.is-static,
-.fh-tab.is-static:hover { cursor: default; color: #fff; }
+.fh-tab.is-active { color: var(--color-brand-700); }
+.dark .fh-tab.is-active { color: var(--color-brand-200, #c7d2fe); }
+.fh-count { font-style: normal; font-size: .7rem; font-weight: 700; font-variant-numeric: tabular-nums; padding: .08rem .45rem; border-radius: 999px; color: var(--fg-muted); background: color-mix(in srgb, var(--fg) 8%, transparent); transition: none; }
+.fh-tab.is-active .fh-count { color: #fff; background: linear-gradient(135deg, var(--color-brand-500), var(--color-brand-700)); }
+/* Píldora activa única y persistente: vive en .fh-tabs, nunca se desmonta y se
+   desliza solo con transform (y ajuste de width) en 240 ms. Opaca desde el
+   primer frame en que está colocada; el color del texto ya es inmediato. */
+.fh-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; pointer-events: none; opacity: 0; overflow: hidden;
+  transition: transform .24s cubic-bezier(0.23, 1, 0.32, 1), width .24s cubic-bezier(0.23, 1, 0.32, 1);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), color-mix(in srgb, var(--color-brand-500) 8%, var(--surface)) 130%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-500) 35%, var(--border)), 0 8px 18px -8px color-mix(in srgb, var(--color-brand-600) 55%, transparent), 0 1px 0 #fff inset; }
+.fh-pill[data-ready="true"] { opacity: 1; }
+.dark .fh-pill { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-400) 40%, var(--border)), 0 8px 20px -8px color-mix(in srgb, var(--color-brand-500) 60%, transparent), 0 1px 0 color-mix(in srgb, #fff 10%, transparent) inset; }
+.fh-pill::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--color-brand-500), var(--color-info, #38bdf8), transparent); }
 
 @media (max-width: 560px) {
   .fh-sheet { display: none; }
@@ -82,6 +94,5 @@
 @keyframes fh-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fh-bar { from { transform: scaleX(0); } }
 @keyframes fh-line { from { transform: scaleX(0); } }
-@keyframes fh-pop { from { transform: scale(.4) rotate(-20deg); } }
 @keyframes fh-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success, #10b981) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 .45rem transparent; } }
-@media (prefers-reduced-motion: reduce) { .fh, .fh *, .fh *::after { animation: none !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { .fh, .fh *, .fh *::after { animation: none !important; transition: none !important; } }

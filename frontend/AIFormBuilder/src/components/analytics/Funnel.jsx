@@ -126,7 +126,7 @@ export function Funnel({ views = 0, responses = 0, completionRate = 0 }) {
   ];
 
   return (
-    <ChartCard title={t("conversionFunnel")} subtitle={t("funnelDescription")} icon={Filter}>
+    <ChartCard glass title={t("conversionFunnel")} subtitle={t("funnelDescription")} icon={Filter}>
       <div className={cn("pb-list fn-list", isDark ? "pb-dark fn-dark" : "pb-light fn-light")}>
         {stages.map((s, i) => {
           const pct = Math.round((s.value / max) * 100);

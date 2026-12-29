@@ -14469,3 +14469,338 @@ html.theme-vt {
     margin-top: 3.5rem;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ESTADÍSTICAS · CRISTAL CON SOMBRA DE COLOR (InsightKpis + ChartCard glass)
+   ───────────────────────────────────────────────────────────────────────────
+   Todas las tarjetas de Insights (super_admin) y EntityStats (entity_admin)
+   comparten una sola receta:
+     · El card en sí es CRISTAL neutro: `--surface` al 60 % (`--kpi-fill`), sin
+       mezclar el color de marca dentro de su fondo, blur 28 px y saturate 1.3.
+     · El color NO va en el fondo: va como SOMBRA translúcida debajo de cada
+       tarjeta. La capa `.kpi-shell::before` / `.kpi-glass-shell::before` se
+       pinta POR DEBAJO del card (`z-index: 0` frente a `z-index: 1` del card) y
+       sobresale de su borde inferior; al quedar detrás del cristal, el
+       `backdrop-filter` del card la difumina y el cristal recoge de ella un
+       velo leve de color. La sombra es deliberadamente sutil y refrescante.
+     · Color de la sombra (`--kpi-tint`):
+         - super_admin → `var(--color-brand-500)` (acento guardado en Ajustes).
+         - entity_admin → `#001adb` (azul primordial, vía `insightKpiTint`).
+     · NO hay caja de fondo detrás del grupo de KPI (`.kpi-grid` no tiene
+       `::before`): se eliminó esa placa translúcida de `border-radius: 32px`
+       que asomaba con radius por las esquinas superiores. Cada tarjeta proyecta
+       únicamente su propia sombra suave.
+   Sin capa a propósito: gana a las utilidades de Tailwind. */
+.kpi-grid {
+  position: relative;
+}
+
+/* Capa portadora de la sombra coloreada detrás del cristal. */
+.kpi-shell,
+.kpi-glass-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-shell::before,
+.kpi-glass-shell::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 42%;
+  bottom: -12px;
+  z-index: 0;
+  border-radius: 34px;
+  background: var(--kpi-tint, var(--color-brand-500));
+  filter: blur(32px);
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-premium);
+}
+
+.dark .kpi-shell::before,
+.dark .kpi-glass-shell::before {
+  opacity: 0.32;
+}
+
+.kpi {
+  /* Nivel 1: el cristal. */
+  --kpi-fill: 60%;
+  --kpi-blur: 28px;
+  --kpi-sat: 1.3;
+  --kpi-edge: color-mix(in srgb, var(--surface) 55%, var(--border));
+  --kpi-shine: rgb(255 255 255 / 0.95);
+  --kpi-shadow: 0 10px 24px -16px rgb(16 24 40 / 0.12);
+  --kpi-accent: var(--kpi-tint, var(--color-brand-500));
+  /* Nivel 2: icono y píldora (casi sólidos, sombra mínima). */
+  --kpi-chip-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+  /* Texto: SIEMPRE derivado de --fg / --surface, nunca de los tonos de serie. */
+  --kpi-text: color-mix(in srgb, var(--fg) 78%, var(--surface));
+
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 1.25rem 1.3rem;
+  border-radius: 22px;
+  border: 1px solid var(--kpi-edge);
+  /* Cristal neutro: el fondo NO lleva el color del rol mezclado dentro; ese
+     color vive debajo del card, en su sombra translúcida, y entra solo a
+     través del desenfoque del cristal. */
+  background: color-mix(in srgb, var(--surface) var(--kpi-fill), transparent);
+  -webkit-backdrop-filter: blur(var(--kpi-blur)) saturate(var(--kpi-sat));
+  backdrop-filter: blur(var(--kpi-blur)) saturate(var(--kpi-sat));
+  box-shadow: var(--kpi-shadow);
+  transition: transform 0.45s var(--ease-premium), border-color 0.3s ease;
+  /* `backwards` (no `both`): al terminar no queda `transform` residual en el
+     card, para no crear contexto de apilamiento permanente sobre la sombra. */
+  animation: kpi-rise 0.6s var(--ease-premium) backwards;
+}
+
+.dark .kpi {
+  --kpi-edge: rgb(255 255 255 / 0.12);
+  --kpi-shine: rgb(255 255 255 / 0.28);
+  --kpi-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.45);
+  --kpi-chip-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* Brillo fino en el borde superior. */
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--kpi-shine), transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--kpi-accent) 32%, var(--kpi-edge));
+  }
+}
+
+/* Nivel 2 · icono. El trazo es 70 % acento + 30 % --fg (≥ 4.5:1 sobre su base). */
+.kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 12px;
+  color: color-mix(in srgb, var(--kpi-accent) 70%, var(--fg));
+  border: 1px solid color-mix(in srgb, var(--kpi-accent) 28%, var(--surface));
+  background: color-mix(in srgb, var(--kpi-accent) 14%, var(--surface));
+  box-shadow: var(--kpi-chip-shadow);
+}
+
+.kpi-label {
+  margin: 0.9rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--kpi-text);
+}
+
+.kpi-value {
+  margin: 0.25rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.kpi-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--kpi-text);
+}
+
+/* Nivel 2 · píldora de variación: base de superficie casi sólida + tinta
+   semántica del sistema (`-ink`), que es lo que da ≥ 9:1 sobre ella. */
+.kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.45rem 0 0;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: var(--kpi-chip-shadow);
+}
+
+.kpi-pill.is-up {
+  color: var(--color-success-ink);
+  border: 1px solid color-mix(in srgb, var(--color-success) 34%, var(--surface));
+  background: color-mix(in srgb, var(--color-success) 12%, var(--surface));
+}
+
+.kpi-pill.is-down {
+  color: var(--color-danger-ink);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 34%, var(--surface));
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--surface));
+}
+
+.kpi-pill-note {
+  font-weight: 600;
+  color: var(--kpi-text);
+}
+
+@keyframes kpi-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Sin `backdrop-filter` (navegadores antiguos) o con «reducir transparencia»
+   activado en el sistema: el vidrio pasa a un relleno casi sólido, que además
+   es el caso de MEJOR contraste. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .kpi {
+    --kpi-fill: 92%;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .kpi {
+    --kpi-fill: 94%;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .kpi-shell::before {
+    opacity: 0.14;
+  }
+
+  .dark .kpi-shell::before {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi,
+  .kpi-glass-card,
+  .kpi-shell::before,
+  .kpi-glass-shell::before {
+    animation: none;
+    transition: none;
+  }
+
+  .kpi:hover,
+  .kpi-glass-card:hover {
+    transform: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Variante de las tarjetas de gráfico de Insights / EntityStats
+   (ChartCard glass). Exactamente la misma receta que `.kpi`: cristal neutro
+   (`--surface` al 60 %, sin color en el fondo) y sombra translúcida debajo en
+   `--kpi-tint` (heredado de la raíz de la página según el rol), sobre la que
+   actúa el desenfoque del cristal. Sin animación de entrada ni capas perpetuas.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.kpi-glass-card {
+  --kpi-fill: 60%;
+  --kpi-blur: 28px;
+  --kpi-sat: 1.3;
+  --kpi-edge: color-mix(in srgb, var(--surface) 55%, var(--border));
+  --kpi-shine: rgb(255 255 255 / 0.95);
+  --kpi-shadow: 0 12px 28px -18px rgb(16 24 40 / 0.16);
+  --kpi-chip-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+  --kpi-text: color-mix(in srgb, var(--fg) 78%, var(--surface));
+  --kpi-accent: var(--kpi-tint, var(--color-brand-500));
+
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--kpi-edge);
+  background: color-mix(in srgb, var(--surface) var(--kpi-fill), transparent);
+  -webkit-backdrop-filter: blur(var(--kpi-blur)) saturate(var(--kpi-sat));
+  backdrop-filter: blur(var(--kpi-blur)) saturate(var(--kpi-sat));
+  box-shadow: var(--kpi-shadow);
+  transition: transform 0.45s var(--ease-premium), border-color 0.3s ease;
+}
+
+.dark .kpi-glass-card {
+  --kpi-edge: rgb(255 255 255 / 0.12);
+  --kpi-shine: rgb(255 255 255 / 0.28);
+  --kpi-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.45);
+  --kpi-chip-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* Brillo fino en el borde superior (igual que .kpi::before). */
+.kpi-glass-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--kpi-shine), transparent);
+}
+
+.kpi-glass-card .kpi-glass-title {
+  color: var(--fg);
+}
+
+.kpi-glass-card .kpi-glass-subtitle {
+  color: var(--kpi-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi-glass-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--kpi-accent) 32%, var(--kpi-edge));
+  }
+
+  .kpi-shell:hover::before,
+  .kpi-glass-shell:hover::before {
+    opacity: 0.32;
+  }
+
+  .dark .kpi-shell:hover::before,
+  .dark .kpi-glass-shell:hover::before {
+    opacity: 0.44;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .kpi-glass-card {
+    --kpi-fill: 92%;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .kpi-glass-card {
+    --kpi-fill: 94%;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .kpi-glass-shell::before {
+    opacity: 0.14;
+  }
+
+  .dark .kpi-glass-shell::before {
+    opacity: 0.2;
+  }
+}

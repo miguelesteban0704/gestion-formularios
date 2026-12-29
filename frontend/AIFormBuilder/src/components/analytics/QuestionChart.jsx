@@ -83,6 +83,7 @@ export function QuestionChart({ question, className }) {
 
   return (
     <ChartCard
+      glass
       className={className}
       icon={Icon}
       title={title}
