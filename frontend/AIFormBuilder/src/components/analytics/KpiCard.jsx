@@ -1,24 +1,128 @@
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils.js";
 import { Tooltip } from "../ui/Tooltip.jsx";
 import PrismBar from "./PrismBar.jsx";
 
 // `brand` es la única entrada que sigue a la marca; el resto son acentos
 // fijos para distinguir series de datos y no deben cambiar con el tema.
-//
-// spark/sparkDark son CLASES, no colores: caen en atributos de presentación
-// SVG (stroke, stopColor) donde var() no resuelve, así que el color tiene que
-// llegar por una clase que Tailwind genere contra el token. Los <stop> van
-// como propiedad arbitraria porque esta versión de Tailwind no trae
-// utilidades stop-*.
 const ACCENTS = {
-  brand: { chip: "border-brand-200/60 bg-brand-50 text-brand-700 dark:border-brand-800/50 dark:bg-brand-950/50 dark:text-white dark:shadow-[var(--shadow-brand-glow)]", spark: "stroke-brand-600", sparkDark: "[stop-color:var(--color-brand-400)]", bar: "from-brand-400 to-brand-600", barGlow: "shadow-[var(--shadow-brand-glow)]", orb: "var(--color-brand-500)" },
-  gold: { chip: "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-white dark:shadow-[0_0_20px_rgba(245,158,11,0.12)]", spark: "stroke-amber-600", sparkDark: "[stop-color:var(--color-amber-400)]", bar: "from-amber-400 to-amber-600", barGlow: "shadow-[0_0_10px_rgba(212,164,58,0.25)]", orb: "#f59e0b" },
-  slate: { chip: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white", spark: "stroke-slate-500", sparkDark: "[stop-color:var(--color-slate-400)]", bar: "from-slate-400 to-slate-600", barGlow: "shadow-[0_0_10px_rgba(100,116,139,0.25)]", orb: "#64748b" },
-  green: { chip: "border-emerald-200/60 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-white dark:shadow-[0_0_20px_rgba(16,185,129,0.12)]", spark: "stroke-emerald-600", sparkDark: "[stop-color:var(--color-emerald-400)]", bar: "from-emerald-400 to-teal-600", barGlow: "shadow-[0_0_10px_rgba(5,150,105,0.25)]", orb: "#10b981" },
-  amber: { chip: "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/30 dark:bg-amber-950/30 dark:text-white", spark: "stroke-amber-600", sparkDark: "[stop-color:var(--color-amber-400)]", bar: "from-amber-400 to-amber-600", barGlow: "shadow-[0_0_10px_rgba(212,164,58,0.25)]", orb: "#f59e0b" },
-  pink: { chip: "border-pink-200/60 bg-pink-50 text-pink-600 dark:border-pink-800/30 dark:bg-pink-950/30 dark:text-white", spark: "stroke-pink-600", sparkDark: "[stop-color:var(--color-pink-400)]", bar: "from-pink-400 to-pink-600", barGlow: "shadow-[0_0_10px_rgba(219,39,119,0.25)]", orb: "#ec4899" },
-  violet: { chip: "border-violet-200/60 bg-violet-50 text-violet-700 dark:border-violet-800/30 dark:bg-violet-950/30 dark:text-white", spark: "stroke-violet-600", sparkDark: "[stop-color:var(--color-violet-400)]", bar: "from-violet-400 to-violet-600", barGlow: "shadow-[0_0_10px_rgba(124,108,192,0.25)]", orb: "#8b5cf6" },
+  brand: { chip: "border-brand-200/60 bg-brand-50 text-brand-700 dark:border-brand-800/50 dark:bg-brand-950/50 dark:text-white dark:shadow-[var(--shadow-brand-glow)]", bar: "from-brand-400 to-brand-600", barGlow: "shadow-[var(--shadow-brand-glow)]", orb: "var(--color-brand-500)" },
+  gold: { chip: "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-white dark:shadow-[0_0_20px_rgba(245,158,11,0.12)]", bar: "from-amber-400 to-amber-600", barGlow: "shadow-[0_0_10px_rgba(212,164,58,0.25)]", orb: "#f59e0b" },
+  slate: { chip: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white", bar: "from-slate-400 to-slate-600", barGlow: "shadow-[0_0_10px_rgba(100,116,139,0.25)]", orb: "#64748b" },
+  green: { chip: "border-emerald-200/60 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-white dark:shadow-[0_0_20px_rgba(16,185,129,0.12)]", bar: "from-emerald-400 to-teal-600", barGlow: "shadow-[0_0_10px_rgba(5,150,105,0.25)]", orb: "#10b981" },
+  amber: { chip: "border-amber-200/60 bg-amber-50 text-amber-700 dark:border-amber-800/30 dark:bg-amber-950/30 dark:text-white", bar: "from-amber-400 to-amber-600", barGlow: "shadow-[0_0_10px_rgba(212,164,58,0.25)]", orb: "#f59e0b" },
+  pink: { chip: "border-pink-200/60 bg-pink-50 text-pink-600 dark:border-pink-800/30 dark:bg-pink-950/30 dark:text-white", bar: "from-pink-400 to-pink-600", barGlow: "shadow-[0_0_10px_rgba(219,39,119,0.25)]", orb: "#ec4899" },
+  violet: { chip: "border-violet-200/60 bg-violet-50 text-violet-700 dark:border-violet-800/30 dark:bg-violet-950/30 dark:text-white", bar: "from-violet-400 to-violet-600", barGlow: "shadow-[0_0_10px_rgba(124,108,192,0.25)]", orb: "#8b5cf6" },
 };
+
+const SPARK_H = 64;
+const SPARK_PAD = 8;
+
+/* Curva cúbica monótona: suave, pero sin inventar picos ni bajar de los datos. */
+function smoothPath(pts) {
+  const slope = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / (p[0] - pts[i][0]));
+  const tan = pts.map((_, i) => {
+    const a = slope[i - 1] ?? slope[i];
+    const b = slope[i] ?? a;
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return pts.slice(1).reduce((d, [x, y], i) => {
+    const [px, py] = pts[i];
+    const h = (x - px) / 3;
+    return `${d} C${px + h},${py + tan[i] * h} ${x - h},${y - tan[i + 1] * h} ${x},${y}`;
+  }, `M${pts[0][0]},${pts[0][1]}`);
+}
+
+/**
+ * Mini-gráfico en SVG propio (sin Recharts): curva con degradado y halo, área
+ * que se desvanece, punto «en vivo» en el último dato y lectura al pasar el
+ * cursor o tocar. Los puntos son HTML para que el SVG estirado no los deforme.
+ */
+function Sparkline({ data, color }) {
+  const id = useId().replace(/:/g, "");
+  const plot = useRef(null);
+  const [active, setActive] = useState(null);
+
+  /* Entrada: la serie se revela de izquierda a derecha. */
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const anim = plot.current?.animate?.(
+      [{ clipPath: "inset(-20px 100% -20px -20px)" }, { clipPath: "inset(-20px -20px -20px -20px)" }],
+      { duration: 1100, easing: "cubic-bezier(.22,1,.36,1)" }
+    );
+    return () => anim?.cancel();
+  }, []);
+
+  const counts = data.map((d) => Number(d.count) || 0);
+  const max = Math.max(...counts, 1);
+  const last = counts.length - 1;
+  const pts = counts.map((c, i) => [(i / last) * 100, SPARK_H - SPARK_PAD - (c / max) * (SPARK_H - SPARK_PAD * 2)]);
+  const line = smoothPath(pts);
+
+  const i = active != null && active <= last ? active : last;
+  const [x, y] = pts[i];
+  const hovering = active != null;
+  const when = data[i].date ?? data[i].label ?? data[i].day;
+
+  const track = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+    setActive(Math.round(ratio * last));
+  };
+
+  return (
+    <div
+      className="relative z-10 mt-4 mr-1.5 h-16 touch-pan-y"
+      onPointerMove={track}
+      onPointerDown={track}
+      onPointerLeave={() => setActive(null)}
+      aria-hidden="true"
+    >
+      <div ref={plot} className="h-full w-full">
+        <svg viewBox={`0 0 100 ${SPARK_H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible">
+          <defs>
+            <linearGradient id={`area-${id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.34 }} />
+              <stop offset="0.55" style={{ stopColor: color, stopOpacity: 0.1 }} />
+              <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
+            </linearGradient>
+            <linearGradient id={`line-${id}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">
+              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.35 }} />
+              <stop offset="0.6" style={{ stopColor: color }} />
+              <stop offset="1" style={{ stopColor: `color-mix(in oklab, ${color} 65%, #22d3ee)` }} />
+            </linearGradient>
+          </defs>
+          {/* Línea base punteada */}
+          <path d={`M0,${SPARK_H - SPARK_PAD} H100`} stroke="currentColor" strokeDasharray="2 5" vectorEffect="non-scaling-stroke" className="text-slate-300/70 dark:text-slate-600/60" />
+          <path d={`${line} L100,${SPARK_H} L0,${SPARK_H} Z`} fill={`url(#area-${id})`} />
+          {/* Halo ancho + trazo nítido */}
+          {[[8, 0.14], [2.5, 1]].map(([width, opacity]) => (
+            <path key={width} d={line} fill="none" stroke={`url(#line-${id})`} strokeWidth={width} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+      </div>
+
+      {hovering && (
+        <span className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `${x}%`, background: `linear-gradient(transparent, ${color}, transparent)` }} />
+      )}
+
+      <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${(y / SPARK_H) * 100}%` }}>
+        {!hovering && <span className="absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden" style={{ background: color }} />}
+        <span className="absolute inset-0 rounded-full border-2 border-white dark:border-slate-900" style={{ background: color, boxShadow: `0 0 12px ${color}` }} />
+      </span>
+
+      {hovering && (
+        <span
+          className="pointer-events-none absolute bottom-full z-20 mb-1 flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-slate-900/90 px-2.5 py-1 text-xs text-white shadow-xl backdrop-blur-md"
+          style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}
+        >
+          <strong className="font-bold tabular-nums">{counts[i].toLocaleString()}</strong>
+          {when != null && <span className="text-slate-300">{String(when)}</span>}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * Premium KPI tile — light airy, dark ink neon with perfect contrast.
@@ -26,29 +130,6 @@ const ACCENTS = {
 export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark, progress, tooltip }) {
   const a = ACCENTS[accent] || ACCENTS.brand;
   const sparkData = spark?.length > 1 ? spark : null;
-  // we use CSS to handle spark color via media, but keep JS simple: use spark for both, dark will be slightly lighter via opacity
-
-  // Sparkline en SVG propio: antes montaba un `AreaChart` de Recharts (con su
-  // `ResponsiveContainer`) solo para dibujar esta mini-serie, arrastrando toda
-  // la librería al primer paint de la página de estadísticas.
-  const sparkGeom = (() => {
-    if (!sparkData) return null;
-    const counts = sparkData.map((d) => Number(d.count) || 0);
-    const max = Math.max(...counts, 1);
-    const W = 100;
-    const H = 44;
-    const pts = counts.map((c, i) => {
-      const x = counts.length > 1 ? (i / (counts.length - 1)) * W : W / 2;
-      const y = H - 3 - (c / max) * (H - 8);
-      return [x, y];
-    });
-    const line = pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
-    const area = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)} ${pts
-      .slice(1)
-      .map(([x, y]) => `L${x.toFixed(2)},${y.toFixed(2)}`)
-      .join(" ")} L${W},${H} L0,${H} Z`;
-    return { line, area };
-  })();
 
   return (
     <div className="kpi-shell">
@@ -131,37 +212,7 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
         </div>
       )}
 
-      {sparkData && sparkGeom && (
-        <div className="relative z-10 mt-4 -mb-1 h-11">
-          <svg
-            viewBox="0 0 100 44"
-            preserveAspectRatio="none"
-            className="h-full w-full"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id={`spark-${accent}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopOpacity={0.32} className={a.spark} />
-                <stop offset="100%" stopOpacity={0} className={a.spark} />
-              </linearGradient>
-              <linearGradient id={`spark-${accent}-dark`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopOpacity={0.42} className={a.sparkDark || a.spark} />
-                <stop offset="100%" stopOpacity={0} className={a.sparkDark || a.spark} />
-              </linearGradient>
-            </defs>
-            <path d={sparkGeom.area} fill={`url(#spark-${accent})`} stroke="none" />
-            <polyline
-              points={sparkGeom.line}
-              fill="none"
-              strokeWidth={2.2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              className={cn("dark:opacity-90", a.spark)}
-            />
-          </svg>
-        </div>
-      )}
+      {sparkData && <Sparkline data={sparkData} color={a.orb} />}
     </div>
   </div>
   );
