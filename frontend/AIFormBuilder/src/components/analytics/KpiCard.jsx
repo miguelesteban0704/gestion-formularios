@@ -126,7 +126,7 @@ export function KpiCard({ icon: Icon, label, value, sub, accent = "brand", spark
       </div>
 
       {progress != null && (
-        <div className="relative z-10 mt-5 w-full">
+        <div className="relative z-10 mt-5 w-full self-stretch">
           <PrismBar value={progress} accent={accent} height={14} label={label} />
         </div>
       )}
