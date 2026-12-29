@@ -58,20 +58,37 @@ const COPY = {
     faqClear: "Borrar búsqueda",
     faq: [
       {
-        q: "¿Necesito una cuenta para responder?",
-        a: "No en las encuestas públicas. Las privadas piden verificar tu identidad con el proveedor de acceso.",
+        category: "Participación y acceso",
+        items: [
+          { q: "¿Necesito una cuenta para responder?", a: "No en las encuestas públicas. Las privadas piden verificar tu identidad con el proveedor de acceso." },
+          { q: "¿Cómo distingo una encuesta pública de una privada?", a: "Usa los filtros del catálogo: puedes ver todas, solo las públicas o las que requieren autenticación." },
+          { q: "¿Puedo buscar una encuesta concreta?", a: "Sí, con el buscador del catálogo, por título." },
+          { q: "¿Tiene algún costo responder una encuesta?", a: "No, la participación en las encuestas publicadas en la plataforma es gratuita." },
+          { q: "¿Puedo responder una encuesta desde el teléfono o la computadora?", a: "Sí, los formularios están diseñados para adaptarse a distintos tamaños de pantalla y navegadores modernos, aunque la experiencia exacta puede variar según el diseño elegido por quien publica la encuesta." },
+          { q: "¿Qué hago si una encuesta no está disponible o ya cerró?", a: "El acceso depende del estado y la vigencia que defina la entidad o persona organizadora; si el enlace no admite respuestas, conviene contactar directamente con quien lo compartió." },
+        ],
       },
       {
-        q: "¿Mis respuestas son anónimas?",
-        a: "Si respondes sin identificarte, se registran como anónimas. En las encuestas privadas puede constar tu identidad verificada.",
+        category: "Completado y envío",
+        items: [
+          { q: "¿Cuánto tiempo me toma responder o puedo pausarlo?", a: "La duración depende de la extensión del formulario. Si cierras la pestaña o pierdes la señal antes de terminar, es posible que debas volver a completar las secciones que no se hayan confirmado al enviar." },
+          { q: "¿Cómo sé que mi participación quedó registrada?", a: "Al finalizar, la plataforma muestra una pantalla o mensaje de confirmación; si no aparece, revisa tu conexión e intenta enviar nuevamente." },
+          { q: "¿Puedo corregir o retirar una respuesta después de enviarla?", a: "Por regla general, los envíos se consolidan para su análisis y no se editan desde el formulario; si hubo un error relevante, solicita asistencia a la administración responsable de la encuesta." },
+        ],
       },
       {
-        q: "¿Cómo distingo una encuesta pública de una privada?",
-        a: "Usa los filtros del catálogo: puedes ver todas, solo las públicas o solo las privadas.",
+        category: "Privacidad y uso de la información",
+        items: [
+          { q: "¿Mis respuestas son anónimas?", a: "Si respondes sin identificarte, se registran como anónimas. En las encuestas privadas puede constar tu identidad verificada." },
+          { q: "¿Quién puede ver los resultados de la encuesta?", a: "El alcance de publicación lo determina la organización convocante: en algunos casos se comparten resúmenes generales y, en otros, el acceso se limita a equipos autorizados." },
+          { q: "¿Cómo se resguarda la información que comparto?", a: "Los datos se tratan bajo los criterios de seguridad, confidencialidad y conservación establecidos por el portal o la entidad que administra el formulario." },
+        ],
       },
       {
-        q: "¿Puedo buscar una encuesta concreta?",
-        a: "Sí, con el buscador del catálogo, por título.",
+        category: "Ayuda y soporte",
+        items: [
+          { q: "¿Dónde puedo reportar un error técnico durante el llenado?", a: "Si encuentras fallos de carga, bloqueos o problemas de visualización, anota el enlace de la encuesta y el momento aproximado del fallo para reportarlo al canal de soporte correspondiente." },
+        ],
       },
     ],
   },
@@ -106,20 +123,37 @@ const COPY = {
     faqClear: "Clear search",
     faq: [
       {
-        q: "Do I need an account to answer?",
-        a: "Not for public surveys. Private ones ask you to verify your identity with the access provider.",
+        category: "Participation and access",
+        items: [
+          { q: "Do I need an account to answer?", a: "Not for public surveys. Private ones ask you to verify your identity with the access provider." },
+          { q: "How do I tell a public survey from a private one?", a: "Use the catalog filters: you can see all of them, only public ones or those requiring authentication." },
+          { q: "Can I look for a specific survey?", a: "Yes, with the catalog search box, by title." },
+          { q: "Is there any cost to answer a survey?", a: "No, taking part in surveys published on the platform is free." },
+          { q: "Can I answer a survey from a phone or a computer?", a: "Yes, forms are designed to adapt to different screen sizes and modern browsers, although the exact experience may vary depending on the design chosen by whoever publishes the survey." },
+          { q: "What should I do if a survey is unavailable or has already closed?", a: "Access depends on the status and validity set by the entity or organizer; if the link does not accept responses, it is best to contact the person who shared it directly." },
+        ],
       },
       {
-        q: "Are my answers anonymous?",
-        a: "If you answer without identifying yourself, they are recorded as anonymous. In private surveys your verified identity may be recorded.",
+        category: "Completion and submission",
+        items: [
+          { q: "How long does it take to answer, or can I pause?", a: "The duration depends on the length of the form. If you close the tab or lose your signal before finishing, you may have to complete the sections that were not confirmed when you submitted." },
+          { q: "How can I tell that my participation was recorded?", a: "When you finish, the platform shows a confirmation screen or message; if it does not appear, check your connection and try to submit again." },
+          { q: "Can I correct or withdraw an answer after submitting?", a: "As a rule, submissions are finalized for analysis and are not edited from the form; if there was a relevant error, request assistance from the administration responsible for the survey." },
+        ],
       },
       {
-        q: "How do I tell a public survey from a private one?",
-        a: "Use the catalog filters: you can see all of them, only public ones or only private ones.",
+        category: "Privacy and use of information",
+        items: [
+          { q: "Are my answers anonymous?", a: "If you answer without identifying yourself, they are recorded as anonymous. In private surveys your verified identity may be recorded." },
+          { q: "Who can see the survey results?", a: "The publication scope is determined by the inviting organization: in some cases general summaries are shared, and in others access is limited to authorized teams." },
+          { q: "How is the information I share protected?", a: "Data is handled under the security, confidentiality and retention standards established by the portal or the entity that administers the form." },
+        ],
       },
       {
-        q: "Can I look for a specific survey?",
-        a: "Yes, with the catalog search box, by title.",
+        category: "Help and support",
+        items: [
+          { q: "Where can I report a technical error while filling out the form?", a: "If you find loading failures, freezes or display problems, note the survey link and the approximate time of the failure to report it to the relevant support channel." },
+        ],
       },
     ],
   },
@@ -457,14 +491,42 @@ export function HomeFaq() {
   const [open, setOpen] = useState(0);
   const [query, setQuery] = useState("");
 
-  const items = useMemo(() => copy.faq.map((item, i) => ({ ...item, i })), [copy]);
-  const term = norm(query.trim());
-  const shown = useMemo(
-    () => (term ? items.filter((f) => norm(`${f.q} ${f.a}`).includes(term)) : items),
-    [items, term],
-  );
-  // Con una búsqueda activa se abre la primera coincidencia si la abierta se filtró.
-  const openId = shown.some((f) => f.i === open) ? open : term ? shown[0]?.i ?? null : open;
+  // Grupos de categorías con índice global (estado abierto) y posición de
+  // visualización (número visible y cascada). Con búsqueda se ocultan las
+  // categorías sin coincidencias y se renumeran lo visible.
+  const { visibleGroups, flat, openId } = useMemo(() => {
+    let cursor = 0;
+    const all = copy.faq.map((group, gi) => ({
+      ...group,
+      gi,
+      items: group.items.map((item) => ({ ...item, i: cursor++ })),
+    }));
+
+    const term = norm(query.trim());
+    const filtered = term
+      ? all
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((f) => norm(`${f.q} ${f.a}`).includes(term)),
+          }))
+          .filter((group) => group.items.length > 0)
+      : all;
+
+    let display = 0;
+    const visibleGroups = filtered.map((group) => ({
+      ...group,
+      items: group.items.map((f) => ({ ...f, n: display++ })),
+    }));
+    const flat = visibleGroups.flatMap((group) => group.items);
+
+    // Se abre la primera coincidencia solo si la abierta quedó filtrada; si el
+    // usuario cerró a propósito (open = null) se respeta el cierre.
+    const openVisible = open !== null && flat.some((f) => f.i === open);
+    const openFilteredOut = term !== "" && open !== null && !openVisible;
+    const openId = openVisible ? open : openFilteredOut ? flat[0]?.i ?? null : open;
+
+    return { visibleGroups, flat, openId };
+  }, [copy, query, open]);
 
   return (
     <section
@@ -505,38 +567,43 @@ export function HomeFaq() {
               spellCheck={false}
               className="hf-input"
             />
-            <span className="hf-count" aria-live="polite">{copy.faqCount.replace("{n}", String(shown.length))}</span>
+            <span className="hf-count" aria-live="polite">{copy.faqCount.replace("{n}", String(flat.length))}</span>
           </div>
 
           <div className="hf-list" onPointerMove={onMove}>
-            {shown.map((f, n) => {
-              const isOpen = openId === f.i;
-              const bid = `${uid}-q${f.i}`;
-              const pid = `${uid}-a${f.i}`;
-              return (
-                <div key={f.i} className="hf-item" data-open={isOpen ? "true" : "false"} data-spot style={{ "--n": n }}>
-                  <h3 className="hf-h3">
-                    <button
-                      type="button"
-                      id={bid}
-                      className="hf-q"
-                      aria-expanded={isOpen}
-                      aria-controls={pid}
-                      onClick={() => setOpen(isOpen ? null : f.i)}
-                    >
-                      <span className="hf-n" aria-hidden="true">{String(f.i + 1).padStart(2, "0")}</span>
-                      <span className="hf-qt">{f.q}</span>
-                      <span className="hf-plus" aria-hidden="true"><i /><i /></span>
-                    </button>
-                  </h3>
-                  <div id={pid} role="region" aria-labelledby={bid} className="hf-a">
-                    <div><p>{f.a}</p></div>
-                  </div>
-                </div>
-              );
-            })}
+            {visibleGroups.map((group) => (
+              <div key={group.gi} className="hf-group">
+                <div className="hf-cat">{group.category}</div>
+                {group.items.map((f) => {
+                  const isOpen = openId === f.i;
+                  const bid = `${uid}-q${f.i}`;
+                  const pid = `${uid}-a${f.i}`;
+                  return (
+                    <div key={f.i} className="hf-item" data-open={isOpen ? "true" : "false"} data-spot style={{ "--n": f.n }}>
+                      <h3 className="hf-h3">
+                        <button
+                          type="button"
+                          id={bid}
+                          className="hf-q"
+                          aria-expanded={isOpen}
+                          aria-controls={pid}
+                          onClick={() => setOpen(isOpen ? null : f.i)}
+                        >
+                          <span className="hf-n" aria-hidden="true">{String(f.n + 1).padStart(2, "0")}</span>
+                          <span className="hf-qt">{f.q}</span>
+                          <span className="hf-plus" aria-hidden="true"><i /><i /></span>
+                        </button>
+                      </h3>
+                      <div id={pid} role="region" aria-labelledby={bid} className="hf-a">
+                        <div><p>{f.a}</p></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
 
-            {shown.length === 0 && (
+            {flat.length === 0 && (
               <div className="hf-empty" role="status">
                 <span className="hf-empty-ico" aria-hidden="true"><Search className="h-5 w-5" strokeWidth={1.8} /></span>
                 <strong>{copy.faqEmpty}</strong>

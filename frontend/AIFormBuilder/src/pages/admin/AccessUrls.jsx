@@ -546,7 +546,7 @@ function AccessUrlRow({
         </div>
 
         <div className="min-w-0">
-          <Pill tone="brand">{ROLE_LABEL[url.role] || url.role || "-"}</Pill>
+          <Pill tone="brand" dot>{ROLE_LABEL[url.role] || url.role || "-"}</Pill>
         </div>
 
         <div className="min-w-0">
