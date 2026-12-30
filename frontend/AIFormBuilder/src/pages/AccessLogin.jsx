@@ -10,26 +10,12 @@ import { homePathForRole } from "../lib/roles.js";
 import { rememberAccessDoor } from "../lib/accessDoor.js";
 import { AuthCard, AuthField } from "../components/auth/AuthCard.jsx";
 import { Button } from "../components/ui/Button.jsx";
+import { PageLoader } from "../components/ui/Feedback.jsx";
 import { notifyAuthAlert } from "../components/admin/AdminKit.jsx";
 import RecoveryModal from "../components/auth/RecoveryModal.jsx";
 import SetPasswordForm from "../components/auth/SetPasswordForm.jsx";
 import { accessLoginPath } from "../lib/routes.js";
 import { StatusModal } from "../components/ui/Modal.tsx";
-
-/** Loader de respaldo por si falla PageLoader. */
-function FallbackLoader({ t }) {
-  return (
-    <div
-      className="flex flex-col items-center justify-center gap-3 py-24"
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-    >
-      <div className="h-10 w-10 animate-spin rounded-full border-3 border-brand-500 border-t-transparent" />
-      <p className="text-sm text-muted">{t("accessLoading")}</p>
-    </div>
-  );
-}
 
 function notifyAuthSceneSubmit(submitting) {
   window.dispatchEvent(new Event(submitting ? "auth:submit-start" : "auth:submit-end"));
@@ -48,6 +34,11 @@ export default function AccessLogin() {
   const { loginLocal, restoreWithToken } = useAuth();
   const [accessContext, setAccessContext] = useState(null);
   const [status, setStatus] = useState("loading");
+  /* Loader al instante: se oculta solo cuando la resolucion termino Y
+     pasaron al menos 1.5s desde que monto el componente, asi nunca parpadea. */
+  const [resolveFinished, setResolveFinished] = useState(false);
+  const [loaderReadyToHide, setLoaderReadyToHide] = useState(false);
+  const MIN_LOADER_MS = 1500;
   const resetToken = new URLSearchParams(window.location.search).get("token");
   const ctx = new URLSearchParams(window.location.search).get("ctx");
   const [mode, setMode] = useState(resetToken ? "reset" : "login");
@@ -69,6 +60,7 @@ export default function AccessLogin() {
     const timeoutId = setTimeout(() => {
       if (mounted) {
         console.warn("[AccessLogin] Timeout resolviendo la puerta de acceso", { slug });
+        setResolveFinished(true);
         setStatus(resetToken ? "ready" : "invalid");
       }
     }, 15000);
@@ -77,6 +69,7 @@ export default function AccessLogin() {
       .then((data) => {
         if (!mounted) return;
         clearTimeout(timeoutId);
+        setResolveFinished(true);
         if (!data) {
           setStatus(resetToken ? "ready" : "invalid");
           return;
@@ -90,6 +83,7 @@ export default function AccessLogin() {
       .catch((err) => {
         if (!mounted) return;
         clearTimeout(timeoutId);
+        setResolveFinished(true);
         console.error("[AccessLogin] Error resolviendo puerta de acceso", { slug, err });
         setStatus(resetToken ? "ready" : "invalid");
       });
@@ -99,6 +93,12 @@ export default function AccessLogin() {
       clearTimeout(timeoutId);
     };
   }, [slug, resetToken]);
+
+  /* El loader puede ocultarse solo tras el minimo de 1.5s desde el montaje. */
+  useEffect(() => {
+    const timer = setTimeout(() => setLoaderReadyToHide(true), MIN_LOADER_MS);
+    return () => clearTimeout(timer);
+  }, [MIN_LOADER_MS]);
 
   const loadAuditRetentionStatus = async () => {
     setAuditLoading(true);
@@ -202,7 +202,12 @@ export default function AccessLogin() {
     document.getElementById(nextMode === "login" ? "entity-login-tab" : "entity-register-tab")?.focus();
   };
 
-  if (status === "loading") return <FallbackLoader t={t} />;
+  /* El loader se muestra al instante. Solo se oculta cuando la resolucion
+     termino Y pasaron al menos 1.5s desde el montaje (evita parpadeo). */
+  const canHideLoader = resolveFinished && loaderReadyToHide;
+  if (!canHideLoader) {
+    return <PageLoader label={t("accessLoading")} />;
+  }
   if (status === "invalid") {
     return (
       <AuthCard

@@ -213,9 +213,9 @@ function fallbackLink(lead, url) {
 
 const COPY = {
   es: {
-    subjectActivation: "Activa tu cuenta de Formularios con IA",
-    subjectCredentials: "Tu cuenta de Formularios con IA",
-    eyebrow: "Formularios con IA",
+    subjectActivation: "Activa tu cuenta de Gestión de formularios",
+    subjectCredentials: "Tu cuenta de Gestión de formularios",
+    eyebrow: "Gestión de formularios",
     title: "Tu cuenta está lista",
     greeting: "Hola,",
     lApertura: "Apertura",
@@ -224,7 +224,7 @@ const COPY = {
     lDetalles: "Detalles de acceso",
     lSeguridad: "Recomendación de seguridad",
     apertura:
-      "Te damos la bienvenida a Formularios con IA, la plataforma que permite a tu entidad crear, gestionar y analizar formularios con el respaldo de inteligencia artificial.",
+      "Te damos la bienvenida a Gestión de formularios, la plataforma que permite a tu entidad crear, gestionar y analizar formularios con el respaldo de inteligencia artificial.",
     contexto: (entityName, roleText) =>
       `Se ha creado una cuenta para ti${
         roleText ? ` con el rol de ${roleText}` : ""

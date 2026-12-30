@@ -105,6 +105,7 @@ export const env = {
   // favicon del frontend y, si no existe, se usa `${FRONTEND_URL}/favicon.png`.
   mailLogoPath: process.env.MAIL_LOGO_PATH || null,
   mailFrom: process.env.MAIL_FROM || null,
+  mailFromName: process.env.MAIL_FROM_NAME || "Gestión de formularios",
   // Variante del correo de alta:
   //   false (por defecto) = A: sin contraseña, con enlace de activación.
   //   true                = B: con contraseña temporal + cambio forzado.

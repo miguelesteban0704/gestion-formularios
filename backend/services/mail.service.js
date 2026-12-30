@@ -136,7 +136,7 @@ async function sendMail({
     const transport = getSmtpTransport();
     try {
       const info = await transport.sendMail({
-        from: `"${fromName || process.env.MAIL_FROM_NAME || "Formularios con IA"}" <${fromEmail || env.mailFrom || env.smtpUser || "no-reply@example.com"}>`,
+        from: `"${fromName || env.mailFromName || process.env.MAIL_FROM_NAME || "Gestión de formularios"}" <${fromEmail || env.mailFrom || "no-reply@gestionformularios.cu"}>`,
         to,
         subject,
         html,

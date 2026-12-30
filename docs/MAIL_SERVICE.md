@@ -82,7 +82,7 @@ mail = {
 ```dotenv
 # MAIL_PROVIDER vacío usa APIMailer; smtp selecciona Gmail SMTP
 MAIL_PROVIDER=
-MAIL_FROM="Formularios con IA <no-reply@…>"
+MAIL_FROM="Gestión de formularios <no-reply@…>"
 MAIL_SEND_CREDENTIALS=false   # false = variante A (enlace); true = variante B
 MAIL_ACTIVATION_TTL_HOURS=24
 MAIL_TEMP_PASSWORD_TTL_HOURS=72
