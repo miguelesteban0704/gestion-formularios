@@ -91,6 +91,11 @@ export default function Builder() {
 
   const { state: form, set: setForm, reset, undo, redo } = useHistoryState(null);
   const [loading, setLoading] = useState(true);
+  const [loaderDone, setLoaderDone] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLoaderDone(true), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   const [tab, setTab] = useState("build"); // build | design
   const [expandedId, setExpandedId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -492,7 +497,7 @@ export default function Builder() {
     }
   };
 
-  if (loading || !form) return <PageLoader label={t("loadingBuilder")} />;
+  if (loading || !form || !loaderDone) return <PageLoader label={t("loadingBuilder")} />;
 
   const published = form.status === "published";
 

@@ -147,7 +147,7 @@ export function AuthProvider({ children }) {
        sesión en el IDP, así que mandarle al cierre del IDP lo devolvía a
        `/` (la portada de invitados) en vez de a su puerta. Revoca por el
        cierre local —que además audita `auth.local.logout`— y vuelve a
-       `/formularios-con-ia-loginadmin`. El resto de la aplicación sigue el
+       `/gestion-de-formularios-loginadmin`. El resto de la aplicación sigue el
        flujo del proveedor de identidad, que es el suyo. */
     try {
       if (isSuper(user)) await localAuthApi.logout();

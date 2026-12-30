@@ -4,14 +4,15 @@ import * as accessUrlRepo from "../repositories/accessUrl.repo.js";
 import * as entityRepo from "../repositories/entity.repo.js";
 import * as userRepo from "../repositories/user.repo.js";
 import { ROLES } from "../middleware/rbac.js";
+import { LOGIN_PORTAL_SLUG } from "../utils/bootstrap.js";
 
 export { registerUse } from "../repositories/accessUrl.repo.js";
 
 export async function resolveActiveAccessUrl(slug, suppliedContext) {
   const row = await accessUrlRepo.findAccessUrlBySlug(slug);
   if (!row || !row.isActive) {
-    // Portal fijo del super_admin: siempre /formularios-con-ia-loginadmin
-    if (slug === "formularios-con-ia-loginadmin") {
+    // Portal fijo del super_admin: siempre /gestion-de-formularios-loginadmin
+    if (slug === LOGIN_PORTAL_SLUG) {
       return {
         id: "portal-super-admin",
         slug: slug,

@@ -26,7 +26,7 @@ import { FormsBrowser } from "../components/forms/FormsBrowser.jsx";
 import { NavCard } from "../components/dashboard/NavCard.jsx";
 import PageHeader from "./admin/PageHeader.jsx";
 
-import { builderPath, templatesPath } from "../lib/routes.js";
+import { builderPath, SUPER_ADMIN_LOGIN_PATH, templatesPath } from "../lib/routes.js";
 import { countFormVisibility } from "../lib/formVisibilityCounts.js";
 import { useRoleT } from "../lib/roleI18n.js";
 import { DoorOpenIcon } from "../components/ui/CategoryBadge.jsx";
@@ -125,7 +125,7 @@ export default function Dashboard() {
             : undefined
         }
       >
-        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} className="shadow-glow">
+        <Button onClick={() => isAuthenticated ? navigate(builderPath(language, "new", {}, user?.entity?.code)) : navigate(SUPER_ADMIN_LOGIN_PATH)} className="shadow-glow">
           <Plus className="h-4 w-4" /> {t("newForm")}
         </Button>
       </PageHeader>
@@ -139,7 +139,7 @@ export default function Dashboard() {
         {/* AI feature hidden - retained in code: the "AI Generator" NavCard used to
             live here (Sparkles → builderPath(..., { ai: true })). The AIGenerateModal
             is still mounted in Builder, but nothing in the UI can open it anymore. */}
-        <NavCard icon={LayoutTemplate} accent={ACCENT.gold} decor="c" title={t("templates")} description={t("templatesDescription")} onClick={() => isAuthenticated ? navigate(templatesPath(language, user?.entity?.code)) : navigate("/formularios-con-ia-loginadmin")} />
+        <NavCard icon={LayoutTemplate} accent={ACCENT.gold} decor="c" title={t("templates")} description={t("templatesDescription")} onClick={() => isAuthenticated ? navigate(templatesPath(language, user?.entity?.code)) : navigate(SUPER_ADMIN_LOGIN_PATH)} />
         <NavCard icon={FolderOpen} accent={ACCENT.coral} decor="a" title={t("allForms")} description={t("allFormsDescription")} badge={`${counts.total} ${t("totalForms")}`} onClick={() => jumpTo("all")} />
         <NavCard icon={Globe} accent={ACCENT.blue} decor="e" title={t("published")} description={t("publishedDescription")} badge={`${counts.published} ${t("live")}`} onClick={() => jumpTo("published")} />
         <NavCard icon={FileEdit} accent={ACCENT.teal} decor="d" title={t("drafts")} description={t("draftsDescription")} badge={`${counts.draft} ${t("draftsCount")}`} onClick={() => jumpTo("draft")} />

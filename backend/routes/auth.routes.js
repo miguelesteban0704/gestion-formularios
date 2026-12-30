@@ -30,7 +30,9 @@ router.delete("/me", protect, deleteAccount);
 router.get("/login-portal/slug", async (_req, res) => {
   const slug = await getLoginPortalSlug();
   if (!slug) return res.status(404).json({ error: "No portal configured" });
-  res.json({ slug, url: `/a/${slug}` });
+  // El portal del super_admin vive en la raíz (`/<slug>`), no en `/a/:slug`
+  // (esa es la puerta por entidad/rol).
+  res.json({ slug, url: `/${slug}` });
 });
 // Sesiones multi-dispositivo
 router.get("/sessions", protect, listSessions);

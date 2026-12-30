@@ -7,17 +7,16 @@ import crypto from "node:crypto";
 
 /**
  * URL fija del portal oculto del super_admin: el nombre del sitio en
- * español ("Formularios con IA") + la marca `loginadmin`, unidos por `/`.
+ * español ("Gestión de formularios") + la marca `loginadmin`, unidos por `/`.
  * Sin aleatorio: la puerta no se enlaza desde ningún sitio, pero la dirección
  * es estable para quien la conoce. El formato con slash (`/`) debe ser
  * idéntico al que verifica `services/accessUrl.service.js`.
  */
-export const LOGIN_PORTAL_SLUG = "formularios-con-ia-loginadmin";
+export const LOGIN_PORTAL_SLUG = "gestion-de-formularios-loginadmin";
 
 /**
- * Genera un slug aleatorio para la puerta oculta del super_admin.
- * La URL cambia en cada cierre de sesión para evitar accesos no autorizados
- * mediante enlaces conocidos previamente.
+ * Helper heredado de la época en que la puerta rotaba; hoy el portal es fijo
+ * (`LOGIN_PORTAL_SLUG`) y no se usa.
  */
 export function generateRandomLoginSlug() {
   return crypto.randomBytes(12).toString("hex");
@@ -132,15 +131,14 @@ export async function runBootstrap() {
 }
 
 /**
- * Puerta oculta del super_admin (`/formularios-con-ia-loginadmin`). La URL
+ * Puerta oculta del super_admin (`/gestion-de-formularios-loginadmin`). La URL
  * es fija: no se enlaza desde el sitio y solo la conoce quien ya la tiene.
  * El arranque sincroniza `site_settings.local_login_slug` por si algo lo lee.
  */
 export async function ensureLoginPortal() {
   const { rows } = await query(`SELECT value FROM site_settings WHERE key = 'local_login_slug'`);
   const current = rows[0]?.value ? String(rows[0].value).replace(/"/g, "") : null;
-  if (current) return { created: false, slug: current };
-  // Valor inicial fijo: "formularios-con-ia-loginadmin"
+  if (current === LOGIN_PORTAL_SLUG) return { created: false, slug: current };
   await query(
     `INSERT INTO site_settings (key, value, updated_at) VALUES ('local_login_slug', $1::jsonb, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
@@ -158,8 +156,8 @@ export async function regenerateLoginPortal() {
   return LOGIN_PORTAL_SLUG;
 }
 
-/** La verificación lee la URL actual desde la base de datos. Siempre devuelve el portal fijo. */
+/** La verificación devuelve siempre el portal fijo del super_admin. */
 export async function getLoginPortalSlug() {
-  // Portal del super_admin FIJO: /formularios-con-ia-loginadmin
+  // Portal del super_admin FIJO: /gestion-de-formularios-loginadmin
   return LOGIN_PORTAL_SLUG;
 }

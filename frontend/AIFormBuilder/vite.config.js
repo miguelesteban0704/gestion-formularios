@@ -62,7 +62,7 @@ export default defineConfig({
     },
     /* SPA fallback: servir index.html para cualquier ruta que no sea una petición
        de API ni un archivo estático, así React Router puede manejar rutas como
-       /formularios-con-ia/loginadmin correctamente. */
+       /gestion-de-formularios-loginadmin correctamente. */
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         // Las llamadas a la API y archivos estáticos pasan directamente

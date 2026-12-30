@@ -94,7 +94,7 @@ export const CALLBACK_PATH = "/auth/callback";
  * contexto). El espejo del backend es `LOGIN_PORTAL_SLUG` en
  * `utils/bootstrap.js`: el slug lo valida el servidor, no el navegador.
  */
-export const SUPER_ADMIN_LOGIN_PATH = "/formularios-con-ia-loginadmin";
+export const SUPER_ADMIN_LOGIN_PATH = "/gestion-de-formularios-loginadmin";
 /** El mismo slug sin barra inicial, para componerlo o validarlo. */
 export const LOGIN_PORTAL_SLUG = SUPER_ADMIN_LOGIN_PATH.slice(1);
 

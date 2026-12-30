@@ -1,5 +1,5 @@
 /**
- * Plantillas de correo transaccional (HTML + texto plano) de Formularios con IA.
+ * Plantillas de correo transaccional (HTML + texto plano) de Gestión de formularios.
  *
  * Reglas de este módulo:
  *  - Única fuente de verdad de los colores de marca (hex en línea, porque los
@@ -251,13 +251,13 @@ const COPY = {
     footerCredentials:
       "Guarda estos datos en un lugar seguro y no los compartas. Si no esperabas este correo, avisa a quien administra el panel.",
     preheaderActivation: "Establece tu contraseña para activar tu cuenta.",
-    preheaderCredentials: "Tu cuenta de Formularios con IA ya está lista.",
-    textTitle: "Formularios con IA — tu cuenta está lista",
+    preheaderCredentials: "Tu cuenta de Gestión de formularios ya está lista.",
+    textTitle: "Gestión de formularios — tu cuenta está lista",
   },
   en: {
-    subjectActivation: "Activate your Formularios con IA account",
-    subjectCredentials: "Your Formularios con IA account",
-    eyebrow: "Formularios con IA",
+    subjectActivation: "Activate your Gestión de formularios account",
+    subjectCredentials: "Your Gestión de formularios account",
+    eyebrow: "Gestión de formularios",
     title: "Your account is ready",
     greeting: "Hi,",
     lApertura: "Welcome",
@@ -266,7 +266,7 @@ const COPY = {
     lDetalles: "Access details",
     lSeguridad: "Security note",
     apertura:
-      "Welcome to Formularios con IA, the platform that lets your organization create, manage and analyze forms with the support of artificial intelligence.",
+      "Welcome to Gestión de formularios, the platform that lets your organization create, manage and analyze forms with the support of artificial intelligence.",
     contexto: (entityName, roleText) =>
       `An account has been created for you${
         roleText ? ` with the ${roleText} role` : ""
@@ -293,8 +293,8 @@ const COPY = {
     footerCredentials:
       "Keep these details safe and do not share them. If you did not expect this email, contact your panel administrator.",
     preheaderActivation: "Set your password to activate your account.",
-    preheaderCredentials: "Your Formularios con IA account is ready.",
-    textTitle: "Formularios con IA — your account is ready",
+    preheaderCredentials: "Your Gestión de formularios account is ready.",
+    textTitle: "Gestión de formularios — your account is ready",
   },
 };
 
@@ -313,7 +313,7 @@ export function welcomeEmail({
   language = "es",
   mode = "activation",
   logoUrl,
-  appName = "Formularios con IA",
+  appName = "Gestión de formularios",
   name,
   entityName,
   role,
@@ -465,7 +465,7 @@ export function resetEmail({ language = "es", code, ttlMinutes = 60, logoUrl }) 
             "If you did not request this email, ignore it: your password did not change.",
           subject: "Your recovery code",
           preheader: "Use this code to reset your password.",
-          textTitle: "Formularios con IA — password recovery",
+          textTitle: "Gestión de formularios — password recovery",
         }
       : {
           title: "Tu código de recuperación",
@@ -475,7 +475,7 @@ export function resetEmail({ language = "es", code, ttlMinutes = 60, logoUrl }) 
           footer: "Si no pediste este correo, ignóralo: tu contraseña no cambió.",
           subject: `Tu código de recuperación: ${code}`,
           preheader: "Usa este código para restablecer tu contraseña.",
-          textTitle: "Formularios con IA — recuperación de contraseña",
+          textTitle: "Gestión de formularios — recuperación de contraseña",
         };
 
   const body = `
@@ -491,9 +491,9 @@ export function resetEmail({ language = "es", code, ttlMinutes = 60, logoUrl }) 
   const html = layout({
     language: lang,
     logoUrl,
-    appName: "Formularios con IA",
+    appName: "Gestión de formularios",
     title: copy.title,
-    eyebrow: "Formularios con IA",
+    eyebrow: "Gestión de formularios",
     preheader: copy.preheader,
     intro: copy.intro,
     body,

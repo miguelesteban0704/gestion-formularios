@@ -19,7 +19,7 @@ import { useOfflineGuard } from "../lib/connectivity.js";
 
 /**
  * Portal oculto del super_admin: URL fija, el nombre del sitio en español
- * ("Formularios con IA") + la marca `loginadmin`. No se enlaza desde ningún
+ * ("Gestión de formularios") + la marca `loginadmin`. No se enlaza desde ningún
  * sitio; el backend valida el slug y un fallo cae al 404 como cualquier
  * página que no existe.
  *
@@ -92,7 +92,7 @@ export default function LocalLogin() {
     let cancelado = false;
     setChecking(true);
 
-    /* El portal del super_admin es FIJO. El login va a /formularios-con-ia-loginadmin,
+    /* El portal del super_admin es FIJO. El login va a /gestion-de-formularios-loginadmin,
      * nunca a una URL dinámica generada por azar. La página LocalLogin ya no
      * redirige; solo verifica y muestra el formulario. */
     accessApi

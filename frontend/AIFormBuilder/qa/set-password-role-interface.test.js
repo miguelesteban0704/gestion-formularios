@@ -27,7 +27,7 @@ test("con ?token= la pestaña también es «Establecer contraseña» en la puert
     "CubaGob - accessSetPasswordTitle",
   );
   assert.equal(
-    resolveDocumentTitle({ pathname: "/formularios-con-ia-loginadmin", search: "?token=abc123", t }),
+    resolveDocumentTitle({ pathname: "/gestion-de-formularios-loginadmin", search: "?token=abc123", t }),
     "CubaGob - accessSetPasswordTitle",
   );
   // Sin token, los títulos de siempre.
@@ -36,7 +36,7 @@ test("con ?token= la pestaña también es «Establecer contraseña» en la puert
     "CubaGob - accessLogin",
   );
   assert.equal(
-    resolveDocumentTitle({ pathname: "/formularios-con-ia-loginadmin", t }),
+    resolveDocumentTitle({ pathname: "/gestion-de-formularios-loginadmin", t }),
     "CubaGob - authenticate",
   );
 });

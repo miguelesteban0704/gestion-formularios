@@ -147,7 +147,7 @@ cuentas legacy sin rol siguen entrando por el portal, como antes).
 - `/a/:slug` → `AccessLogin` (contexto entidad/rol + login local; el login va
   atado a la puerta: solo entra la cuenta cuyo rol y entidad coinciden con su
   URL de acceso).
-- Portal oculto del super_admin: `/formularios-con-ia-loginadmin` (URL fija:
+- Portal oculto del super_admin: `/gestion-de-formularios-loginadmin` (URL fija:
   nombre del sitio en español + marca `loginadmin`). No se enlaza desde
   ningún sitio; un slug inválido cae al 404. Al iniciar sesión por él solo
   admite el rol `super_admin` (y las cuentas legacy sin rol): un gestor de

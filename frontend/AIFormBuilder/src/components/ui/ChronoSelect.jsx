@@ -105,7 +105,18 @@ export function ChronoSelect({
 
   // La chispa vuelve hacia el campo previo, lo ilumina y lo abre
   const guide = () => {
-    const target = requires?.id && document.getElementById(requires.id);
+    // El destino puede no estar aún en el DOM (p. ej. campo condicionado o
+    // render diferido), así que se reintenta un par de frames antes de rendirse.
+    const findTarget = () => {
+      if (requires?.id) {
+        const direct = document.getElementById(requires.id);
+        if (direct) return direct;
+      }
+      // Respaldo: el primer botón cuyo id empiece por `form-province-`
+      // (el mismo prefijo que usa FieldRenderer para la Provincia).
+      return document.querySelector('button[id^="form-province-"]');
+    };
+    const target = findTarget();
     if (!target) return;
     guided.current = true;
     setCalling(true);
@@ -116,7 +127,9 @@ export function ChronoSelect({
     guideTimer.current = setTimeout(() => {
       setCalling(false);
       delete target.dataset.beacon;
-      if (target.getAttribute("aria-expanded") === "false") target.click();
+      // Abrir el select de la Provincia si no está ya abierto: el clic
+      // sintético dispara el `onClick` de React y despliega el menú.
+      if (target.getAttribute("aria-expanded") !== "true") target.click();
     }, 650);
   };
 

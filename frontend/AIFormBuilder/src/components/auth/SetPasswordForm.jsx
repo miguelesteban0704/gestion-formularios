@@ -14,7 +14,7 @@ const BTN_PREMIUM =
 /**
  * Formulario de «elige tu contraseña nueva», compartido por las tres pantallas
  * que lo necesitan: la activación del correo (`/activar`), el flujo de
- * recuperación del portal (`/formularios-con-ia-loginadmin`) y el que se abre
+ * recuperación del portal (`/gestion-de-formularios-loginadmin`) y el que se abre
  * desde una puerta (`/a/:slug`).
  *
  * Antes cada pantalla tenía su propia copia del `submit` y del mensaje de éxito;

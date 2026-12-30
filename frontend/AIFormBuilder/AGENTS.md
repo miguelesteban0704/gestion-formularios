@@ -4282,7 +4282,7 @@ preexistentes) · `npm run build` → exit 0 · `npm run qa:brand` → **TODO CO
 
 ## 1. DescripciÃ³n general
 
-Monorepo de un **constructor de formularios con IA**. Dos aplicaciones:
+Monorepo de un **constructor de Gestión de formularios**. Dos aplicaciones:
 
 - **`frontend/AIFormBuilder`** â€” SPA en **React 19 + Vite 8 + Tailwind CSS v4**.
   Es donde vive el 90 % del trabajo. Contiene ademÃ¡s el autÃ©ntico repositorio Git.

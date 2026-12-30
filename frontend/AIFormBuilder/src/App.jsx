@@ -39,10 +39,10 @@ import {
 
 // Heavier routes (builder, charts, public renderer) are code-split.
 const Templates = lazy(() => import("./pages/Templates.jsx"));
-const Builder = lazy(() => import("./pages/Builder.jsx"));
+import Builder from "./pages/Builder.jsx";
 const Responses = lazy(() => import("./pages/Responses.jsx"));
 const Analytics = lazy(() => import("./pages/Analytics.jsx"));
-const PublicForm = lazy(() => import("./pages/PublicForm.jsx"));
+import PublicForm from "./pages/PublicForm.jsx";
 const Trash = lazy(() => import("./pages/Trash.jsx"));
 
 const Insights = lazy(() => import("./pages/Insights.jsx"));
@@ -124,7 +124,7 @@ const PAGINAS = {
   templates: <Lazy><Templates /></Lazy>,
   trash: <Lazy><Trash /></Lazy>,
   design: <Lazy><DesignShowcase /></Lazy>,
-  builder: <Lazy><Builder /></Lazy>,
+  builder: <Builder />,
   usuarios: <Lazy><UsersPage /></Lazy>,
   entidades: <Lazy><AdminEntities /></Lazy>,
   urls: <Lazy><AdminUrls /></Lazy>,

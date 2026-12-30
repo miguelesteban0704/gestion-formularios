@@ -108,7 +108,7 @@ solo ejecutó DDL idempotente ya aplicado por la app y fue retirada.
 - Crear un `entity_admin` adicional por entidad: la restricción actual se
   mantiene.
 - Nuevo portal del super_admin: su slug sintético
-  `formularios-con-ia-loginadmin` sigue siendo un caso especial y no entra en la
+  `gestion-de-formularios-loginadmin` sigue siendo un caso especial y no entra en la
   tabla.
 - Registro público `register-by-access`: sigue siendo solo para `entity_admin`
   y conserva su contrato; únicamente deja de esperar un usuario único en el

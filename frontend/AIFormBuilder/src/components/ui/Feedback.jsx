@@ -37,8 +37,8 @@ export function PageLoader({ label, done = false, minDisplayMs = 1500 }) {
     const timer = setTimeout(() => setCanHide(true), minDisplayMs);
     return () => clearTimeout(timer);
   }, [minDisplayMs]);
-  const elapsed = Date.now() - mountedAt;
   if (done && canHide) return null;
+  const elapsed = Date.now() - mountedAt;
   return (
     <div className="pl-root" role="status" aria-live="polite" aria-busy="true">
       <div className="pl-stage" aria-hidden="true">

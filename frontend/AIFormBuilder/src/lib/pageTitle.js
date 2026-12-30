@@ -59,7 +59,7 @@ export function resolveDocumentTitle({ pathname, search = "", t, authPhase = nul
     return conMarca("accessSetPasswordTitle");
   }
 
-  // Portal de acceso local (`/formularios-con-ia-loginadmin`, la URL fija del
+  // Portal de acceso local (`/gestion-de-formularios-loginadmin`, la URL fija del
   // super_admin): es el login de super, entidad y gestores, así que se rotula
   // como autenticación y no cae al 404.
   if (pathname === SUPER_ADMIN_LOGIN_PATH) return conMarca("authenticate");
