@@ -212,3 +212,53 @@ test("AuditChangesTable nunca pinta [object Object] y sin diffs muestra estado v
   assert.ok(!equalChanges.includes("<table"), "rows vacío no pinta tabla sin cuerpo");
   assert.ok(equalChanges.includes("adt-diff-empty"));
 });
+
+test("form.logo.delete y form.image.update son modificaciones; borrados y duplicados no", () => {
+  for (const action of ["form.logo.delete", "form.image.update", "form.logo.update"]) {
+    assert.equal(isAuditModification(action), true, action);
+  }
+  for (const action of ["form.delete", "user.delete", "entity.delete", "access_url.delete", "form.duplicate", "form.create"]) {
+    assert.equal(isAuditModification(action), false, action);
+  }
+});
+
+test("logo e imagen muestran la versión cuando cambia ?v= y «—» cuando se quita el logo", async (t) => {
+  const env = await loadModules();
+  t.after(() => env.close());
+
+  const replaced = env.render({
+    action: "form.logo.update",
+    details: {
+      changes: {
+        before: { logo: "/form-logos/f-1.png?v=100" },
+        after: { logo: "/form-logos/f-1.png?v=200" },
+      },
+    },
+  }, "es");
+  assert.ok(replaced.includes("<th scope=\"row\">Logotipo</th>"));
+  assert.ok(replaced.includes("/form-logos/f-1.png · v100"), "antes muestra la versión previa");
+  assert.ok(replaced.includes("/form-logos/f-1.png · v200"), "después muestra la versión nueva");
+  assert.ok(replaced.includes('title="/form-logos/f-1.png?v=100"'), "la URL completa queda en title");
+
+  const imageEn = env.render({
+    action: "form.image.update",
+    details: {
+      changes: {
+        before: { image: "/form-images/f-1/q1.png?v=10" },
+        after: { image: "/form-images/f-1/q1.png?v=20" },
+      },
+    },
+  }, "en");
+  assert.ok(imageEn.includes('<th scope="row">Block image</th>'));
+  assert.ok(imageEn.includes("/form-images/f-1/q1.png · v10") && imageEn.includes("/form-images/f-1/q1.png · v20"));
+
+  const removedLog = {
+    action: "form.logo.delete",
+    details: { changes: { before: { logo: "/form-logos/f-1.png?v=100" }, after: {} } },
+  };
+  const removedChanges = getAuditChanges(removedLog);
+  assert.equal(removedChanges.rows.length, 1, "after.logo ausente sigue siendo una fila de cambio real");
+  const removed = env.render(removedLog, "es");
+  assert.ok(removed.startsWith('<div class="adt-diff"><table class="adt-diff-table">'));
+  assert.ok(removed.includes('<td class="adt-diff-after"><span class="adt-nil">—</span></td>'), "logo quitado se ve como —");
+});

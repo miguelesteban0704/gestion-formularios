@@ -281,7 +281,7 @@ export function formatDetail(log, rt) {
 // 6. Tipo de cambio y antes/después del modal de detalle
 // ─────────────────────────────────────────────────────────────────────────────────────
 const AUDIT_CREATION_RE = /^(user|entity|category|form|access_url)\.create(?:_from_template)?$/;
-const AUDIT_MODIFICATION_RE = /\.(update|toggle|regenerate|publish|visibility\.changed)$/;
+const AUDIT_MODIFICATION_RE = /\.(update|toggle|regenerate|publish|visibility\.changed|logo\.delete)$/;
 
 /** Acción que creó un elemento nuevo (el alta en administración). */
 export function isAuditCreation(action) {

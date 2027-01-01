@@ -437,7 +437,10 @@ export async function clearFormLogo(formId, actorOrId, options = {}) {
   const actor = asActor(actorOrId);
   const updated = await withTransaction(async (client) => {
     const cleared = await formRepo.updateFormLogo(formId, "", actor._id, client);
-    await auditFormMutation(client, actor, "form.logo.delete", cleared, {}, options);
+    const changes = auditChangesFor("form", form, cleared);
+    await auditFormMutation(client, actor, "form.logo.delete", cleared, {
+      ...(changes ? { changes } : {}),
+    }, options);
     return cleared;
   });
   await removeLogoFileAfterCommit(localLogoPath(formId, previous));

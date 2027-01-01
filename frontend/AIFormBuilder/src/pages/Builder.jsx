@@ -57,6 +57,7 @@ import { useAuth } from "../hooks/useAuth.js";
 import { canSeeStatsPage, isCreator, isGuest } from "../lib/roles.js";
 import { analyticsPath, builderPath, formsPath, homePath, responsesPath, siteBuilderPath } from "../lib/routes.js";
 import { resolveFormTitle } from "../lib/formTitle.js";
+import { linkedSeoDescriptionPatch, linkedSeoTitlePatch } from "../lib/formSeoSync.js";
 import { isCancelableNewBuilderForm } from "../lib/builderCancel.js";
 import { createBuilderFormOnce } from "../lib/builderFormCreation.js";
 
@@ -520,7 +521,7 @@ export default function Builder() {
         <input
           value={displayTitle}
           onChange={(e) => {
-            setForm((prev) => ({ ...prev, title: e.target.value }));
+            setForm((prev) => ({ ...prev, ...linkedSeoTitlePatch(prev, e.target.value) }));
             markDirty();
           }}
           title={displayTitle}
@@ -665,7 +666,7 @@ export default function Builder() {
                         ref={refTitulo}
                         value={displayTitle}
                         rows={1}
-                        onChange={(e) => { setForm((p) => ({ ...p, title: e.target.value })); markDirty(); }}
+                        onChange={(e) => { setForm((p) => ({ ...p, ...linkedSeoTitlePatch(p, e.target.value) })); markDirty(); }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -680,7 +681,7 @@ export default function Builder() {
                         ref={refDescripcion}
                         value={form.description}
                         rows={1}
-                        onChange={(e) => { setForm((p) => ({ ...p, description: e.target.value })); markDirty(); }}
+                        onChange={(e) => { setForm((p) => ({ ...p, ...linkedSeoDescriptionPatch(p, e.target.value) })); markDirty(); }}
                         placeholder={t("descriptionOptional")}
                         className="mt-1.5 block w-full resize-none overflow-hidden bg-transparent text-sm font-medium text-slate-500 outline-none placeholder:text-slate-400 dark:text-slate-400 dark:placeholder:text-slate-500"
                       />

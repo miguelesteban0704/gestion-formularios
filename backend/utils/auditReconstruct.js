@@ -11,7 +11,7 @@
 
 import { AUDIT_CHANGE_KEYS, buildAuditChanges } from "./auditChanges.js";
 
-const MODIFICATION_RE = /\.(update|toggle|regenerate|publish|visibility\.changed)$/;
+const MODIFICATION_RE = /\.(update|toggle|regenerate|publish|visibility\.changed|logo\.delete)$/;
 
 const isBlank = (v) =>
   v === undefined || v === null || (typeof v === "string" && !v.trim());
@@ -55,8 +55,12 @@ const DETAIL_ALIASES = {
     // `formTitle` se guardó en su momento con el título de aquel registro;
     // la reconstrucción corre ANTES de `enrichLogDetails` (valores actuales).
     title: ["title", "formTitle"],
+    description: ["description"],
     status: ["status"],
     visibility: ["visibility"],
+    isFavorite: ["isFavorite", "is_favorite"],
+    isArchived: ["isArchived", "is_archived"],
+    questionsCount: ["questionsCount"],
   },
 };
 
@@ -73,6 +77,41 @@ function stateFromDetails(entityType, details = {}) {
     }
   }
   return out;
+}
+
+/**
+ * Estado conocido de un elemento DESPUÉS de una entrada del historial (o en el
+ * registro actual), solo con claves cuyo valor real consta en el registro.
+ */
+function stateFromEntry(entityType, entry) {
+  const details = entry?.details || {};
+  const action = String(entry?.action || "");
+  const state = stateFromDetails(entityType, details);
+
+  // `form.visibility.changed` guarda el valor nuevo en `to` (no en `visibility`).
+  if (entityType === "form" && action === "form.visibility.changed" && !isBlank(details.to)) {
+    state.visibility = details.to;
+  }
+  // Los `form.publish` antiguos guardaban `status` ANTES de publicar junto a
+  // `published` (objetivo real): el estado posterior exacto es published/draft.
+  if (entityType === "form" && action === "form.publish" && typeof details.published === "boolean") {
+    state.status = details.published ? "published" : "draft";
+  }
+
+  // Si la entrada trae `changes`, su post-estado exacto son las claves de
+  // `after` y las de `before` que ya no están en `after` (quedaron vacías, p. ej.
+  // un logo o una descripción borrados: `buildAuditChanges` omite los vacíos).
+  const ch = details.changes;
+  if (ch && typeof ch === "object") {
+    const keys = AUDIT_CHANGE_KEYS[entityType] || [];
+    const before = ch.before && typeof ch.before === "object" ? ch.before : {};
+    const after = ch.after && typeof ch.after === "object" ? ch.after : {};
+    for (const k of keys) {
+      if (k in after && !isBlank(after[k])) state[k] = after[k];
+      else if (k in before || k in after) state[k] = "";
+    }
+  }
+  return state;
 }
 
 /**
@@ -112,13 +151,14 @@ export function reconstructAuditChanges(log, historyAsc = []) {
   // Del más antiguo al más reciente: el último valor conocido gana por clave.
   const beforeState = {};
   for (const entry of prior) {
-    Object.assign(beforeState, stateFromDetails(log.entityType, entry?.details));
+    Object.assign(beforeState, stateFromEntry(log.entityType, entry));
   }
-  const afterState = stateFromDetails(log.entityType, details);
+  const afterState = stateFromEntry(log.entityType, log);
   // Solo claves que ESTE registro guardó realmente en sus detalles y cuyo valor
-  // previo conocemos. Si un `user.update` antiguo solo guardó `role`, no sabemos
-  // si name/email cambiaron: pintarlos con «—» inventaría un borrado falso.
-  const relevant = keys.filter((k) => !isBlank(beforeState[k]) && k in afterState);
+  // previo conocemos (incluido un "" conocido de un cambio anterior). Si un
+  // `user.update` antiguo solo guardó `role`, no sabemos si name/email cambiaron:
+  // pintarlos con «—» inventaría un borrado falso.
+  const relevant = keys.filter((k) => k in beforeState && k in afterState);
   return buildAuditChanges(beforeState, afterState, relevant);
 }
 

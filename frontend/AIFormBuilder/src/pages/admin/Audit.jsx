@@ -535,9 +535,12 @@ function FieldValue({ value, isEs, path = "", action = "", rt }) {
     ((path === "logo" && s.startsWith("/form-logos/")) ||
       (path === "image" && s.startsWith("/form-images/")))
   ) {
+    const [cleanPath, query = ""] = s.split("?");
+    const version = new URLSearchParams(query).get("v");
     return (
       <span className="adt-mono" title={s}>
-        {s.split("?")[0]}
+        {cleanPath}
+        {version ? ` · v${version}` : ""}
       </span>
     );
   }

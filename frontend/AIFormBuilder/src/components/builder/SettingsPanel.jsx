@@ -13,6 +13,12 @@ import { checkOnAccent } from "../../lib/accent.js";
 import { aiApi, formApi } from "../../services/index.js";
 import { useLanguage } from "../../contexts/LanguageContext.jsx";
 import { resolveFormTitle } from "../../lib/formTitle.js";
+import {
+  linkedSeoDescriptionPatch,
+  linkedSeoDescriptionValue,
+  linkedSeoTitlePatch,
+  linkedSeoTitleValue,
+} from "../../lib/formSeoSync.js";
 
 // La misma paleta del sitio (lib/accent.js): el color del formulario se elige
 // del mismo sitio que el color de la cuenta.
@@ -285,13 +291,23 @@ export function SettingsPanel({ form, onChange, canManageVisibility = false, onV
         </div>
       </Section>
 
-      {/* SEO */}
+      {/* SEO — espejo del título y la descripción del formulario: escribir aquí
+          actualiza al instante la cabecera y el lienzo (y al revés). */}
       <Section title={t("seo")} icon={Search}>
         <Label>{t("seoTitle")}</Label>
-        <Input value={form.settings.seoTitle} placeholder={titlePlaceholder} onChange={(e) => setSettings({ seoTitle: e.target.value })} />
+        <Input
+          value={linkedSeoTitleValue(form)}
+          placeholder={titlePlaceholder}
+          onChange={(e) => onChange(linkedSeoTitlePatch(form, e.target.value))}
+        />
         <div className="sp-sub-inner">
           <Label>{t("seoDescription")}</Label>
-          <Textarea rows={2} value={form.settings.seoDescription} onChange={(e) => setSettings({ seoDescription: e.target.value })} />
+          <Textarea
+            rows={2}
+            value={linkedSeoDescriptionValue(form)}
+            placeholder={t("descriptionOptional")}
+            onChange={(e) => onChange(linkedSeoDescriptionPatch(form, e.target.value))}
+          />
         </div>
       </Section>
 
