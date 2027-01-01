@@ -453,6 +453,7 @@ function DETAIL_FIELD_LABELS(L) {
     description: L("Descripción", "Description"),
     questionsCount: L("Número de preguntas", "Questions count"),
     logo: L("Logotipo", "Logo"),
+    image: L("Imagen del bloque", "Block image"),
     keys: L("Claves modificadas", "Changed keys"),
     reason: L("Motivo", "Reason"),
     evicted: L("Sesiones cerradas", "Closed sessions"),
@@ -530,7 +531,10 @@ function FieldValue({ value, isEs, path = "", action = "", rt }) {
   if (path === "category" && ENTITY_CATEGORY_LABEL_KEYS[s] && rt) {
     return <>{rt(ENTITY_CATEGORY_LABEL_KEYS[s])}</>;
   }
-  if (path === "logo" && s.startsWith("/form-logos/")) {
+  if (
+    ((path === "logo" && s.startsWith("/form-logos/")) ||
+      (path === "image" && s.startsWith("/form-images/")))
+  ) {
     return (
       <span className="adt-mono" title={s}>
         {s.split("?")[0]}
@@ -567,13 +571,26 @@ function FieldValue({ value, isEs, path = "", action = "", rt }) {
  * para poder renderizarlo de forma aislada y en pruebas SSR. Sin diferencias
  * registradas muestra un mensaje localizado en vez de una tabla vacía.
  */
+const AUDIT_TABLE_FALLBACK_TEXT = {
+  auditDetailChangedField: ["Campo", "Field"],
+  auditDetailBefore: ["Antes", "Before"],
+  auditDetailAfter: ["Después", "After"],
+  auditDetailNoChanges: [
+    "No se registraron diferencias de antes y después para esta modificación.",
+    "No before/after differences were recorded for this modification.",
+  ],
+};
+
 export function AuditChangesTable({
   changes,
   action = "",
   isEs = true,
   L = (es, en) => (isEs ? es : en),
   rt = null,
-  t = (key) => key,
+  t = (key) => {
+    const hit = AUDIT_TABLE_FALLBACK_TEXT[key];
+    return hit ? L(hit[0], hit[1]) : key;
+  },
 }) {
   const rows = Array.isArray(changes?.rows) ? changes.rows : [];
   if (!rows.length) {

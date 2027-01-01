@@ -26,6 +26,7 @@ export const AUDIT_CHANGE_KEYS = {
     "entityId",
     "questionsCount",
     "logo",
+    "image",
   ],
 };
 

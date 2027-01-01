@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { ApiError } from "../utils/ApiError.js";
 import { asActor, canWriteForm } from "../utils/formAccess.js";
 import { formSnapshot } from "../utils/auditTarget.js";
+import { auditChangesFor } from "../utils/auditChanges.js";
 import { auditNow } from "../middleware/rbac.js";
 import * as formRepo from "../repositories/form.repo.js";
 import { withTransaction } from "../config/db.js";
@@ -101,6 +102,7 @@ export async function setFormImage(formId, actorOrId, { buffer, mimetype, questi
         { questions, updatedBy: actor._id },
         client,
       );
+      const changes = auditChangesFor("form", { image: target.content }, { image: content });
       await auditNow(
         { user: actor, headers: {} },
         "form.image.update",
@@ -108,6 +110,7 @@ export async function setFormImage(formId, actorOrId, { buffer, mimetype, questi
           entityType: "form",
           entityId: form._id,
           ...formSnapshot(form),
+          ...(changes ? { changes } : {}),
         },
         { client, ip: options.ip, userAgent: options.userAgent },
       );

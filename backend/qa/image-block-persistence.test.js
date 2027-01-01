@@ -121,6 +121,10 @@ test("la subida de un bloque de imagen persiste un archivo duradero y sanea la e
     assert.equal((await fs.readFile(path.join(formDir, `${questionId}.png`))).toString(), "PNG durable");
     assert.equal(state.forms[0].questions.find((q) => q.id === questionId).content, content);
     assert.equal(state.auditLogs.at(-1).action, "form.image.update");
+    assert.deepEqual(state.auditLogs.at(-1).details.changes, {
+      before: {},
+      after: { image: content },
+    });
 
     await assert.rejects(
       formImageService.setFormImage(formId, actor, {
