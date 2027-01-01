@@ -177,6 +177,11 @@ test("los tres títulos de la sección de detalles viven en LanguageContext (ES/
     ["auditDetailChangedField", "Campo", "Field"],
     ["auditDetailBefore", "Antes", "Before"],
     ["auditDetailAfter", "Después", "After"],
+    [
+      "auditDetailNoChanges",
+      "No se registraron diferencias de antes y después para esta modificación.",
+      "No before/after differences were recorded for this modification.",
+    ],
   ]) {
     assert.ok(languageContext.includes(`${key}: "${es}"`), `${key} debe existir en español`);
     assert.ok(languageContext.includes(`${key}: "${en}"`), `${key} debe existir en inglés`);
@@ -230,19 +235,36 @@ test("getAuditChanges devuelve solo los campos cambiados y tolera registros anti
   assert.match(detail.raw, /"changes"/);
 });
 
-test("el modal pinta la tabla antes/después en modificaciones y oculta el diff crudo", () => {
-  assert.match(auditPage, /hasBeforeAfter \? \(/);
-  assert.match(auditPage, /changes\.rows\.map/);
+test("el modal monta la tabla real <table> en TODA modificación y <dl> solo fuera de ellas", () => {
+  assert.match(auditPage, /modified \? \(/);
+  assert.ok(!auditPage.includes("hasBeforeAfter"), "la tabla ya no depende de que el registro traiga changes");
+  assert.match(auditPage, /<AuditChangesTable/);
+  assert.match(auditPage, /export function AuditChangesTable/);
+  assert.match(auditPage, /<table className="adt-diff-table">/);
+  assert.match(auditPage, /<thead>/);
+  assert.match(auditPage, /<tbody>/);
+  assert.match(auditPage, /scope="col"/);
+  assert.match(auditPage, /scope="row"/);
   assert.match(auditPage, /adt-diff-before/);
   assert.match(auditPage, /adt-diff-after/);
+  assert.match(auditPage, /t\("auditDetailChangedField"\)/);
   assert.match(auditPage, /t\("auditDetailBefore"\)/);
   assert.match(auditPage, /t\("auditDetailAfter"\)/);
+  assert.match(auditPage, /t\("auditDetailNoChanges"\)/);
   assert.match(auditPage, /f\.path === "changes" \|\| f\.path\.startsWith\("changes\."\)/);
   // Los valores del diff pasan por el mismo formateador humano (roles, booleanos, UUID…).
-  assert.match(auditPage, /detailFieldLabel\(row\.key, L, safeLog\.action\)/);
+  assert.match(auditPage, /detailFieldLabel\(row\.key, L, action\)/);
   assert.match(auditPage, /<FieldValue value=\{row\.before\}/);
   assert.match(auditPage, /<FieldValue value=\{row\.after\}/);
-  // Etiqueta del campo de visibilidad y sin duplicar los pares antiguos.
   assert.match(auditPage, /visibility: L\("Visibilidad", "Visibility"\)/);
-  assert.match(auditPage, /hasBeforeAfter && \(f\.path === "from"/);
+  // La tabla no usa <dl> ni oculta la cabecera en móvil.
+  const tableComponent = auditPage.slice(
+    auditPage.indexOf("export function AuditChangesTable"),
+    auditPage.indexOf("function CopyBtn"),
+  );
+  assert.ok(!tableComponent.includes("<dl"), "AuditChangesTable no renderiza una lista <dl>");
+  assert.ok(!auditPage.includes("adt-diff-head{display:none}"), "el thead no se oculta en móvil");
+  assert.ok(!auditPage.includes("adt-diff-tag"), "ya no hay etiquetas sueltas por tarjeta móvil");
+  // Creaciones y acciones no modificativas conservan su lista clave/valor.
+  assert.ok(auditPage.includes('<dl className="adt-kv">'), "el <dl> sigue disponible para !modified");
 });

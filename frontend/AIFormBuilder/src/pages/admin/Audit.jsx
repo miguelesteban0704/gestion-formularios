@@ -264,18 +264,20 @@ const DETAIL_MODAL_CSS = `
 .adt-bool::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--color-success);box-shadow:0 0 6px color-mix(in srgb,var(--color-success) 70%,transparent)}
 .adt-bool[data-v="false"]::before{background:var(--fg-muted);box-shadow:none}
 
-/* Antes / después de una modificación */
-.adt-diff{border-radius:14px;border:1px solid color-mix(in srgb,var(--border) 85%,transparent);overflow:hidden}
-.adt-diff-head,.adt-diff-row{display:grid;grid-template-columns:minmax(6.5rem,11rem) minmax(0,1fr) minmax(0,1fr);gap:.35rem 1rem;padding:.6rem .8rem}
-.adt-diff-head{font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted);background:color-mix(in srgb,var(--fg) 4%,transparent);border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
-.adt-diff-list{margin:0}
-.adt-diff-row{border-top:1px solid color-mix(in srgb,var(--border) 70%,transparent);font-size:.85rem;line-height:1.5}
-.adt-diff-row:first-child{border-top:0}
-.adt-diff-row dt{padding-top:.1rem;font-family:var(--font-mono);font-size:.72rem;color:var(--fg-muted);overflow-wrap:anywhere}
-.adt-diff-row dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
+/* Antes / después de una modificación: tabla real accesible con scroll horizontal */
+.adt-diff{overflow-x:auto;border-radius:14px;border:1px solid color-mix(in srgb,var(--border) 85%,transparent)}
+.adt-diff-table{width:100%;min-width:30rem;border-collapse:separate;border-spacing:0;font-size:.85rem;line-height:1.5;text-align:left}
+.adt-diff-table thead th{padding:.6rem .8rem;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted);background:color-mix(in srgb,var(--fg) 4%,transparent);border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent);text-align:left;white-space:nowrap}
+.adt-diff-table thead th:first-child,.adt-diff-table tbody th{width:min(32%,13rem)}
+.adt-diff-table tbody th,.adt-diff-table tbody td{padding:.6rem .8rem;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.adt-diff-table tbody th{font-family:var(--font-mono);font-size:.72rem;font-weight:400;color:var(--fg-muted)}
+.adt-diff-table tbody td{color:var(--fg)}
+.adt-diff-table tbody tr+tr th,.adt-diff-table tbody tr+tr td{border-top:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+.adt-diff-table tbody tr{transition:background-color .2s ease}
+.adt-diff-table tbody tr:hover{background:color-mix(in srgb,var(--fg) 3%,transparent)}
 .adt-diff-before{color:var(--fg-muted)}
 .adt-diff-after{font-weight:600}
-.adt-diff-tag{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.adt-diff-empty{margin:0;padding:.85rem .95rem;border-radius:14px;border:1px dashed color-mix(in srgb,var(--border) 90%,transparent);font-size:.83rem;line-height:1.5;color:var(--fg-muted)}
 
 /* JSON */
 .adt-tabs{display:inline-flex;padding:3px;border-radius:12px;border:1px solid var(--border);background:color-mix(in srgb,var(--fg) 4%,transparent)}
@@ -314,7 +316,8 @@ const DETAIL_MODAL_CSS = `
 
 .adt-close:focus-visible,.adt-copy:focus-visible,.adt-tab:focus-visible,.adt-more:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .adt-body::-webkit-scrollbar{width:6px}
-.adt-body::-webkit-scrollbar-thumb,.adt-json::-webkit-scrollbar-thumb{background:#001ADB;border-radius:3px}
+.adt-diff::-webkit-scrollbar{height:6px}
+.adt-body::-webkit-scrollbar-thumb,.adt-json::-webkit-scrollbar-thumb,.adt-diff::-webkit-scrollbar-thumb{background:#001ADB;border-radius:3px}
 
 @keyframes adt-fade{from{opacity:0}}
 @keyframes adt-in{from{opacity:0;transform:translateY(16px) scale(var(--motion-enter-scale,.96))}}
@@ -337,9 +340,7 @@ const DETAIL_MODAL_CSS = `
   .adt-foot{padding-inline:1.1rem}
   .adt-hint{display:none}
   .adt-kv-row{grid-template-columns:minmax(0,1fr)}
-  .adt-diff-head{display:none}
-  .adt-diff-row{grid-template-columns:minmax(0,1fr);gap:.3rem}
-  .adt-diff-tag{position:static;width:auto;height:auto;margin:0 0 0 .35rem;clip:auto;overflow:visible;display:inline-block;font-size:.72rem;font-weight:600;color:var(--fg-muted)}
+  .adt-diff-table{min-width:25rem}
   .adt-medal{width:3.5rem;height:3.5rem}
 }
 `;
@@ -447,6 +448,11 @@ function DETAIL_FIELD_LABELS(L) {
     from: L("Antes", "Before"),
     to: L("Después", "After"),
     visibility: L("Visibilidad", "Visibility"),
+    status: L("Estado", "Status"),
+    published: L("Publicado", "Published"),
+    description: L("Descripción", "Description"),
+    questionsCount: L("Número de preguntas", "Questions count"),
+    logo: L("Logotipo", "Logo"),
     keys: L("Claves modificadas", "Changed keys"),
     reason: L("Motivo", "Reason"),
     evicted: L("Sesiones cerradas", "Closed sessions"),
@@ -481,6 +487,13 @@ const REASON_LABELS = {
   disabled: ["Correo no configurado", "Mail not configured"],
   mail_not_configured: ["Correo no configurado", "Mail not configured"],
 };
+const ENTITY_CATEGORY_LABEL_KEYS = {
+  organos_estatales: "entityCategoryStateBodies",
+  oace: "entityCategoryOaceMinistries",
+  financieras: "entityCategoryFinancial",
+  rectoras: "entityCategoryGoverning",
+  locales: "entityCategoryPeoplesPower",
+};
 
 function humanCodedValue(map, value, isEs) {
   const hit = map[String(value)];
@@ -497,14 +510,32 @@ function FieldValue({ value, isEs, path = "", action = "", rt }) {
     );
   }
   if (typeof value === "number") return <span className="adt-mono">{value}</span>;
+  // Defensa: ningún objeto/array llega a pintarse como «[object Object]».
+  if (typeof value === "object") {
+    return <span className="adt-mono">{JSON.stringify(value)}</span>;
+  }
   const s = String(value);
   // Códigos técnicos → palabra entendible sin abrir el JSON.
   if ((path === "role" || path === "userRole") && rt) {
     return <>{formatRole(s, rt)}</>;
   }
-  if ((path === "from" || path === "to") && String(action).includes("visibility")) {
+  if (path === "visibility" || ((path === "from" || path === "to") && String(action).includes("visibility"))) {
     const label = humanCodedValue(VISIBILITY_LABELS, s, isEs);
     if (label) return <>{label}</>;
+  }
+  if (path === "status") {
+    if (s === "draft") return <>{rt ? rt("statusDraft") : isEs ? "Borrador" : "Draft"}</>;
+    if (s === "published") return <>{rt ? rt("statusPublished") : isEs ? "Publicado" : "Published"}</>;
+  }
+  if (path === "category" && ENTITY_CATEGORY_LABEL_KEYS[s] && rt) {
+    return <>{rt(ENTITY_CATEGORY_LABEL_KEYS[s])}</>;
+  }
+  if (path === "logo" && s.startsWith("/form-logos/")) {
+    return (
+      <span className="adt-mono" title={s}>
+        {s.split("?")[0]}
+      </span>
+    );
   }
   if (path === "creationSource") {
     const label = humanCodedValue(SOURCE_LABELS, s, isEs);
@@ -528,6 +559,52 @@ function FieldValue({ value, isEs, path = "", action = "", rt }) {
     );
   }
   return <>{s}</>;
+}
+
+/**
+ * Tabla real «Campo / Antes / Después» de una modificación (formulario,
+ * usuario, entidad, URL de acceso, categoría…). Componente puro (sin hooks)
+ * para poder renderizarlo de forma aislada y en pruebas SSR. Sin diferencias
+ * registradas muestra un mensaje localizado en vez de una tabla vacía.
+ */
+export function AuditChangesTable({
+  changes,
+  action = "",
+  isEs = true,
+  L = (es, en) => (isEs ? es : en),
+  rt = null,
+  t = (key) => key,
+}) {
+  const rows = Array.isArray(changes?.rows) ? changes.rows : [];
+  if (!rows.length) {
+    return <p className="adt-diff-empty">{t("auditDetailNoChanges")}</p>;
+  }
+  return (
+    <div className="adt-diff">
+      <table className="adt-diff-table">
+        <thead>
+          <tr>
+            <th scope="col">{t("auditDetailChangedField")}</th>
+            <th scope="col">{t("auditDetailBefore")}</th>
+            <th scope="col">{t("auditDetailAfter")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row">{detailFieldLabel(row.key, L, action)}</th>
+              <td className="adt-diff-before">
+                <FieldValue value={row.before} isEs={isEs} path={row.key} action={action} rt={rt} />
+              </td>
+              <td className="adt-diff-after">
+                <FieldValue value={row.after} isEs={isEs} path={row.key} action={action} rt={rt} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function CopyBtn({ done, onClick, label }) {
@@ -622,12 +699,11 @@ function AuditDetailModal({ log, onClose, rt }) {
     }
   }, [raw]);
   const fields = useMemo(() => flattenDetails(details), [details]);
-  // Antes/después guardado por el backend en las modificaciones; cuando existe,
-  // sustituye al volcado plano de campos (que ya no se muestra dos veces).
+  // Antes/después de las modificaciones: la sección monta siempre la tabla
+  // real (o su estado localizado sin diffs) y nunca duplica el volcado plano.
   const changes = useMemo(() => getAuditChanges(safeLog), [safeLog]);
   const modified = isAuditModification(safeLog.action);
   const isCreation = isAuditCreation(safeLog.action);
-  const hasBeforeAfter = modified && !!changes;
   const detailTitle = t(
     modified
       ? "auditDetailModifiedTitle"
@@ -650,8 +726,6 @@ function AuditDetailModal({ log, onClose, rt }) {
     () =>
       fields.filter((f) => {
         if (f.path === "changes" || f.path.startsWith("changes.")) return false;
-        // Si la tabla antes/después ya los pinta, no repetir pares antiguos.
-        if (hasBeforeAfter && (f.path === "from" || f.path === "to" || f.path === "newAccessUrlSlug")) return false;
         if (f.path === "entityType" || f.path === "entityId") return false;
         if (f.path === "scopeEntityId" && dEntityName) return false;
         if (f.path === "accessUrlId" && (dAccessUrlSlug || dSlug)) return false;
@@ -663,7 +737,7 @@ function AuditDetailModal({ log, onClose, rt }) {
         if (f.path === "code" && dCodeShown) return false;
         return true;
       }),
-    [fields, hasBeforeAfter, dEntityName, dFormTitle, dUserName, dCategoryName, dUserEmail, dAccessUrlSlug, dSlug, dCodeShown],
+    [fields, dEntityName, dFormTitle, dUserName, dCategoryName, dUserEmail, dAccessUrlSlug, dSlug, dCodeShown],
   );
 
   const [jsonView, setJsonView] = useState(raw ? "details" : "record");
@@ -926,36 +1000,22 @@ function AuditDetailModal({ log, onClose, rt }) {
                 </section>
               )}
 
-              {/* Detalles del elemento: antes/después al modificar, campos del nuevo al crear */}
-              {hasBeforeAfter ? (
+              {/* Detalles del elemento: tabla antes/después al modificar, campos del elemento al crear o en el resto */}
+              {modified ? (
                 <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>
                   <h3 className="adt-label">
                     <span className="adt-label-icon"><ArrowLeftRight aria-hidden="true" /></span>
                     {detailTitle}
-                    <span className="adt-label-end adt-mono">{changes.rows.length}</span>
+                    <span className="adt-label-end adt-mono">{changes?.rows.length ?? 0}</span>
                   </h3>
-                  <div className="adt-diff">
-                    <div className="adt-diff-head" aria-hidden="true">
-                      <span>{t("auditDetailChangedField")}</span>
-                      <span>{t("auditDetailBefore")}</span>
-                      <span>{t("auditDetailAfter")}</span>
-                    </div>
-                    <dl className="adt-diff-list">
-                      {changes.rows.map((row) => (
-                        <div className="adt-diff-row" key={row.key}>
-                          <dt>{detailFieldLabel(row.key, L, safeLog.action)}</dt>
-                          <dd className="adt-diff-before">
-                            <span className="adt-diff-tag">{t("auditDetailBefore")}</span>
-                            <FieldValue value={row.before} isEs={isEs} path={row.key} action={safeLog.action} rt={rt} />
-                          </dd>
-                          <dd className="adt-diff-after">
-                            <span className="adt-diff-tag">{t("auditDetailAfter")}</span>
-                            <FieldValue value={row.after} isEs={isEs} path={row.key} action={safeLog.action} rt={rt} />
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
+                  <AuditChangesTable
+                    changes={changes}
+                    action={safeLog.action}
+                    isEs={isEs}
+                    L={L}
+                    rt={rt}
+                    t={t}
+                  />
                 </section>
               ) : displayFields.length > 0 ? (
                 <section className="adt-card adt-card--wide" style={{ "--i": 6 }}>

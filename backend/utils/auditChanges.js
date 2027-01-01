@@ -16,6 +16,17 @@ export const AUDIT_CHANGE_KEYS = {
   entity: ["code", "name", "shortName", "category", "isActive"],
   category: ["code", "name_es", "name_en", "isActive"],
   access_url: ["slug", "role", "entityId", "isActive"],
+  form: [
+    "title",
+    "description",
+    "status",
+    "visibility",
+    "isFavorite",
+    "isArchived",
+    "entityId",
+    "questionsCount",
+    "logo",
+  ],
 };
 
 const isBlank = (v) =>
@@ -31,6 +42,16 @@ function pick(entityType, row, key) {
   // `form_categories` llega en snake_case desde SQL; el payload de edición usa camelCase.
   if (entityType === "category" && key === "isActive") {
     return row.isActive ?? row.is_active;
+  }
+  if (entityType === "form") {
+    // Escalares legibles: nunca volcamos arrays de preguntas ni el JSON de settings.
+    if (key === "questionsCount") {
+      return Array.isArray(row.questions) ? row.questions.length : row.questionsCount;
+    }
+    if (key === "isFavorite") return row.isFavorite ?? row.is_favorite;
+    if (key === "isArchived") return row.isArchived ?? row.is_archived;
+    if (key === "entityId") return row.entityId ?? row.entity_id;
+    if (key === "logo") return row.settings?.logo;
   }
   return row[key];
 }

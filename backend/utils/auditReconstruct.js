@@ -18,9 +18,10 @@ const isBlank = (v) =>
 
 /**
  * Aliases de las claves históricas de `details` hacia las claves canónicas de
- * `AUDIT_CHANGE_KEYS`. En `user`, `entityId` se omite a propósito: en los logs
- * antiguos de usuario `details.entityId` es el ID del usuario (la entidad va
- * en `scopeEntityId`), no el de la entidad.
+ * `AUDIT_CHANGE_KEYS`. En `user`, `form` y `access_url`, `entityId` se omite a
+ * propósito: en los logs antiguos `details.entityId` es el ID del propio
+ * elemento auditado (el ID de la entidad de alcance, cuando existe, viaja en
+ * `scopeEntityId`), no el de la entidad.
  */
 const DETAIL_ALIASES = {
   user: {
@@ -47,8 +48,15 @@ const DETAIL_ALIASES = {
   access_url: {
     slug: ["accessUrlSlug", "slug"],
     role: ["role"],
-    entityId: ["entityId"],
+    entityId: ["scopeEntityId"],
     isActive: ["isActive", "is_active"],
+  },
+  form: {
+    // `formTitle` se guardó en su momento con el título de aquel registro;
+    // la reconstrucción corre ANTES de `enrichLogDetails` (valores actuales).
+    title: ["title", "formTitle"],
+    status: ["status"],
+    visibility: ["visibility"],
   },
 };
 
@@ -107,9 +115,10 @@ export function reconstructAuditChanges(log, historyAsc = []) {
     Object.assign(beforeState, stateFromDetails(log.entityType, entry?.details));
   }
   const afterState = stateFromDetails(log.entityType, details);
-  // Solo campos presentes en alguno de los dos estados: evita pintar «—»
-  // por claves que ese tipo de registro nunca guardó.
-  const relevant = keys.filter((k) => !isBlank(beforeState[k]) || !isBlank(afterState[k]));
+  // Solo claves que ESTE registro guardó realmente en sus detalles y cuyo valor
+  // previo conocemos. Si un `user.update` antiguo solo guardó `role`, no sabemos
+  // si name/email cambiaron: pintarlos con «—» inventaría un borrado falso.
+  const relevant = keys.filter((k) => !isBlank(beforeState[k]) && k in afterState);
   return buildAuditChanges(beforeState, afterState, relevant);
 }
 

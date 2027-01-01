@@ -9,6 +9,7 @@ import { withTransaction } from "../config/db.js";
 import { emitPublicStatsUpdated, emitStatsUpdated, isPublicStatsForm } from "./realtimeStats.js";
 import { auditNow } from "../middleware/rbac.js";
 import { formSnapshot } from "../utils/auditTarget.js";
+import { auditChangesFor } from "../utils/auditChanges.js";
 import { asActor, canDeleteForm, canSeeStats, canViewForm, canWriteForm } from "../utils/formAccess.js";
 import {
   extensionFor,
@@ -259,7 +260,15 @@ export async function updateForm(formId, actorOrId, updates, options = {}) {
   const actor = asActor(actorOrId);
   const form = await withTransaction(async (client) => {
     const updated = await formRepo.updateForm(formId, patch, client);
-    await auditFormMutation(client, actor, "form.update", updated, {}, options);
+    const changes = auditChangesFor("form", current, updated);
+    await auditFormMutation(
+      client,
+      actor,
+      "form.update",
+      updated,
+      changes ? { changes } : {},
+      options,
+    );
     if (["ai", "blank"].includes(current.creationSource)) {
       await notificationRepo.createFormCreatedNotification(current.owner, updated, client);
     }
@@ -293,9 +302,11 @@ export async function setVisibility(formId, actorOrId, value, options = {}) {
       visibility,
       updatedBy: actor._id,
     }, client);
+    const changes = auditChangesFor("form", current, updated);
     await auditFormMutation(client, actor, "form.visibility.changed", updated, {
       from: current.visibility,
       to: visibility,
+      ...(changes ? { changes } : {}),
     }, options);
     return updated;
   });
@@ -385,7 +396,15 @@ export async function setFormLogo(formId, actorOrId, { buffer, mimetype }, optio
         actor._id,
         client,
       );
-      await auditFormMutation(client, actor, "form.logo.update", form, {}, options);
+      const changes = auditChangesFor("form", current, form);
+      await auditFormMutation(
+        client,
+        actor,
+        "form.logo.update",
+        form,
+        changes ? { changes } : {},
+        options,
+      );
       return form;
     });
   } catch (error) {
@@ -446,17 +465,20 @@ export async function setPublishState(formId, actorOrId, shouldPublish, options 
 
   const actor = asActor(actorOrId);
   const updated = await withTransaction(async (client) => {
-    const form = await formRepo.updateForm(formId, {
+    // `updatedForm` (no sombrear `form`): `form` es el estado previo del modal.
+    const updatedForm = await formRepo.updateForm(formId, {
       status: shouldPublish ? "published" : "draft",
       publishedAt: shouldPublish ? new Date() : null,
       updatedBy: actor._id,
       ...(shouldPublish ? { questionsI18n, questions } : {}),
     }, client);
-    await auditFormMutation(client, actor, "form.publish", form, {
+    const changes = auditChangesFor("form", form, updatedForm);
+    await auditFormMutation(client, actor, "form.publish", updatedForm, {
       published: Boolean(shouldPublish),
-      status: form.status,
+      status: updatedForm.status,
+      ...(changes ? { changes } : {}),
     }, options);
-    return form;
+    return updatedForm;
   });
   emitFormStatsChanged(updated);
   return updated;

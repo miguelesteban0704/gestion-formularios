@@ -329,6 +329,31 @@ test("confirmed form mutations produce transactional audits and notify active su
           .map((log) => log.details.published),
         [true, false],
       );
+      // Cada mutación de formulario guarda su diff real antes/después en details.changes.
+      const logsByAction = (action) =>
+        database.state.auditLogs.filter((log) => log.action === action);
+      assert.deepEqual(logsByAction("form.update")[0].details.changes, {
+        before: { title: "Original form" },
+        after: { title: "Updated form" },
+      });
+      assert.deepEqual(logsByAction("form.visibility.changed")[0].details.changes, {
+        before: { visibility: "public" },
+        after: { visibility: "private" },
+      });
+      assert.deepEqual(
+        logsByAction("form.publish").map((log) => [
+          log.details.changes?.before?.status,
+          log.details.changes?.after?.status,
+        ]),
+        [
+          ["draft", "published"],
+          ["published", "draft"],
+        ],
+      );
+      assert.match(
+        logsByAction("form.logo.update")[0].details.changes?.after?.logo || "",
+        /^\/form-logos\//,
+      );
       assert.equal(
         database.state.notifications.filter((notice) => notice.auditLogId).length,
         database.state.auditLogs.length * 2,
